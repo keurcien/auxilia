@@ -49,8 +49,8 @@ export const MessageContent = ({
 		<div
 			onCopy={handleCopy}
 			className={cn(
-				"flex w-fit flex-col gap-2 overflow-hidden text-[14.5px] leading-[1.7]",
-				"group-[.is-user]:ml-auto group-[.is-user]:rounded-[12px_12px_3px_12px] group-[.is-user]:bg-hover dark:group-[.is-user]:bg-secondary group-[.is-user]:px-4 group-[.is-user]:py-3 group-[.is-user]:leading-[1.6] group-[.is-user]:text-foreground group-[.is-user]:max-w-[78%]",
+				"flex w-fit flex-col gap-2 overflow-hidden text-[15.5px] leading-[25px]",
+				"group-[.is-user]:ml-auto group-[.is-user]:rounded-[22px_22px_6px_22px] group-[.is-user]:bg-petrol group-[.is-user]:px-[18px] group-[.is-user]:py-[11px] group-[.is-user]:leading-[23px] group-[.is-user]:text-white group-[.is-user]:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_20px_-12px_rgba(30,92,102,0.55)] group-[.is-user]:max-w-[78%]",
 				"group-[.is-assistant]:text-foreground group-[.is-assistant]:w-full",
 				className,
 			)}

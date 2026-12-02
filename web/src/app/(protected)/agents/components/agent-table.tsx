@@ -2,35 +2,26 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { Agent, AgentPermission } from "@/types/agents";
-import { agentPastel, agentColorBackground } from "@/lib/colors";
 import { useMcpServersStore } from "@/stores/mcp-servers-store";
 import ArchivedAgentDialog from "@/app/(protected)/agents/components/archived-agent-dialog";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
-import { UserAvatar } from "@/components/ui/user-avatar";
-import { cn } from "@/lib/utils";
+import { AgentAvatar } from "@/components/ui/agent-avatar";
+import { ChevronRight } from "lucide-react";
 
 const MAX_INLINE_AVATARS = 3;
+const MAX_INLINE_CHIPS = 3;
 
 // Agents with no tag are collected under this trailing pseudo-group
 // (mirrors the card grid's tag sections).
 const NO_TAG_ID = "__none__";
 
-const ROLE_BADGES: Record<AgentPermission, { label: string; className: string }> = {
-	owner: { label: "OWNER", className: "bg-success-bg text-success" },
-	admin: { label: "ADMIN", className: "bg-success-bg text-success" },
-	editor: { label: "EDITOR", className: "bg-warning-bg text-warning" },
-	member: {
-		label: "MEMBER",
-		className: "bg-neutral-bg text-meta dark:bg-white/10 dark:text-panel-dim",
-	},
-};
-
-const NO_ACCESS_BADGE = {
-	label: "NO ACCESS",
-	className: "bg-[#FBEFED] text-[#B04A3A] dark:bg-[#B04A3A]/10",
+const ROLE_LABELS: Record<AgentPermission, string> = {
+	owner: "Owner",
+	admin: "Admin",
+	editor: "Editor",
+	member: "Member",
 };
 
 interface AgentTableProps {
@@ -39,9 +30,10 @@ interface AgentTableProps {
 	onRemoved?: (agentId: string) => void;
 }
 
-/** Design 7a agents table on the shared DataTable: teal mono names, favicon
- * and subagent chips, owner, role badge, tag-grouped subheaders; the body
- * caps at the page height and scrolls internally. */
+/** Glass agents list on the shared DataTable: one white card per agent
+ * (avatar, name, description), the servers it is connected to as chips,
+ * overlapping subagent avatars, owner and access; tag-grouped headings. The
+ * body caps at the page height and scrolls internally. */
 export default function AgentTable({
 	agents,
 	archived = false,
@@ -87,10 +79,8 @@ export default function AgentTable({
 	// A lone "Others" group means tags aren't in use — headers would be noise.
 	const showGroups = !(groupMeta.size === 1 && groupMeta.has(NO_TAG_ID));
 
-	const serverInfo = (serverId: string) => {
-		const full = mcpServers.find((m) => m.id === serverId);
-		return { name: full?.name ?? serverId, iconUrl: full?.iconUrl };
-	};
+	const serverName = (serverId: string) =>
+		mcpServers.find((m) => m.id === serverId)?.name ?? serverId;
 
 	const handleRowClick = (agent: Agent) => {
 		const canManage =
@@ -112,68 +102,46 @@ export default function AgentTable({
 		{
 			key: "agent",
 			header: "Agent",
-			width: "minmax(0, 1.5fr)",
-			cell: (agent) => {
-				const pastel = agentPastel(agent.color || "#9E9E9E");
-				return (
-					<span className="flex min-w-0 items-center gap-3">
-						<span
-							style={{ background: pastel.pill }}
-							className="flex size-8 shrink-0 items-center justify-center rounded-lg text-base"
-						>
-							{agent.emoji || "🤖"}
+			width: "minmax(0, 2.6fr)",
+			cell: (agent) => (
+				<span className="flex min-w-0 items-center gap-3.5">
+					<AgentAvatar color={agent.color} emoji={agent.emoji} size="lg" />
+					<span className="flex min-w-0 flex-col">
+						<span className="truncate text-base font-semibold leading-[22px] tracking-[-0.01em] text-foreground">
+							{agent.name}
 						</span>
-						<span className="min-w-0">
-							<span className="block truncate font-mono text-[12.5px] font-semibold tracking-[-0.01em] text-petrol">
-								{agent.name}
-							</span>
-							<span className="mt-0.5 block truncate text-xs text-muted-foreground">
-								{agent.description || "No description provided."}
-							</span>
+						<span className="truncate text-sm text-muted-foreground">
+							{agent.description || "No description provided."}
 						</span>
 					</span>
-				);
-			},
+				</span>
+			),
 		},
 		{
 			key: "mcpServers",
-			header: "MCP servers",
-			width: "140px",
+			header: "Connected to",
+			width: "minmax(0, 1.5fr)",
 			hideBelowMd: true,
 			cell: (agent) => {
-				const servers = (agent.mcpServers ?? []).map((s) =>
-					serverInfo(s.mcpServerId),
+				const names = (agent.mcpServers ?? []).map((s) =>
+					serverName(s.mcpServerId),
 				);
 				return (
-					<span className="flex gap-1.5">
-						{servers.slice(0, MAX_INLINE_AVATARS).map((server, i) => (
+					<span className="flex flex-wrap gap-1">
+						{names.slice(0, MAX_INLINE_CHIPS).map((name, i) => (
 							<span
-								key={`${server.name}-${i}`}
-								title={server.name}
-								className="flex size-6 shrink-0 items-center justify-center rounded-[6px] border border-border bg-card"
+								key={`${name}-${i}`}
+								className="max-w-full truncate rounded-full bg-track px-2.5 py-[3px] text-[12.5px] font-medium text-foreground"
 							>
-								<Image
-									unoptimized
-									width={14}
-									height={14}
-									src={
-										server.iconUrl ??
-										"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png"
-									}
-									alt={server.name}
-									className="rounded-[2px] object-contain"
-								/>
+								{name}
 							</span>
 						))}
-						{servers.length > MAX_INLINE_AVATARS && (
+						{names.length > MAX_INLINE_CHIPS && (
 							<span
-								title={servers
-									.slice(MAX_INLINE_AVATARS)
-									.map((s) => s.name)
-									.join(", ")}
-								className="flex size-6 shrink-0 items-center justify-center rounded-[6px] border border-border bg-card font-mono text-[9px] font-semibold text-meta"
+								title={names.slice(MAX_INLINE_CHIPS).join(", ")}
+								className="rounded-full bg-track px-2.5 py-[3px] tabular-nums text-xs text-muted-foreground"
 							>
-								+{servers.length - MAX_INLINE_AVATARS}
+								+{names.length - MAX_INLINE_CHIPS}
 							</span>
 						)}
 					</span>
@@ -187,30 +155,21 @@ export default function AgentTable({
 			hideBelowMd: true,
 			cell: (agent) => {
 				const subagents = agent.subagents ?? [];
+				if (subagents.length === 0) return null;
 				return (
-					<span className="flex gap-1">
-						{subagents.slice(0, MAX_INLINE_AVATARS).map((sub) => (
-							<span
-								key={sub.id}
-								title={sub.name}
-								style={
-									sub.color
-										? { background: agentColorBackground(sub.color) }
-										: undefined
-								}
-								className="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-[rgba(16,24,32,0.06)] bg-hover text-[11px]"
-							>
-								{sub.emoji || "🤖"}
+					<span
+						role="img"
+						aria-label={`Subagents: ${subagents.map((s) => s.name).join(", ")}`}
+						title={subagents.map((s) => s.name).join(", ")}
+						className="flex items-center"
+					>
+						{subagents.slice(0, MAX_INLINE_AVATARS).map((sub, i) => (
+							<span key={sub.id} className={i > 0 ? "-ml-[9px] flex" : "flex"}>
+								<AgentAvatar color={sub.color} emoji={sub.emoji} size="xs" />
 							</span>
 						))}
 						{subagents.length > MAX_INLINE_AVATARS && (
-							<span
-								title={subagents
-									.slice(MAX_INLINE_AVATARS)
-									.map((s) => s.name)
-									.join(", ")}
-								className="flex size-[22px] shrink-0 items-center justify-center rounded-full border border-[rgba(16,24,32,0.06)] bg-hover font-mono text-[9px] font-semibold text-meta"
-							>
+							<span className="ml-1.5 tabular-nums text-xs text-muted-foreground">
 								+{subagents.length - MAX_INLINE_AVATARS}
 							</span>
 						)}
@@ -221,53 +180,36 @@ export default function AgentTable({
 		{
 			key: "owner",
 			header: "Owner",
-			width: "170px",
+			width: "minmax(0, 1fr)",
 			hideBelowMd: true,
-			cell: (agent) => {
-				const ownerName = agent.owner?.name || agent.owner?.email || "Unknown";
-				return (
-					<span className="flex min-w-0 items-center gap-2">
-						<UserAvatar
-							name={ownerName}
-							pictureUrl={agent.owner?.pictureUrl}
-							className="size-[22px] shrink-0"
-							fallbackClassName="bg-primary text-[8.5px] text-primary-foreground dark:bg-primary"
-						/>
-						<span className="truncate text-[12.5px] text-body dark:text-panel-body">
-							{ownerName}
-						</span>
-					</span>
-				);
-			},
+			cell: (agent) => (
+				<span className="block truncate text-[13.5px] text-foreground">
+					{agent.owner?.name || agent.owner?.email || "Unknown"}
+				</span>
+			),
 		},
 		{
 			key: "access",
 			header: "Access",
-			width: "100px",
+			width: "70px",
 			mobileWidth: "auto",
-			cell: (agent) => {
-				const badge = agent.currentUserPermission
-					? ROLE_BADGES[agent.currentUserPermission]
-					: NO_ACCESS_BADGE;
-				return (
-					<span
-						className={cn(
-							"rounded-[4px] px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.05em]",
-							badge.className,
-						)}
-					>
-						{badge.label}
-					</span>
-				);
-			},
+			cell: (agent) => (
+				<span className="whitespace-nowrap text-[13px] text-muted-foreground">
+					{agent.currentUserPermission
+						? ROLE_LABELS[agent.currentUserPermission]
+						: "No access"}
+				</span>
+			),
 		},
 		{
 			key: "chevron",
 			header: "",
-			width: "24px",
+			width: "16px",
 			mobileWidth: "auto",
 			align: "right",
-			cell: () => <span className="text-ghost">›</span>,
+			cell: () => (
+				<ChevronRight className="size-[15px] text-muted-foreground" />
+			),
 		},
 	];
 
@@ -288,10 +230,10 @@ export default function AgentTable({
 									const group = groupMeta.get(key);
 									return (
 										<>
-											<span className="font-mono text-[10px] font-semibold uppercase tracking-[0.09em] text-subtle dark:text-panel-dim">
+											<h2 className="text-lg font-semibold leading-6 tracking-[-0.01em] text-foreground">
 												{group?.label}
-											</span>
-											<span className="ml-2 font-mono text-[10.5px] text-meta dark:text-panel-dim">
+											</h2>
+											<span className="rounded-full bg-ink/80 px-[9px] py-[3px] text-xs font-medium text-white dark:bg-white/15">
 												{group?.count}
 											</span>
 										</>

@@ -41,7 +41,7 @@ export function EditorHeader({
 			<div className="flex items-center gap-4 flex-1 min-w-0">
 				<div
 					className={cn(
-						"flex items-center justify-center shrink-0 size-[46px] rounded-[13px]",
+						"flex items-center justify-center shrink-0 size-[46px] rounded-[18px]",
 						iconClassName,
 					)}
 				>

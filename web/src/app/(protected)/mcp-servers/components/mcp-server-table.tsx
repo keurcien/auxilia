@@ -33,7 +33,7 @@ function RowTestButton({ server }: { server: MCPServer }) {
 			onClick={() => {
 				void runSavedTest(server);
 			}}
-			className={`flex cursor-pointer items-center gap-1 rounded-[7px] border border-border px-[11px] py-[5px] text-[12px] font-semibold transition-colors hover:bg-sidebar disabled:cursor-default dark:hover:bg-white/5 ${
+			className={`flex cursor-pointer items-center gap-1 rounded-full border border-border px-[11px] py-[5px] text-[12px] font-semibold transition-colors hover:bg-sidebar disabled:cursor-default dark:hover:bg-white/5 ${
 				status === "error" ? "text-destructive" : "text-petrol"
 			}`}
 		>
@@ -158,7 +158,7 @@ export default function MCPServerTable({
 			width: "220px",
 			hideBelowMd: true,
 			cell: (server) => (
-				<span className="block truncate font-mono text-[11px] text-subtle dark:text-muted-foreground">
+				<span className="block truncate tabular-nums text-xs text-subtle dark:text-muted-foreground">
 					{server.url}
 				</span>
 			),
@@ -189,7 +189,7 @@ export default function MCPServerTable({
 						onClick={() => {
 							router.push(`/mcp-servers/${server.id}?edit=1`);
 						}}
-						className="hidden cursor-pointer rounded-[7px] border border-border px-[11px] py-[5px] text-[12px] font-medium text-body transition-colors hover:bg-sidebar md:block dark:text-panel-body dark:hover:bg-white/5"
+						className="hidden cursor-pointer rounded-full border border-border px-[11px] py-[5px] text-[12px] font-medium text-body transition-colors hover:bg-sidebar md:block dark:text-panel-body dark:hover:bg-white/5"
 					>
 						Edit
 					</button>
@@ -221,7 +221,7 @@ export default function MCPServerTable({
 
 	if (loadError) {
 		return (
-			<div className="flex items-center justify-center rounded-[10px] border border-border p-12">
+			<div className="flex items-center justify-center rounded-[18px] border border-border p-12">
 				<div className="text-[14px] font-medium text-destructive">{loadError}</div>
 			</div>
 		);
@@ -247,7 +247,7 @@ export default function MCPServerTable({
 				onConfirm={confirmDetachAndDelete}
 			/>
 			{actionError && (
-				<div className="mb-3 shrink-0 rounded-[10px] bg-destructive/10 px-4 py-2.5 text-[13px] font-medium text-destructive">
+				<div className="mb-3 shrink-0 rounded-[18px] bg-destructive/10 px-4 py-2.5 text-[13px] font-medium text-destructive">
 					{actionError}
 				</div>
 			)}

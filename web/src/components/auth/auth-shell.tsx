@@ -28,12 +28,12 @@ export function AuthShell({
 					<span className="font-display text-xl font-bold tracking-[-0.02em]">
 						auxilia
 					</span>
-					<span className="ml-1 rounded-sm bg-petrol-chip px-1.5 py-0.5 font-mono text-[11px] text-petrol">
+					<span className="ml-1 rounded-sm bg-petrol-chip px-1.5 py-0.5 tabular-nums text-xs text-petrol">
 						v{version}
 					</span>
 				</div>
 				<div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center px-8">
-					<div className="font-mono text-xs font-medium tracking-[0.06em] text-petrol">
+					<div className="tabular-nums text-xs font-medium tracking-[0.06em] text-petrol">
 						{eyebrow}
 					</div>
 					<h1 className="mt-4 font-display text-[40px] font-bold leading-[1.05] tracking-[-0.035em]">
@@ -47,7 +47,7 @@ export function AuthShell({
 
 					{footer && <p className="mt-7 text-[13.5px] text-label">{footer}</p>}
 				</div>
-				<div className="flex items-center justify-between px-8 font-mono text-[11px] text-meta lg:px-14">
+				<div className="flex items-center justify-between px-8 tabular-nums text-xs text-meta lg:px-14">
 					<span>self-hosted</span>
 					<span>AGPL-3.0</span>
 				</div>

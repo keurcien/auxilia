@@ -20,7 +20,7 @@ export function ConnectionTestBanner({
 
 	return (
 		<div
-			className={`flex items-center gap-2.5 rounded-[10px] px-4 py-3 text-[13px] font-medium ${className}`}
+			className={`flex items-center gap-2.5 rounded-[18px] px-4 py-3 text-[13px] font-medium ${className}`}
 		>
 			{status === "success" ? (
 				<CircleCheck className="size-4 shrink-0" />

@@ -76,7 +76,7 @@ export default function TriggerCard({ trigger, onDelete }: TriggerCardProps) {
 						trigger={
 							<button
 								type="button"
-								className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-meta opacity-0 transition-all hover:bg-hover hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:bg-hover data-[state=open]:opacity-100 dark:hover:bg-white/10 dark:hover:text-panel-button"
+								className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta opacity-0 transition-all hover:bg-hover hover:text-ink group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:bg-hover data-[state=open]:opacity-100 dark:hover:bg-white/10 dark:hover:text-panel-button"
 							>
 								<MoreVertical className="size-[15px]" />
 								<span className="sr-only">Trigger options</span>

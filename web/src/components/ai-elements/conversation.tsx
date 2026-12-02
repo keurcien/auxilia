@@ -52,7 +52,7 @@ export const ConversationFade = ({ className }: { className?: string }) => {
 		<div
 			className={cn(
 				// No z-index: the scroll button, rendered after it, must stay on top.
-				"pointer-events-none absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-background to-transparent",
+				"pointer-events-none absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white/80 to-transparent dark:from-black/30",
 				className
 			)}
 		/>

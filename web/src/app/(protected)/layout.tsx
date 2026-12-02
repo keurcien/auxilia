@@ -14,7 +14,7 @@ export default async function ProtectedLayout({
 	const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
 
 	return (
-		<SidebarProvider defaultOpen={defaultOpen} className="bg-surface">
+		<SidebarProvider defaultOpen={defaultOpen} className="app-backdrop">
 			<StoreInitializer />
 			<AppSidebar />
 			<PageShell>{children}</PageShell>

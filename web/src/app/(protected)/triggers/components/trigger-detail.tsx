@@ -111,7 +111,7 @@ export default function TriggerDetail({ trigger }: TriggerDetailProps) {
 	}
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
 				trail={[
 					{ label: "workspace" },
@@ -172,7 +172,7 @@ export default function TriggerDetail({ trigger }: TriggerDetailProps) {
 									{liveTrigger.isActive ? "Active" : "Paused"}
 								</span>
 								<span className="size-[3px] rounded-full bg-faint dark:bg-white/20" />
-								<span className="font-mono text-[11px] text-meta dark:text-panel-dim">
+								<span className="tabular-nums text-xs text-meta dark:text-panel-dim">
 									{liveTrigger.isActive
 										? liveTrigger.nextRunAt
 											? `Next run ${formatRunAt(liveTrigger.nextRunAt, liveTrigger.timezone)}`
@@ -184,7 +184,7 @@ export default function TriggerDetail({ trigger }: TriggerDetailProps) {
 					/>
 
 					{!liveTrigger.modelAvailable && (
-						<div className="mt-5 flex items-start gap-2.5 rounded-[10px] bg-warning-bg px-4 py-3 text-[13.5px] font-medium text-warning dark:bg-amber-950/30 dark:text-amber-400">
+						<div className="mt-5 flex items-start gap-2.5 rounded-[18px] bg-warning-bg px-4 py-3 text-[13.5px] font-medium text-warning dark:bg-amber-950/30 dark:text-amber-400">
 							<TriangleAlert className="mt-0.5 size-4 shrink-0" />
 							<span>
 								The model used by this trigger (
@@ -197,7 +197,7 @@ export default function TriggerDetail({ trigger }: TriggerDetailProps) {
 					)}
 
 					{error && (
-						<div className="mt-5 rounded-[10px] bg-destructive/10 px-4 py-3 text-[13.5px] font-medium text-destructive">
+						<div className="mt-5 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13.5px] font-medium text-destructive">
 							{error}
 						</div>
 					)}
@@ -219,8 +219,8 @@ export default function TriggerDetail({ trigger }: TriggerDetailProps) {
 							</EditorSection>
 
 							<EditorSection label="Instructions">
-								<div className="flex flex-col rounded-[10px] border border-border bg-sidebar p-4 dark:bg-white/5">
-									<p className="whitespace-pre-wrap font-mono text-[12.5px] leading-[1.7] text-foreground">
+								<div className="flex flex-col rounded-[18px] border border-border bg-sidebar p-4 dark:bg-white/5">
+									<p className="whitespace-pre-wrap tabular-nums text-[13px] leading-[1.7] text-foreground">
 										{liveTrigger.instructions}
 									</p>
 									<div className="mt-4 flex shrink-0 items-center justify-between border-t border-hairline pt-3.5 dark:border-white/5">
@@ -236,7 +236,7 @@ export default function TriggerDetail({ trigger }: TriggerDetailProps) {
 							</EditorSection>
 
 							<EditorSection label="Frequency">
-								<div className="flex items-center rounded-[10px] border border-border bg-card px-4.5 py-[18px]">
+								<div className="flex items-center rounded-[18px] bg-card shadow-card px-4.5 py-[18px]">
 									<span className="text-[15px] font-semibold text-foreground">
 										{describeSchedule(schedule).replace(" · ", " at ")}
 									</span>

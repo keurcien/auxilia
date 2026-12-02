@@ -23,8 +23,8 @@ export function SubpageHeader({
 	children?: React.ReactNode;
 }) {
 	return (
-		<header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-border pl-14 pr-4 md:px-7">
-			<span className="min-w-0 truncate font-mono text-[11.5px] text-meta dark:text-panel-dim">
+		<header className="flex min-h-[68px] shrink-0 flex-wrap items-center gap-3 py-3 pl-16 pr-4 md:px-7">
+			<span className="min-w-0 truncate tabular-nums text-[13px] text-muted-foreground">
 				{trail.map((segment, i) => {
 					const isLast = i === trail.length - 1;
 					return (
@@ -53,7 +53,7 @@ export function SubpageHeader({
 				})}
 			</span>
 			{badge}
-			<div className="ml-auto flex shrink-0 items-center gap-2">{children}</div>
+			<div className="ml-auto flex shrink-0 items-center gap-2.5">{children}</div>
 		</header>
 	);
 }
@@ -61,8 +61,8 @@ export function SubpageHeader({
 /** Amber UNSAVED chip for explicit-save editors (matches the agent editor). */
 export function UnsavedBadge() {
 	return (
-		<span className="rounded-[4px] bg-warning-bg px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.05em] text-warning">
-			UNSAVED
+		<span className="rounded-full bg-warning-bg px-2.5 py-[3px] text-xs font-medium text-warning">
+			Unsaved
 		</span>
 	);
 }
@@ -76,7 +76,7 @@ export function HeaderReadOnly({ title }: { title?: string }) {
 	return (
 		<span
 			title={title}
-			className="flex cursor-default items-center gap-1.5 rounded-[7px] border border-input bg-card px-3.5 py-2 text-[13px] font-semibold text-meta dark:text-panel-dim"
+			className="flex min-h-11 cursor-default items-center gap-1.5 rounded-full bg-track px-4 text-sm font-medium text-muted-foreground"
 		>
 			<Lock className="size-3.5" />
 			Read-only
@@ -94,8 +94,8 @@ export function HeaderButton({
 	return (
 		<button
 			type="button"
-			className={`flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-input bg-card px-4 py-2 text-[13px] font-semibold transition-colors hover:border-border-hover disabled:cursor-not-allowed disabled:opacity-50 ${
-				accent ? "text-petrol" : "text-foreground"
+			className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-raised px-5 text-sm font-medium shadow-pill transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${
+				accent ? "text-petrol dark:text-panel-terminal" : "text-foreground"
 			} ${className ?? ""}`}
 			{...props}
 		>
@@ -113,7 +113,7 @@ export function HeaderPrimaryButton({
 	return (
 		<button
 			type="button"
-			className={`cursor-pointer rounded-[7px] bg-petrol px-[18px] py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${className ?? ""}`}
+			className={`accent-gloss inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-5 text-sm font-medium transition-[filter,transform] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${className ?? ""}`}
 			{...props}
 		>
 			{children}

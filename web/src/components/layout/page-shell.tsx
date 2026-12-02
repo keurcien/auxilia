@@ -17,6 +17,11 @@ const MCP_SERVERS_ROUTE = /^\/mcp-servers(\/|$)/;
 const TRIGGERS_ROUTE = /^\/triggers(\/|$)/;
 const SETTINGS_ROUTE = /^\/settings(\/|$)/;
 
+// The frosted content panel: floats 12px inside the viewport, beside the
+// floating sidebar. Pages fill it with `h-full` (never `h-svh`).
+const PANEL_CLASS =
+	"glass-panel m-3 h-[calc(100svh-(--spacing(6)))] min-w-0 flex-1 overflow-hidden rounded-3xl";
+
 export function PageShell({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname();
 	const isChat = CHAT_ROUTE.test(pathname);
@@ -33,21 +38,21 @@ export function PageShell({ children }: { children: React.ReactNode }) {
 			    sidebar is an off-canvas sheet that needs an out-of-sheet control to
 			    reopen it. This floating chip is hidden on desktop, so the desktop
 			    layout is unchanged. */}
-			<SidebarTrigger className="md:hidden fixed left-3 top-3 z-50 size-9 rounded-lg border border-sidebar-border bg-sidebar shadow-raised cursor-pointer" />
+			<SidebarTrigger className="md:hidden fixed left-5 top-5 z-50 size-9 rounded-full bg-raised shadow-pill cursor-pointer" />
 
 			{isChat ? (
-				<main className="flex-1 min-w-0 flex h-svh flex-col bg-background overflow-hidden">
+				<main className={`${PANEL_CLASS} flex flex-col bg-(--glass-strong)!`}>
 					<ChatHeader />
 					<div className="flex flex-1 flex-col min-h-0 overflow-hidden">
 						{children}
 					</div>
 				</main>
 			) : isWorkspace ? (
-				<main className="flex-1 min-w-0 h-svh overflow-hidden flex">
+				<main className={`${PANEL_CLASS} flex`}>
 					{children}
 				</main>
 			) : (
-				<main className="flex-1 min-w-0 h-svh overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+				<main className={`${PANEL_CLASS} overflow-y-auto! [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}>
 					{children}
 				</main>
 			)}

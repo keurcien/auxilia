@@ -8,6 +8,7 @@ interface SearchBarProps {
 	hint?: string;
 }
 
+/** Glass search pill: frosted white on the panel, hint chip on the track. */
 export function SearchBar({
 	placeholder = "Search...",
 	value,
@@ -16,22 +17,25 @@ export function SearchBar({
 	hint,
 }: SearchBarProps) {
 	return (
-		<div className={`relative ${className}`}>
-			<Search className="absolute left-3 top-1/2 size-[15px] -translate-y-1/2 text-meta dark:text-panel-dim" />
+		<label
+			className={`flex h-11 items-center gap-2 rounded-full border border-(--glass-border) bg-glass-field pl-4 pr-2 text-muted-foreground transition-shadow focus-within:ring-[3px] focus-within:ring-ring/25 ${className}`}
+		>
+			<Search className="size-[15px] shrink-0" />
 			<input
 				type="text"
+				aria-label={placeholder}
 				placeholder={placeholder}
 				value={value}
 				onChange={(e) => {
 					onChange(e.target.value);
 				}}
-				className={`w-full rounded-[7px] border border-border bg-sidebar py-2 pl-9 ${hint ? "pr-12" : "pr-3"} text-[13px] font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]`}
+				className="h-10 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
 			/>
 			{hint && (
-				<kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[4px] border border-rail bg-background px-[5px] py-px font-mono text-[10px] text-meta dark:text-panel-dim">
+				<kbd className="pointer-events-none shrink-0 rounded-full bg-track px-2 py-[3px] tabular-nums text-xs text-muted-foreground">
 					{hint}
 				</kbd>
 			)}
-		</div>
+		</label>
 	);
 }

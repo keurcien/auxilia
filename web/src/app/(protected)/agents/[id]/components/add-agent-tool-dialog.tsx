@@ -43,7 +43,7 @@ interface AvailableMCPServerCardProps {
 
 function AvailableMCPServerCard({ server, onAdd }: AvailableMCPServerCardProps) {
 	return (
-		<div className="flex items-center gap-3 rounded-[10px] border border-hairline bg-canvas px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10">
+		<div className="flex items-center gap-3 rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10">
 			<Image
 				unoptimized
 				src={
@@ -61,7 +61,7 @@ function AvailableMCPServerCard({ server, onAdd }: AvailableMCPServerCardProps) 
 				</h3>
 			</div>
 			<button
-				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
+				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
 				onClick={() => {
 					onAdd(server.id);
 				}}
@@ -81,7 +81,7 @@ function AvailableSandboxCard({
 	onAdd: (sandboxId: string) => void;
 }) {
 	return (
-		<div className="flex items-center gap-3 rounded-[10px] border border-hairline bg-canvas px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10">
+		<div className="flex items-center gap-3 rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10">
 			<Image
 				unoptimized
 				src={SANDBOX_PROVIDER_ICONS[sandbox.provider]}
@@ -94,12 +94,12 @@ function AvailableSandboxCard({
 				<h3 className="truncate text-[13.5px] font-semibold text-ink dark:text-panel-button">
 					{sandbox.name}
 				</h3>
-				<span className="font-mono text-[9.5px] font-semibold tracking-[0.06em] text-meta uppercase dark:text-panel-dim">
+				<span className="text-xs font-medium text-meta capitalize dark:text-panel-dim">
 					{SANDBOX_PROVIDER_LABELS[sandbox.provider]}
 				</span>
 			</div>
 			<button
-				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
+				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
 				onClick={() => {
 					onAdd(sandbox.id);
 				}}
@@ -127,8 +127,8 @@ function SandboxSection({
 
 	return (
 		<div>
-			<h3 className="mb-3 font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-panel-dim">
-				SANDBOXES
+			<h3 className="mb-3 text-[12.5px] font-medium text-label dark:text-panel-dim">
+				Sandboxes
 			</h3>
 			<div className="content-start grid md:grid-cols-2 grid-cols-1 gap-x-2.5 gap-y-2">
 				{sandboxes.map((sandbox) => (
@@ -197,12 +197,12 @@ function MCPServerSection({
 	if (isLoading) {
 		return (
 			<div>
-				<h3 className="mb-3 font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-panel-dim">
-					MCP SERVERS
+				<h3 className="mb-3 text-[12.5px] font-medium text-label dark:text-panel-dim">
+					MCP servers
 				</h3>
 				<div className="content-start grid md:grid-cols-2 grid-cols-1 gap-x-2.5 gap-y-2">
 					{[0, 1].map((i) => (
-						<div key={i} className="h-[50px] animate-pulse rounded-[10px] border border-hairline bg-sidebar dark:border-white/10 dark:bg-white/5" />
+						<div key={i} className="h-[50px] animate-pulse rounded-[18px] border border-hairline bg-sidebar dark:border-white/10 dark:bg-white/5" />
 					))}
 				</div>
 			</div>
@@ -211,8 +211,8 @@ function MCPServerSection({
 
 	return (
 		<div>
-			<h3 className="mb-3 font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-panel-dim animate-in fade-in duration-300">
-				MCP SERVERS
+			<h3 className="mb-3 text-[12.5px] font-medium text-label dark:text-panel-dim animate-in fade-in duration-300">
+				MCP servers
 			</h3>
 			{loadError ? (
 				<p className="text-sm text-destructive" role="alert">

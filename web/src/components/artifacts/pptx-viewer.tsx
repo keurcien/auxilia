@@ -546,7 +546,7 @@ export default function PptxViewer({ bytes, onSave }: ViewerProps) {
           >
             <ChevronLeft className="size-3.5" />
           </button>
-          <span className="min-w-10 px-1.5 text-center font-mono text-[11.5px] text-ink">
+          <span className="min-w-10 px-1.5 text-center tabular-nums text-[12.5px] text-ink">
             {selected + 1} / {total || count}
           </span>
           <button
@@ -638,7 +638,7 @@ export default function PptxViewer({ bytes, onSave }: ViewerProps) {
               />
               <span
                 className={cn(
-                  "font-mono text-[10px]",
+                  "tabular-nums text-[11.5px]",
                   index === selected
                     ? "font-semibold text-petrol"
                     : "text-meta",

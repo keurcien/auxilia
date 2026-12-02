@@ -39,7 +39,7 @@ export function DropdownMenu({
 				{trigger || (
 					<button
 						aria-label="More actions"
-						className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-meta transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink dark:hover:bg-white/10 dark:hover:text-panel-button dark:data-[state=open]:bg-white/10 dark:data-[state=open]:text-panel-button"
+						className="flex size-8 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-hover hover:text-ink data-[state=open]:bg-hover data-[state=open]:text-ink dark:hover:bg-white/10 dark:hover:text-panel-button dark:data-[state=open]:bg-white/10 dark:data-[state=open]:text-panel-button"
 					>
 						<EllipsisVertical className="size-[15px]" />
 					</button>
@@ -52,7 +52,7 @@ export function DropdownMenu({
 					align={align}
 					sideOffset={sideOffset}
 					className={cn(
-						"z-50 min-w-[200px] rounded-[10px] border border-hairline bg-canvas p-1 shadow-[0_12px_32px_-12px_rgba(10,25,30,0.18)] dark:border-white/10 dark:bg-card",
+						"z-50 min-w-[200px] rounded-[18px] border border-(--glass-border) bg-canvas p-1.5 shadow-[0_1px_2px_rgba(14,15,43,0.08),0_24px_48px_-20px_rgba(20,70,64,0.32)] dark:bg-card",
 						"data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-1",
 						"data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
 						className,
@@ -73,7 +73,7 @@ export function DropdownMenu({
 								key={i}
 								onSelect={item.onClick}
 								className={cn(
-									"flex cursor-pointer select-none items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-[13px] font-medium outline-none transition-colors",
+									"flex cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-medium outline-none transition-colors",
 									item.destructive
 										? "text-[#B04A3A] focus:bg-[#FBEFED] dark:focus:bg-[#B04A3A]/10"
 										: "text-ink focus:bg-hover dark:text-panel-button dark:focus:bg-white/5",

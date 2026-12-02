@@ -228,7 +228,7 @@ function Card({
         <span className="truncate text-[13.5px] font-bold">
           {entryTitle(entry)}
         </span>
-        <span className="font-mono text-[11px] text-label">
+        <span className="tabular-nums text-xs text-label">
           {entryMeta(entry)}
         </span>
       </span>
@@ -399,7 +399,7 @@ function FileList({
     <>
       <header className="flex items-center gap-2.5 border-b border-hairline py-3 pl-5 pr-3">
         <h2 className="text-[14.5px] font-bold">Artifacts in this thread</h2>
-        <span className="flex-1 font-mono text-[11px] text-label">
+        <span className="flex-1 tabular-nums text-xs text-label">
           {entries.length}
         </span>
         <CloseButton onClose={onClose} />
@@ -421,14 +421,14 @@ function FileList({
                   onOpen(entry);
                 }
               }}
-              className="flex cursor-pointer items-center gap-3.5 rounded-[10px] px-3 py-2.5 hover:bg-hover"
+              className="flex cursor-pointer items-center gap-3.5 rounded-[18px] px-3 py-2.5 hover:bg-hover"
             >
               <ArtifactIcon entry={entry} large />
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="truncate text-[13.5px] font-bold">
                   {entryTitle(entry)}
                 </span>
-                <span className="truncate font-mono text-[11px] text-label">
+                <span className="truncate tabular-nums text-xs text-label">
                   {entryMeta(entry, true)}
                 </span>
               </span>
@@ -705,7 +705,7 @@ export function ArtifactWorkspace({
                 >
                   <FileText className="size-3.5" />
                   Artifacts
-                  <span className="font-mono text-[11px]">{entries.length}</span>
+                  <span className="tabular-nums text-xs">{entries.length}</span>
                 </button>
               )}
             </ChatHeaderActions>
@@ -747,7 +747,7 @@ export function ArtifactWorkspace({
                     <h2 className="truncate text-[14.5px] font-bold">
                       {selected ? selected.title : app && appTitle(app)}
                     </h2>
-                    <p className="truncate font-mono text-[11px] text-label">
+                    <p className="truncate tabular-nums text-xs text-label">
                       {selected ? meta(selected) : app?.serverName}
                       {listOpen &&
                         position >= 0 &&

@@ -149,7 +149,7 @@ export function ModelPickerChip({
 					) : (
 						Object.entries(groupedModels).map(([chefName, chefModels]) => (
 							<div key={chefName} className="px-2 pt-2">
-								<div className="px-3 pb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.09em] text-meta dark:text-panel-dim">
+								<div className="px-3 pb-1.5 text-[12.5px] font-medium text-meta dark:text-panel-dim">
 									{chefName}
 								</div>
 								<div className="flex flex-col gap-0.5">
@@ -164,7 +164,7 @@ export function ModelPickerChip({
 													handleOpenChange(false);
 												}}
 												className={cn(
-													"flex w-full items-center gap-3 px-3 py-2.5 rounded-[10px] cursor-pointer transition-colors text-left outline-none",
+													"flex w-full items-center gap-3 px-3 py-2.5 rounded-[18px] cursor-pointer transition-colors text-left outline-none",
 													"text-[14px] font-medium",
 													isActive
 														? "bg-petrol-tint dark:bg-white/5 text-foreground"

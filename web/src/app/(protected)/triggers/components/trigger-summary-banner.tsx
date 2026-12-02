@@ -22,7 +22,7 @@ export default function TriggerSummaryBanner({
 		<div className="flex flex-col rounded-xl bg-petrol-tint px-6 py-5 dark:bg-white/5">
 			<div className="mb-3 flex items-center gap-2">
 				<Sparkles className="size-3 text-petrol dark:text-panel-terminal" />
-				<span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.09em] text-petrol dark:text-panel-terminal">
+				<span className="text-[12.5px] font-medium text-petrol dark:text-panel-terminal">
 					What this trigger does
 				</span>
 			</div>

@@ -139,13 +139,13 @@ export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps
 			)}
 
 			{tags.length === 0 ? (
-				<div className="rounded-[10px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+				<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
 					{isWorkspaceAdmin
 						? "No tags yet. Create one to group agents."
 						: "No tags yet. Ask a workspace admin to create some."}
 				</div>
 			) : (
-				<div className="overflow-hidden rounded-[10px] border border-border bg-card">
+				<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
 					{tags.map((tag) => {
 						const selected = selectedTagId === tag.id;
 						return (
@@ -172,7 +172,7 @@ export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps
 								{isWorkspaceAdmin && (
 									<DropdownMenu
 										trigger={
-											<button className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-meta transition-all hover:bg-hover md:opacity-0 md:group-hover:opacity-100 dark:text-panel-dim dark:hover:bg-white/10">
+											<button className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta transition-all hover:bg-hover md:opacity-0 md:group-hover:opacity-100 dark:text-panel-dim dark:hover:bg-white/10">
 												<MoreVertical className="size-4" />
 											</button>
 										}

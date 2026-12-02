@@ -27,12 +27,12 @@ export function SourceHostTile({
 			className={cn(
 				"flex shrink-0 items-center justify-center bg-white shadow-[0_2px_6px_rgba(10,25,30,0.14)] dark:bg-white/10",
 				size === 20
-					? "size-5 rounded-[5px]"
+					? "size-5 rounded-full"
 					: size === 26
-						? "size-[26px] rounded-[7px]"
+						? "size-[26px] rounded-full"
 						: size === 38
-							? "size-[38px] rounded-[10px]"
-							: "size-8 rounded-[9px]",
+							? "size-[38px] rounded-[18px]"
+							: "size-8 rounded-[14px]",
 				className,
 			)}
 		>

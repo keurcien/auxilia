@@ -80,7 +80,7 @@ export default function AgentsPage() {
 		<WorkspacePage
 			slug="agents"
 			title="Agents"
-			intro="Assistants connected to your team's tools. Chat with them, or let triggers run them on a schedule."
+			intro="Assistants connected to your team’s tools."
 			fillHeight={viewMode === "table"}
 			search={{
 				placeholder: "Search agents…",
@@ -101,7 +101,7 @@ export default function AgentsPage() {
 				</WorkspaceTopBarButton>
 			}
 			headerRight={
-				<div className="flex items-center gap-3">
+				<>
 					<UnderlineTabs
 						tabs={[
 							{ key: "available", label: "Available to you" },
@@ -111,8 +111,12 @@ export default function AgentsPage() {
 						value={view}
 						onChange={setView}
 					/>
-					<ViewToggle value={viewMode} onChange={writeViewMode} />
-				</div>
+					<ViewToggle
+						value={viewMode}
+						onChange={writeViewMode}
+						className="ml-auto"
+					/>
+				</>
 			}
 		>
 			<ForbiddenErrorDialog

@@ -81,8 +81,8 @@ export default function AgentSkillList({
 	return (
 		<div className="mt-8 flex min-h-0 flex-col">
 			<div className="mb-3 flex min-h-[24px] shrink-0 items-center justify-between">
-				<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-muted-foreground">
-					SKILLS{" "}
+				<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
+					Skills{" "}
 					<span className="tracking-normal text-meta dark:text-panel-dim">
 						{enabled.length}
 					</span>
@@ -108,17 +108,17 @@ export default function AgentSkillList({
 						return (
 							<div
 								key={skill.id}
-								className="rounded-[10px] border border-border bg-card px-4 py-3"
+								className="rounded-[18px] bg-card shadow-card px-4 py-3"
 							>
 								<div className="flex items-center gap-3">
-									<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] border border-input bg-petrol-tint text-petrol dark:border-white/10 dark:bg-white/10">
+									<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-input bg-petrol-tint text-petrol dark:border-white/10 dark:bg-white/10">
 										<FileText className="size-3.5" />
 									</span>
 									<div className="min-w-0 flex-1">
 										<div className="flex min-w-0 items-center gap-2">
 											<Link
 												href={`/skills/${skill.id}`}
-												className="truncate font-mono text-[12.5px] font-semibold text-petrol hover:underline"
+												className="truncate text-sm font-semibold text-foreground hover:underline"
 											>
 												{skill.name}
 											</Link>
@@ -147,12 +147,12 @@ export default function AgentSkillList({
 								</div>
 								{scriptsInactive &&
 									(readOnly ? (
-										<p className="mt-2 pl-[38px] font-mono text-[11px] leading-[1.5] text-meta dark:text-panel-dim">
+										<p className="mt-2 pl-[38px] tabular-nums text-xs leading-[1.5] text-meta dark:text-panel-dim">
 											scripts inactive — this agent doesn&apos;t run code. Instructions
 											still apply.
 										</p>
 									) : (
-										<div className="mt-2.5 ml-[38px] flex items-center gap-2.5 rounded-[7px] border border-[#F0DCC2] bg-[#FDF9F0] px-3 py-2 dark:border-[#7A5C1E]/40 dark:bg-[#7A5C1E]/10">
+										<div className="mt-2.5 ml-[38px] flex items-center gap-2.5 rounded-full border border-[#F0DCC2] bg-[#FDF9F0] px-3 py-2 dark:border-[#7A5C1E]/40 dark:bg-[#7A5C1E]/10">
 											<span className="min-w-0 flex-1 text-[11.5px] leading-[1.45] text-[#7A5C1E] dark:text-[#E8C27A]">
 												Attached, but its {skill.scriptCount} script
 												{skill.scriptCount === 1 ? "" : "s"} won&apos;t run here — this
@@ -161,7 +161,7 @@ export default function AgentSkillList({
 											{onEnableCodeExecution && (
 												<button
 													type="button"
-													className="shrink-0 cursor-pointer rounded-[6px] border border-[#E2C89A] bg-card px-2.5 py-[5px] text-[11.5px] font-semibold text-[#7A5C1E] transition-colors hover:bg-[#FBF3E2] dark:border-[#7A5C1E]/50 dark:text-[#E8C27A] dark:hover:bg-[#7A5C1E]/20"
+													className="shrink-0 cursor-pointer rounded-[14px] border border-[#E2C89A] bg-card px-2.5 py-[5px] text-[11.5px] font-semibold text-[#7A5C1E] transition-colors hover:bg-[#FBF3E2] dark:border-[#7A5C1E]/50 dark:text-[#E8C27A] dark:hover:bg-[#7A5C1E]/20"
 													onClick={onEnableCodeExecution}
 												>
 													Turn on code execution
@@ -174,7 +174,7 @@ export default function AgentSkillList({
 					})}
 				</div>
 			) : (
-				<div className="rounded-[10px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+				<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
 					No skills enabled
 				</div>
 			)}
@@ -200,11 +200,11 @@ export default function AgentSkillList({
 									{candidates.map((candidate) => (
 										<div
 											key={candidate.id}
-											className="flex items-center gap-3 rounded-[10px] border border-hairline bg-canvas px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10"
+											className="flex items-center gap-3 rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10"
 										>
 											<div className="min-w-0 flex-1">
 												<div className="flex min-w-0 items-center gap-2">
-													<p className="truncate font-mono text-[13px] font-semibold text-ink dark:text-panel-button">
+													<p className="truncate text-sm font-semibold text-ink dark:text-panel-button">
 														{candidate.name}
 													</p>
 													<SkillRequirementChip scriptCount={candidate.scriptCount} />
@@ -213,7 +213,7 @@ export default function AgentSkillList({
 													{candidate.description}
 												</p>
 												{candidate.scriptCount > 0 && !runsCode && (
-													<p className="mt-0.5 font-mono text-[10.5px] text-[#B07A2A]">
+													<p className="mt-0.5 tabular-nums text-[11.5px] text-[#B07A2A]">
 														scripts won&apos;t run here — this agent doesn&apos;t run
 														code
 													</p>
@@ -222,7 +222,7 @@ export default function AgentSkillList({
 											<button
 												type="button"
 												aria-label={`Add ${candidate.name}`}
-												className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
+												className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
 												onClick={() => {
 													onChange?.([...skillIds, candidate.id]);
 													if (candidates.length <= 1) setDialogOpen(false);

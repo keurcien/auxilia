@@ -11,17 +11,17 @@ interface ViewToggleProps {
 	className?: string;
 }
 
-/** Petrol Mono ☰/▦ view toggle: bordered 6px segments, active on the tint. */
+/** Glass view toggle: round thumbs on a pill track, active one raised white. */
 export function ViewToggle({ value, onChange, className }: ViewToggleProps) {
 	const segments: { mode: ViewMode; icon: React.ReactNode; label: string }[] = [
-		{ mode: "table", icon: <List className="size-[13px]" />, label: "Table view" },
-		{ mode: "cards", icon: <LayoutGrid className="size-[13px]" />, label: "Card view" },
+		{ mode: "table", icon: <List className="size-4" />, label: "Table view" },
+		{ mode: "cards", icon: <LayoutGrid className="size-4" />, label: "Card view" },
 	];
 
 	return (
 		<span
 			className={cn(
-				"inline-flex shrink-0 overflow-hidden rounded-[6px] border border-border",
+				"inline-flex shrink-0 gap-0.5 rounded-full bg-track p-1",
 				className,
 			)}
 		>
@@ -36,10 +36,10 @@ export function ViewToggle({ value, onChange, className }: ViewToggleProps) {
 						onChange(mode);
 					}}
 					className={cn(
-						"flex cursor-pointer items-center justify-center px-2.5 py-[7px] transition-colors",
+						"flex size-[38px] cursor-pointer items-center justify-center rounded-full transition-colors",
 						value === mode
-							? "bg-petrol-tint text-foreground dark:bg-white/10"
-							: "text-meta hover:text-foreground dark:text-panel-dim",
+							? "bg-raised text-foreground shadow-thumb"
+							: "text-muted-foreground hover:text-foreground",
 					)}
 				>
 					{icon}

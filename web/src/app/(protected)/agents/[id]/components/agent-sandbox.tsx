@@ -38,9 +38,9 @@ export default function AgentSandbox({
 	const [isExpanded, setIsExpanded] = useState(false);
 
 	return (
-		<div className="overflow-hidden rounded-[10px] border border-border bg-card">
+		<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
 			<div className="flex items-center gap-2.5 bg-card px-4 py-3">
-				<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-card">
+				<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card">
 					<Image
 						unoptimized
 						width={14}
@@ -53,7 +53,7 @@ export default function AgentSandbox({
 				<span className="truncate text-[13.5px] font-semibold text-foreground">
 					{sandbox.name}
 				</span>
-				<span className="shrink-0 rounded-[4px] bg-hover px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.06em] text-subtle uppercase dark:bg-white/10 dark:text-panel-dim">
+				<span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs font-medium text-subtle capitalize dark:bg-white/10 dark:text-panel-dim">
 					{SANDBOX_PROVIDER_LABELS[sandbox.provider]}
 				</span>
 				<button
@@ -92,7 +92,7 @@ export default function AgentSandbox({
 					{!readOnly && (
 						<div className="flex justify-center border-t border-hover px-4 py-2 dark:border-white/5">
 							<button
-								className="cursor-pointer rounded-[7px] px-3 py-1.5 text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:hover:bg-[#B04A3A]/10"
+								className="cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:hover:bg-[#B04A3A]/10"
 								onClick={() => {
 									onRemove?.();
 								}}

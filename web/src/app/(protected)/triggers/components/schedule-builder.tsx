@@ -145,7 +145,7 @@ export default function ScheduleBuilder({
 		<div
 			className={cn(
 				"flex flex-col gap-4",
-				!bare && "rounded-[10px] border border-border bg-card p-5",
+				!bare && "rounded-[18px] bg-card shadow-card p-5",
 			)}
 		>
 			{/* Preset · at · time */}
@@ -347,7 +347,7 @@ export default function ScheduleBuilder({
 			{value.kind === "custom" && (
 				<div className="flex items-center gap-2.5 rounded-lg bg-hover dark:bg-white/5 px-3.5 py-3">
 					<Repeat className="size-[15px] shrink-0 text-petrol dark:text-panel-terminal" />
-					<span className="font-mono text-[12px] text-body dark:text-white/70">
+					<span className="tabular-nums text-[13px] text-body dark:text-white/70">
 						{describeSchedule(value)} · {timezone}
 					</span>
 				</div>

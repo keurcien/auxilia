@@ -23,7 +23,7 @@ export function AuthField({
 		<div>
 			<label
 				htmlFor={id}
-				className="mb-[7px] block font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label"
+				className="mb-[7px] block tabular-nums text-[11.5px] font-semibold tracking-[0.09em] text-label"
 			>
 				{label}
 			</label>

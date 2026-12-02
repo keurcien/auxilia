@@ -33,7 +33,7 @@ function DialogOverlay({
 		<DialogPrimitive.Overlay
 			data-slot="dialog-overlay"
 			className={cn(
-				"data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[rgba(10,25,30,0.45)]",
+				"data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-[rgba(25,23,27,0.28)] backdrop-blur-[6px]",
 				className
 			)}
 			{...props}
@@ -55,7 +55,7 @@ function DialogContent({
 			<DialogPrimitive.Content
 				data-slot="dialog-content"
 				className={cn(
-					"bg-canvas dark:bg-card data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-2 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-5 rounded-[14px] border border-hairline p-6 shadow-[0_24px_64px_-16px_rgba(10,25,30,0.28)] duration-200 sm:max-w-[480px]",
+					"bg-canvas dark:bg-card data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-2 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-5 rounded-3xl border border-(--glass-border) p-6 shadow-[0_1px_2px_rgba(14,15,43,0.08),0_40px_80px_-30px_rgba(20,70,64,0.4)] duration-200 sm:max-w-[480px]",
 					className
 				)}
 				{...props}
@@ -64,7 +64,7 @@ function DialogContent({
 				{showCloseButton && (
 					<DialogPrimitive.Close
 						data-slot="dialog-close"
-						className="absolute top-4 right-4 flex size-7 cursor-pointer items-center justify-center rounded-[6px] text-meta transition-colors hover:bg-hover hover:text-ink focus:outline-hidden dark:hover:bg-white/10 dark:hover:text-panel-button [&_svg]:pointer-events-none [&_svg]:shrink-0"
+						className="absolute top-4 right-4 flex size-8 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-hover hover:text-ink focus:outline-hidden dark:hover:bg-white/10 dark:hover:text-panel-button [&_svg]:pointer-events-none [&_svg]:shrink-0"
 					>
 						<XIcon className="size-4" />
 						<span className="sr-only">Close</span>
@@ -106,7 +106,7 @@ function DialogTitle({
 		<DialogPrimitive.Title
 			data-slot="dialog-title"
 			className={cn(
-				"text-[16px] leading-snug font-bold text-ink dark:text-panel-button",
+				"text-[18px] leading-6 font-semibold tracking-[-0.01em] text-ink dark:text-panel-button",
 				className
 			)}
 			{...props}
@@ -122,7 +122,7 @@ function DialogDescription({
 		<DialogPrimitive.Description
 			data-slot="dialog-description"
 			className={cn(
-				"text-[13px] leading-[1.5] text-label dark:text-panel-dim",
+				"text-[13.5px] leading-[1.5] text-label dark:text-panel-dim",
 				className
 			)}
 			{...props}
@@ -131,14 +131,14 @@ function DialogDescription({
 }
 
 const dialogButtonVariants = cva(
-	"inline-flex cursor-pointer items-center justify-center gap-2 rounded-[7px] px-[18px] py-2 text-[13px] font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+	"inline-flex cursor-pointer items-center justify-center gap-2 rounded-full min-h-10 px-5 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
 	{
 		variants: {
 			variant: {
 				primary:
-					"bg-petrol text-white transition-opacity hover:opacity-90",
+					"accent-gloss transition-[filter] hover:brightness-110",
 				outline:
-					"border border-input text-ink transition-colors hover:border-border-hover dark:text-panel-button dark:hover:border-white/30",
+					"bg-track text-ink transition-colors hover:bg-track/70 dark:text-panel-button",
 				destructive:
 					"bg-[#B04A3A] text-white transition-opacity hover:opacity-90",
 			},

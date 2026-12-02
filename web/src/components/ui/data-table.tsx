@@ -51,12 +51,14 @@ interface DataTableProps<T> {
 	className?: string;
 }
 
-const HEADER_LABEL_CLASS =
-	"font-mono text-[10px] font-semibold uppercase tracking-[0.09em] text-meta dark:text-panel-dim";
+const HEADER_LABEL_CLASS = "text-[12.5px] font-medium text-muted-foreground";
+// Each row is its own white card on the glass panel.
 const ROW_CLASS =
-	"group border-b border-hairline py-[11px] transition-colors duration-[110ms] last:border-b-0 hover:bg-sidebar dark:border-white/5 dark:hover:bg-white/5";
+	"group min-h-[68px] rounded-[18px] bg-card py-2 text-card-foreground shadow-card transition-[transform,box-shadow] duration-150 dark:bg-white/[0.06]";
+const INTERACTIVE_ROW_CLASS =
+	"hover:-translate-y-px hover:shadow-[0_1px_2px_rgba(14,15,43,0.08),0_22px_40px_-22px_rgba(20,70,64,0.3)] focus-visible:outline-2 focus-visible:outline-ring";
 const PAGER_BUTTON_CLASS =
-	"flex size-7 items-center justify-center rounded-[7px] border border-border font-mono text-[11.5px] font-medium text-subtle cursor-pointer transition-colors hover:bg-sidebar disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/5";
+	"flex size-9 items-center justify-center rounded-full tabular-nums text-xs font-medium text-muted-foreground cursor-pointer transition-colors hover:bg-track hover:text-foreground disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent";
 
 function cellClass(column: Pick<DataTableColumn<never>, "hideBelowMd" | "align">): string {
 	return [
@@ -88,8 +90,8 @@ function pageItems(pageCount: number, current: number): (number | null)[] {
 	return items;
 }
 
-/** Below-container footer: mono range count left, numbered pager right
- * (design 7a — active page is a filled petrol square). */
+/** Footer under the rows: range count left, numbered pager right (the
+ * active page is a raised white thumb on the track). */
 function PaginationFooter({
 	total,
 	limit,
@@ -103,13 +105,13 @@ function PaginationFooter({
 	const end = Math.min(offset + limit, total);
 
 	return (
-		<div className="flex items-center justify-between px-1 py-3.5">
-			<span className="font-mono text-[11px] text-meta dark:text-panel-dim">
+		<div className="flex shrink-0 items-center justify-between px-1 pt-3">
+			<span className="text-[13px] text-muted-foreground">
 				{start}–{end} of {total}
 				{itemLabel ? ` ${itemLabel}` : ""}
 			</span>
 			{pageCount > 1 && (
-				<span className="flex items-center gap-1">
+				<span className="flex items-center gap-0.5 rounded-full bg-track p-1">
 					<button
 						type="button"
 						aria-label="Previous page"
@@ -125,7 +127,7 @@ function PaginationFooter({
 						page === null ? (
 							<span
 								key={`gap-${i}`}
-								className="px-0.5 font-mono text-[11.5px] text-ghost dark:text-panel-dim"
+								className="px-1 tabular-nums text-xs text-muted-foreground"
 							>
 								…
 							</span>
@@ -140,7 +142,7 @@ function PaginationFooter({
 								}}
 								className={
 									page === currentPage
-										? "flex size-7 cursor-pointer items-center justify-center rounded-[7px] bg-petrol font-mono text-[11.5px] font-semibold text-white"
+										? "flex size-9 cursor-pointer items-center justify-center rounded-full bg-raised tabular-nums text-xs font-semibold text-foreground shadow-thumb"
 										: PAGER_BUTTON_CLASS
 								}
 							>
@@ -166,9 +168,9 @@ function PaginationFooter({
 }
 
 /**
- * Panel-styled data table shared by list pages (agents, MCP servers, users,
- * agent thread history): mono column headers above a bordered rows container,
- * mono count + numbered pagination below it (design 7a/13b/13c).
+ * Card-row data table shared by list pages (agents, MCP servers, users,
+ * agent thread history): quiet column headings, then one white card per row
+ * floating on the glass panel; count + pager below.
  *
  * Layout is a CSS grid so columns can collapse below `md` (`hideBelowMd`,
  * `mobileWidth`); the two grid templates are passed down as CSS variables.
@@ -204,7 +206,7 @@ export function DataTable<T>({
 		"--dt-cols-md": columns.map((c) => c.width ?? "1fr").join(" "),
 	} as CSSProperties;
 	const gridClass =
-		"grid items-center gap-4 px-[18px] [grid-template-columns:var(--dt-cols)] md:[grid-template-columns:var(--dt-cols-md)]";
+		"grid items-center gap-4 pl-3 pr-[18px] [grid-template-columns:var(--dt-cols)] md:[grid-template-columns:var(--dt-cols-md)]";
 
 	const renderCells = (row: T) =>
 		columns.map((column) => (
@@ -212,6 +214,19 @@ export function DataTable<T>({
 				{column.cell(row)}
 			</div>
 		));
+
+	const headings = (className: string, key?: string) => (
+		<div key={key} className={`${gridClass} ${className}`}>
+			{columns.map((column) => (
+				<span
+					key={column.key}
+					className={`${HEADER_LABEL_CLASS} ${cellClass(column)}`}
+				>
+					{column.header}
+				</span>
+			))}
+		</div>
+	);
 
 	const showSkeleton = isLoading && rows.length === 0;
 	// Changes whenever another page (or filter result) lands, restarting the
@@ -223,39 +238,38 @@ export function DataTable<T>({
 			style={gridTemplates}
 			className={`${scrollBody ? "flex min-h-0 flex-col " : ""}${className}`}
 		>
-			<div className={`${gridClass} shrink-0 pb-2 pt-1`}>
-				{columns.map((column) => (
-					<span key={column.key} className={`${HEADER_LABEL_CLASS} ${cellClass(column)}`}>
-						{column.header}
-					</span>
-				))}
-			</div>
+			{/* Grouped tables repeat the headings under each group title instead. */}
+			{!groupBy && headings("shrink-0 pb-2 pt-1")}
 
 			<div
-				className={`rounded-[10px] border border-border bg-card dark:border-white/10 ${
+				// The negative margin + padding give the row shadows room inside
+				// the scroll clip.
+				className={
 					scrollBody
-						? "min-h-0 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-						: "overflow-hidden"
-				}`}
+						? "-mx-3 min-h-0 overflow-y-auto px-3 pb-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+						: undefined
+				}
 			>
 				{showSkeleton ? (
-					Array.from({ length: 5 }, (_, i) => (
+					<div className="flex flex-col gap-2">
+						{Array.from({ length: 5 }, (_, i) => (
 						<div key={i} className={`${gridClass} ${ROW_CLASS}`}>
 							{columns.map((column) => (
 								<div key={column.key} className={cellClass(column)}>
-									<div className="h-3.5 w-3/4 max-w-[160px] animate-pulse rounded bg-hover dark:bg-white/10" />
+									<div className="h-3.5 w-3/4 max-w-[160px] animate-pulse rounded-full bg-track" />
 								</div>
 							))}
 						</div>
-					))
+						))}
+					</div>
 				) : rows.length === 0 ? (
-					<div className="px-[18px] py-12 text-center text-[14px] font-medium text-faint dark:text-muted-foreground">
+					<div className="px-[18px] py-14 text-center text-sm text-muted-foreground">
 						{emptyMessage}
 					</div>
 				) : (
 					<div
 						key={contentKey}
-						className={`animate-in fade-in duration-300 transition-opacity ${
+						className={`flex flex-col gap-2 animate-in fade-in duration-300 transition-opacity ${
 							isLoading
 								? "pointer-events-none opacity-40 delay-150"
 								: "opacity-100 delay-0"
@@ -270,10 +284,11 @@ export function DataTable<T>({
 									elements.push(
 										<div
 											key={`group:${groupKey}`}
-											className="flex items-center border-b border-hairline bg-sidebar px-[18px] py-[9px] dark:border-white/5 dark:bg-white/[0.03]"
+											className="flex items-center gap-2.5 px-1 pt-4 pb-1 first:pt-0"
 										>
 											{groupBy.header(groupKey)}
 										</div>,
+										headings("pt-1", `headings:${groupKey}`),
 									);
 								}
 							}
@@ -282,7 +297,7 @@ export function DataTable<T>({
 									<Link
 										key={rowKey(row)}
 										href={getRowHref(row)}
-										className={`${gridClass} ${ROW_CLASS}`}
+										className={`${gridClass} ${ROW_CLASS} ${INTERACTIVE_ROW_CLASS}`}
 									>
 										{renderCells(row)}
 									</Link>,
@@ -309,7 +324,7 @@ export function DataTable<T>({
 												onRowClick(row);
 											}
 										}}
-										className={`${gridClass} ${ROW_CLASS} cursor-pointer`}
+										className={`${gridClass} ${ROW_CLASS} ${INTERACTIVE_ROW_CLASS} cursor-pointer`}
 									>
 										{renderCells(row)}
 									</div>,

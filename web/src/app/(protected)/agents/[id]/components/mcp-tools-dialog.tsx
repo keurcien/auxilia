@@ -134,7 +134,7 @@ export default function MCPToolsDialog({
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogContent className="flex max-h-[85vh] flex-col gap-0 p-0 sm:max-w-[760px]">
 				<DialogHeader className="flex-row items-center gap-3 border-b border-hover px-6 py-5 dark:border-white/5">
-					<span className="flex size-10 shrink-0 items-center justify-center rounded-[8px] border border-border bg-card">
+					<span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] border border-border bg-card">
 						<Image
 							unoptimized
 							width={18}
@@ -151,7 +151,7 @@ export default function MCPToolsDialog({
 						<DialogTitle className="text-[18px]">
 							{server.name} MCP server
 						</DialogTitle>
-						<DialogDescription className="font-mono text-[12px]">
+						<DialogDescription className="tabular-nums text-[13px]">
 							{SUBTITLE}
 						</DialogDescription>
 					</div>
@@ -182,7 +182,7 @@ export default function MCPToolsDialog({
 									</span>
 									<span
 										className={cn(
-											"rounded-[4px] px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.05em] uppercase",
+											"rounded-full px-2 py-0.5 text-xs font-medium",
 											status === "always_allow" &&
 												"bg-success-bg text-success",
 											status === "needs_approval" &&

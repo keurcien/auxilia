@@ -15,9 +15,9 @@ interface ServerIconTileProps {
 function tileFor(size: 32 | 38 | 52): { tileClass: string; iconPx: number } {
 	switch (size) {
 		case 32:
-			return { tileClass: "size-8 rounded-[9px]", iconPx: 17 };
+			return { tileClass: "size-8 rounded-[14px]", iconPx: 17 };
 		case 38:
-			return { tileClass: "size-[38px] rounded-[10px]", iconPx: 20 };
+			return { tileClass: "size-[38px] rounded-[18px]", iconPx: 20 };
 		case 52:
 			return {
 				tileClass:

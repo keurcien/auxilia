@@ -1,21 +1,23 @@
 import type { Metadata } from "next";
-import { Hanken_Grotesk, IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
+import { Figtree, IBM_Plex_Mono, Rubik } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
+import { AgentAvatarDefs } from "@/components/ui/agent-avatar";
 import "./globals.css";
 
-// Petrol Mono design system fonts (see design/README.md):
-// - Space Grotesk: display only (page H1s, wordmark, landing card titles)
-// - Hanken Grotesk: all UI text
-// - IBM Plex Mono: eyebrows, field labels, agent names, metadata, code
-const spaceGrotesk = Space_Grotesk({
-	variable: "--font-space-grotesk",
+// Glass design fonts:
+// - Figtree: everything people read — titles, UI text, chat, metadata
+// - IBM Plex Mono: code only (code blocks, tool arguments, paths, keys)
+// - Rubik: the "auxilia" wordmark only
+const figtree = Figtree({
+	variable: "--font-figtree",
 	subsets: ["latin"],
 });
 
-const hankenGrotesk = Hanken_Grotesk({
-	variable: "--font-hanken-grotesk",
+const rubik = Rubik({
+	variable: "--font-rubik",
 	subsets: ["latin"],
+	weight: ["700"],
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
@@ -37,7 +39,7 @@ export default function RootLayout({
 	return (
 		<html lang="en" className="h-full" suppressHydrationWarning>
 			<body
-				className={`${spaceGrotesk.variable} ${hankenGrotesk.variable} ${ibmPlexMono.variable} antialiased h-full`}
+				className={`${figtree.variable} ${ibmPlexMono.variable} ${rubik.variable} antialiased h-full`}
 			>
 				<ThemeProvider
 					attribute="class"
@@ -45,6 +47,7 @@ export default function RootLayout({
 					enableSystem
 					disableTransitionOnChange
 				>
+					<AgentAvatarDefs />
 					{children}
 					<Toaster />
 				</ThemeProvider>

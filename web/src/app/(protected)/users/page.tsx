@@ -48,7 +48,7 @@ const ROLE_DOT: Record<Role, string> = {
 
 // Bordered dropdown chip shared by the role and team controls.
 const CHIP_CLASS =
-	"inline-flex items-center gap-[7px] rounded-[7px] border border-border bg-card px-2.5 py-[5px] text-[12.5px] font-medium text-foreground cursor-pointer transition-colors hover:border-border-hover dark:border-white/10";
+	"inline-flex items-center gap-[7px] rounded-full border border-border bg-card px-2.5 py-[5px] text-[12.5px] font-medium text-foreground cursor-pointer transition-colors hover:border-border-hover dark:border-white/10";
 
 const ROLE_FILTERS: { key: "all" | Role; label: string }[] = [
 	{ key: "all", label: "All" },
@@ -354,13 +354,13 @@ export default function UsersPage() {
 									{user.name || "Unnamed"}
 								</span>
 								{isCurrentUser && (
-									<span className="shrink-0 rounded-[4px] bg-petrol-tint px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.06em] text-petrol">
-										YOU
+									<span className="shrink-0 rounded-full bg-petrol-tint px-1.5 py-0.5 text-xs font-medium text-petrol">
+										You
 									</span>
 								)}
 							</div>
 							{/* Email folds under the name on mobile; own column on md+ */}
-							<span className="block truncate font-mono text-[11px] text-meta dark:text-panel-dim md:hidden">
+							<span className="block truncate tabular-nums text-xs text-meta dark:text-panel-dim md:hidden">
 								{user.email}
 							</span>
 						</div>
@@ -374,7 +374,7 @@ export default function UsersPage() {
 			width: "230px",
 			hideBelowMd: true,
 			cell: (user) => (
-				<span className="block truncate font-mono text-[11.5px] text-subtle dark:text-muted-foreground">
+				<span className="block truncate tabular-nums text-[12.5px] text-subtle dark:text-muted-foreground">
 					{user.email}
 				</span>
 			),
@@ -436,7 +436,7 @@ export default function UsersPage() {
 									<ChevronDown className="size-3.5 shrink-0 text-meta" />
 								</button>
 							) : (
-								<button className="inline-flex cursor-pointer items-center gap-[7px] rounded-[7px] border border-dashed border-input bg-transparent px-2.5 py-[5px] text-[12.5px] font-medium text-meta transition-colors hover:border-border-hover hover:text-subtle dark:border-white/15">
+								<button className="inline-flex cursor-pointer items-center gap-[7px] rounded-full border border-dashed border-input bg-transparent px-2.5 py-[5px] text-[12.5px] font-medium text-meta transition-colors hover:border-border-hover hover:text-subtle dark:border-white/15">
 									<span className="size-1.5 shrink-0 rounded-full border border-faint dark:border-white/20" />
 									No team
 									<ChevronDown className="size-3.5 shrink-0 text-meta" />
@@ -489,7 +489,7 @@ export default function UsersPage() {
 						{!isCurrentUser && (
 							<button
 								aria-label={`Remove ${user.name || user.email || "user"}`}
-								className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-ghost opacity-100 transition-all hover:bg-[#FBEFED] hover:text-[#B04A3A] md:opacity-0 md:group-hover:opacity-100 dark:hover:bg-rose-950"
+								className="flex size-7 cursor-pointer items-center justify-center rounded-full text-ghost opacity-100 transition-all hover:bg-[#FBEFED] hover:text-[#B04A3A] md:opacity-0 md:group-hover:opacity-100 dark:hover:bg-rose-950"
 								onClick={() => { void handleRemoveUser(user.id, user.name); }}
 							>
 								<X className="size-[15px]" />
@@ -569,7 +569,7 @@ export default function UsersPage() {
 							{filter.label}
 							{count !== undefined && (
 								<span
-									className={`font-mono text-[10.5px] ${active ? "opacity-70" : "text-meta dark:text-panel-dim"}`}
+									className={`tabular-nums text-[11.5px] ${active ? "opacity-70" : "text-meta dark:text-panel-dim"}`}
 								>
 									{count}
 								</span>
@@ -604,13 +604,13 @@ export default function UsersPage() {
 				<span className="text-[14px] font-bold tracking-[-0.01em] text-foreground">
 					Teams
 				</span>
-				<span className="font-mono text-[10.5px] text-meta dark:text-panel-dim">
+				<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 					{teams.length}
 				</span>
 				<span className="h-px flex-1 self-center bg-border dark:bg-white/10" />
 				<button
 					onClick={openCreateTeam}
-					className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border px-3 py-1.5 text-[12px] font-semibold text-subtle transition-colors hover:bg-sidebar dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/5"
+					className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-subtle transition-colors hover:bg-sidebar dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/5"
 				>
 					<Plus className="size-3.5" />
 					New team
@@ -618,11 +618,11 @@ export default function UsersPage() {
 			</div>
 
 			{teams.length === 0 ? (
-				<div className="rounded-[10px] border border-dashed border-input bg-transparent px-[18px] py-8 text-center text-[14px] font-medium text-faint dark:border-white/10 dark:text-muted-foreground">
+				<div className="rounded-[18px] border border-dashed border-input bg-transparent px-[18px] py-8 text-center text-[14px] font-medium text-faint dark:border-white/10 dark:text-muted-foreground">
 					No teams yet. Create one to group members.
 				</div>
 			) : (
-				<div className="overflow-hidden rounded-[10px] border border-border bg-card dark:border-white/10">
+				<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:border-white/10">
 					{teams.map((team) => (
 						<div
 							key={team.id}
@@ -635,12 +635,12 @@ export default function UsersPage() {
 							<span className="flex-1 truncate text-[13.5px] font-semibold text-foreground">
 								{team.name}
 							</span>
-							<span className="shrink-0 font-mono text-[10.5px] text-meta dark:text-panel-dim">
+							<span className="shrink-0 tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 								{team.memberCount} member{team.memberCount === 1 ? "" : "s"}
 							</span>
 							<DropdownMenu
 								trigger={
-									<button className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-meta transition-all hover:bg-hover md:opacity-0 md:group-hover:opacity-100 dark:hover:bg-white/10">
+									<button className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta transition-all hover:bg-hover md:opacity-0 md:group-hover:opacity-100 dark:hover:bg-white/10">
 										<MoreVertical className="size-[18px]" />
 									</button>
 								}
@@ -672,13 +672,13 @@ export default function UsersPage() {
 						<span className="text-[14px] font-bold tracking-[-0.01em] text-foreground">
 							Pending invites
 						</span>
-						<span className="font-mono text-[10.5px] text-meta dark:text-panel-dim">
+						<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 							{invites.length}
 						</span>
 						<span className="h-px flex-1 self-center bg-border dark:bg-white/10" />
 					</div>
 
-					<div className="overflow-hidden rounded-[10px] border border-border bg-card dark:border-white/10">
+					<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:border-white/10">
 						{invites.map((invite) => (
 							<div
 								key={invite.id}
@@ -690,7 +690,7 @@ export default function UsersPage() {
 										<Mail className="size-[14px]" />
 									</span>
 									<div className="min-w-0">
-										<div className="truncate font-mono text-[12px] font-medium text-foreground">
+										<div className="truncate tabular-nums text-[13px] font-medium text-foreground">
 											{invite.email}
 										</div>
 										<div className="mt-0.5 truncate text-[11.5px] text-meta dark:text-panel-dim">
@@ -712,7 +712,7 @@ export default function UsersPage() {
 								{/* Actions */}
 								<div className="flex items-center gap-1.5">
 									<button
-										className="flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border px-3 py-1.5 text-[12px] font-medium text-subtle transition-colors hover:bg-sidebar dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/5"
+										className="flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-subtle transition-colors hover:bg-sidebar dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/5"
 										onClick={() => { void handleCopyInviteLink(invite); }}
 									>
 										{copiedInviteId === invite.id ? (
@@ -723,7 +723,7 @@ export default function UsersPage() {
 										{copiedInviteId === invite.id ? "Copied!" : "Copy link"}
 									</button>
 									<button
-										className="cursor-pointer rounded-[7px] border border-border px-3 py-1.5 text-[12px] font-medium text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:border-white/10 dark:hover:bg-rose-950"
+										className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:border-white/10 dark:hover:bg-rose-950"
 										onClick={() => { void handleDeleteInvite(invite.id); }}
 									>
 										Revoke

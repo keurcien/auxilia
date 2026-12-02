@@ -144,17 +144,20 @@ const StarterChatPage = () => {
 						onClick={() => {
 							setIsAgentDialogOpen(true);
 						}}
-						className="flex items-center justify-center gap-2 mx-auto hover:opacity-80 transition-opacity cursor-pointer"
+						className="mx-auto flex cursor-pointer flex-col items-center gap-3 transition-opacity hover:opacity-80"
 					>
 						<AgentAvatar
 							color={agent?.color}
 							emoji={agent?.emoji || starterAgent.value?.emoji}
-							size="lg"
+							size={112}
+							motion
 						/>
-						<h1 className="text-4xl font-bold">
-							{agent?.name || starterAgent.value?.name}
-						</h1>
-						<ChevronDown className="size-5 text-muted-foreground ml-8 mt-1" />
+						<span className="flex items-center gap-2">
+							<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em]">
+								{agent?.name || starterAgent.value?.name}
+							</h1>
+							<ChevronDown className="mt-2 size-5 text-muted-foreground" />
+						</span>
 					</button>
 					{status !== "not_configured" && status !== "sandbox_unavailable" && (
 						<p className="text-lg text-muted-foreground">
@@ -172,7 +175,7 @@ const StarterChatPage = () => {
 							</p>
 							<button
 								type="button"
-								className="shrink-0 cursor-pointer rounded-[7px] border border-input bg-card px-3 py-1.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-border-hover"
+								className="shrink-0 cursor-pointer rounded-full border border-input bg-card px-3 py-1.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-border-hover"
 								onClick={() => {
 									refetchReady();
 								}}

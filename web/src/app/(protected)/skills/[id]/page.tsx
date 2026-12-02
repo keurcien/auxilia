@@ -50,13 +50,13 @@ export default function SkillPage() {
 
 	if (error) {
 		return (
-			<div className="flex h-svh flex-1 items-center justify-center p-8 text-[13.5px] text-destructive">
+			<div className="flex h-full flex-1 items-center justify-center p-8 text-[13.5px] text-destructive">
 				{error}
 			</div>
 		);
 	}
 	if (!skill) {
-		return <div className="h-svh flex-1 bg-background" />;
+		return <div className="h-full flex-1" />;
 	}
 	const canEdit = skill.canEdit && editing;
 	return (

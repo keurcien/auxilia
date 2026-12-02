@@ -11,6 +11,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import type { BoundAgent } from "@/types/agents";
+import { AgentAvatar } from "@/components/ui/agent-avatar";
 
 interface ResourceInUseDialogProps {
 	open: boolean;
@@ -73,23 +74,18 @@ export default function ResourceInUseDialog({
 				</DialogHeader>
 
 				{error && (
-					<div className="rounded-[10px] bg-[#FBEFED] px-3.5 py-2.5 text-[13px] font-medium text-[#B04A3A] dark:bg-[#B04A3A]/10">
+					<div className="rounded-[18px] bg-[#FBEFED] px-3.5 py-2.5 text-[13px] font-medium text-[#B04A3A] dark:bg-[#B04A3A]/10">
 						{error}
 					</div>
 				)}
 
-				<div className="max-h-[240px] overflow-y-auto rounded-[10px] border border-hairline dark:border-white/10 [scrollbar-width:thin]">
+				<div className="max-h-[240px] overflow-y-auto rounded-[18px] border border-hairline dark:border-white/10 [scrollbar-width:thin]">
 					{agents.map((agent) => (
 						<div
 							key={agent.id}
 							className="flex items-center gap-2.5 border-b border-hairline px-3.5 py-2.5 last:border-b-0 dark:border-white/5"
 						>
-							<span
-								className="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] text-[13px]"
-								style={{ backgroundColor: `${agent.color ?? "#9E9E9E"}1A` }}
-							>
-								{agent.emoji ?? "🤖"}
-							</span>
+							<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
 							<span className="truncate text-[13.5px] font-semibold text-foreground">
 								{agent.name}
 							</span>
@@ -118,7 +114,7 @@ export default function ResourceInUseDialog({
 						onClick={() => {
 							void handleConfirm();
 						}}
-						className="inline-flex cursor-pointer items-center justify-center rounded-[7px] bg-[#B04A3A] px-4 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
+						className="inline-flex cursor-pointer items-center justify-center rounded-full bg-[#B04A3A] px-4 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
 					>
 						{isDeleting
 							? "Removing…"

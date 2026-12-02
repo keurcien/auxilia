@@ -91,7 +91,6 @@ export default function SkillsPage() {
 					onChange={(key) => {
 						setViewParam(key);
 					}}
-					className="border-b border-border"
 				/>
 			}
 			actions={
@@ -135,15 +134,15 @@ export default function SkillsPage() {
 				errorMessage="Could not delete the skill. Please try again."
 			/>
 			{error && (
-				<div className="mb-3 shrink-0 rounded-[10px] bg-destructive/10 px-4 py-2.5 text-[13px] font-medium text-destructive">
+				<div className="mb-3 shrink-0 rounded-[18px] bg-destructive/10 px-4 py-2.5 text-[13px] font-medium text-destructive">
 					{error}
 				</div>
 			)}
 			{view === "sources" ? (
 				sourcesInitialized && sources.length === 0 ? (
-					<div className="rounded-[12px] border border-dashed border-input p-6 dark:border-white/10">
-						<p className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-muted-foreground">
-							NO REPOSITORY CONNECTED
+					<div className="rounded-[18px] border border-dashed border-input p-6 dark:border-white/10">
+						<p className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
+							No repository connected
 						</p>
 						<p className="mt-2 max-w-[560px] text-[13.5px] leading-[1.55] text-body dark:text-panel-body">
 							Keep the company&apos;s skills in one git repository, public or private, reviewed and versioned there. Connect it and every
@@ -156,7 +155,7 @@ export default function SkillsPage() {
 								onClick={() => {
 									router.push("/skills/sources/new");
 								}}
-								className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+								className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
 							>
 								<Plus className="size-3.5" />
 								Connect repository
@@ -174,9 +173,9 @@ export default function SkillsPage() {
 					/>
 				)
 			) : isEmpty ? (
-				<div className="rounded-[12px] border border-dashed border-input p-6 dark:border-white/10">
-					<p className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-muted-foreground">
-						YOUR LIBRARY IS EMPTY
+				<div className="rounded-[18px] border border-dashed border-input p-6 dark:border-white/10">
+					<p className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
+						Your library is empty
 					</p>
 					<p className="mt-2 max-w-[560px] text-[13.5px] leading-[1.55] text-body dark:text-panel-body">
 						A skill is a SKILL.md — its name, when to use it, the steps — that any
@@ -195,7 +194,7 @@ export default function SkillsPage() {
 							<button
 								type="button"
 								onClick={handleWrite}
-								className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+								className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
 							>
 								<Plus className="size-3.5" />
 								Write a skill
@@ -207,7 +206,7 @@ export default function SkillsPage() {
 								onClick={() => {
 									router.push("/skills/sources/new");
 								}}
-								className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-input bg-card px-3.5 py-[7px] text-[12.5px] font-semibold text-foreground transition-colors hover:bg-sidebar dark:hover:bg-white/5"
+								className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-input bg-card px-3.5 py-[7px] text-[12.5px] font-semibold text-foreground transition-colors hover:bg-sidebar dark:hover:bg-white/5"
 							>
 								Connect a repository
 							</button>

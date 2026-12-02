@@ -64,7 +64,7 @@ function CostBreakdown({ cost }: { cost: ThreadCost }) {
 						<tr key={label}>
 							<td className="py-0.5 text-subtle">{label}</td>
 							<td className="py-0.5 text-right">{tokens.toLocaleString("en-US")}</td>
-							<td className="py-0.5 pl-4 text-right font-mono">{formatExactCost(amount)}</td>
+							<td className="py-0.5 pl-4 text-right tabular-nums">{formatExactCost(amount)}</td>
 						</tr>
 					))}
 					<tr className="border-t border-border font-semibold">
@@ -72,7 +72,7 @@ function CostBreakdown({ cost }: { cost: ThreadCost }) {
 						<td className="pt-1.5 text-right">
 							{cost.usageDetails.total.toLocaleString("en-US")}
 						</td>
-						<td className="pt-1.5 pl-4 text-right font-mono">
+						<td className="pt-1.5 pl-4 text-right tabular-nums">
 							{formatExactCost(cost.costDetails.total)}
 						</td>
 					</tr>
@@ -102,13 +102,15 @@ function ActionsSlot() {
 			title={showCost ? undefined : `Model: ${modelId}`}
 			// Focusable when it opens the breakdown: the hover card also opens on focus.
 			tabIndex={showCost ? 0 : undefined}
-			className="hidden h-[30px] max-w-72 items-center gap-2 rounded-full border border-border bg-white px-3 text-[13px] font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 @lg:flex dark:bg-white/5"
+			className="hidden max-w-80 items-center gap-0.5 rounded-full bg-track p-1 text-[13px] font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 @lg:flex"
 		>
-			{model?.chefSlug && <ModelSelectorLogo provider={model.chefSlug} />}
-			<span className="truncate">{model?.name ?? modelId}</span>
+			<span className="flex min-w-0 items-center gap-2 px-3 py-[5px]">
+				{model?.chefSlug && <ModelSelectorLogo provider={model.chefSlug} />}
+				<span className="truncate">{model?.name ?? modelId}</span>
+			</span>
 			{showCost && (
 				// 7ch fits "999.99$", so the pill doesn't jump as the cost grows.
-				<span className="min-w-[7ch] flex-none border-l border-border pl-2 text-right tabular-nums text-subtle">
+				<span className="box-content min-w-[7ch] flex-none rounded-full bg-raised px-3 py-[5px] text-right text-xs tabular-nums">
 					{formatPillCost(cost.knownCost)}
 				</span>
 			)}
@@ -140,15 +142,14 @@ function HeaderBar({
 	children: ReactNode;
 }) {
 	return (
-		// Equal flex-1 gutters centre the title; the right one never shrinks below
-		// the actions, so a long title slides left, then truncates — no overlap.
+		// The title leads from the left; the right slot never shrinks below the
+		// actions, so a long title truncates — no overlap.
 		// @container: the model pill hides when the header itself is narrow.
-		<div className="@container flex h-14 shrink-0 items-center border-b border-border px-5">
-			<div className="flex-1 basis-0" />
-			<div className={cn("flex min-w-0 items-center gap-2", className)}>
+		<div className="@container flex min-h-[84px] shrink-0 items-center gap-3 border-b border-hairline py-3.5 pl-16 pr-4 md:px-6">
+			<div className={cn("flex min-w-0 flex-1 items-center gap-3", className)}>
 				{children}
 			</div>
-			<div className="flex flex-1 basis-0 justify-end">
+			<div className="flex flex-none justify-end">
 				<ActionsSlot />
 			</div>
 		</div>
@@ -156,10 +157,11 @@ function HeaderBar({
 }
 
 /**
- * Petrol Mono chat header (design 8a): 56px, centered round avatar +
- * agent name, hairline bottom border like the other page top bars. The agent
- * name leads to the agent's page, gated on `editor` there (the gate opens a
- * "No access" dialog when the viewer is too weak).
+ * Glass chat header: the agent's figure (gently animated — the one moving
+ * avatar on the screen) and name on the left, model + cost on the right,
+ * over a hairline. The agent name leads to the agent's page, gated on
+ * `editor` there (the gate opens a "No access" dialog when the viewer is too
+ * weak).
  */
 export function ChatHeader() {
 	const router = useRouter();
@@ -177,9 +179,9 @@ export function ChatHeader() {
 
 	if (triggerName) {
 		return (
-			<HeaderBar className="text-[14px]">
-				<div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-petrol-tint dark:bg-white/10">
-					<AlarmClock className="size-3.5 text-petrol" />
+			<HeaderBar className="text-xl">
+				<div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-track">
+					<AlarmClock className="size-5 text-petrol dark:text-panel-terminal" />
 				</div>
 				{triggerId ? (
 					<button
@@ -187,7 +189,7 @@ export function ChatHeader() {
 						onClick={() => {
 							router.push(`/triggers/${triggerId}`);
 						}}
-						className="min-w-0 cursor-pointer truncate rounded-sm font-semibold text-foreground transition-colors hover:text-petrol focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
+						className="min-w-0 cursor-pointer truncate rounded-sm font-semibold tracking-[-0.02em] text-foreground transition-colors hover:text-petrol focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
 					>
 						{triggerName}
 					</button>
@@ -199,7 +201,7 @@ export function ChatHeader() {
 				{triggerRunAt && (
 					<>
 						<span className="text-ghost dark:text-panel-dim">/</span>
-						<span className="flex-none whitespace-nowrap font-mono text-[12px] text-meta dark:text-panel-dim">
+						<span className="flex-none whitespace-nowrap tabular-nums text-[13px] text-muted-foreground">
 							{formatRunAt(
 								triggerRunAt,
 								Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -216,7 +218,7 @@ export function ChatHeader() {
 	return (
 		<HeaderBar>
 			<span className="flex-none">
-				<AgentAvatar color={agentColor} emoji={agentEmoji} size="xs" />
+				<AgentAvatar color={agentColor} emoji={agentEmoji} size={50} motion />
 			</span>
 			{agentId ? (
 				<button
@@ -224,12 +226,12 @@ export function ChatHeader() {
 					onClick={() => {
 						void openAgentEditor(agentId);
 					}}
-					className="min-w-0 cursor-pointer truncate rounded-sm text-[14px] font-semibold tracking-[-0.01em] text-foreground transition-colors hover:text-petrol focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
+					className="min-w-0 cursor-pointer truncate rounded-sm text-xl font-semibold leading-[26px] tracking-[-0.02em] text-foreground transition-colors hover:text-petrol focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
 				>
 					{agentName}
 				</button>
 			) : (
-				<span className="min-w-0 truncate text-[14px] font-semibold tracking-[-0.01em] text-foreground">
+				<span className="min-w-0 truncate text-xl font-semibold leading-[26px] tracking-[-0.02em] text-foreground">
 					{agentName}
 				</span>
 			)}

@@ -54,7 +54,7 @@ function ModelBadge({
 				: "bg-hover text-subtle dark:bg-white/10 dark:text-panel-body";
 	return (
 		<span
-			className={`shrink-0 rounded-[4px] px-[7px] py-[2px] font-mono text-[9px] font-semibold tracking-[0.05em] ${toneClass}`}
+			className={`shrink-0 rounded-full px-[7px] py-[2px] text-xs font-medium ${toneClass}`}
 		>
 			{children}
 		</span>
@@ -272,10 +272,10 @@ export default function WorkspaceModels({
 	return (
 		<div>
 			<div className="mb-1.5 flex items-baseline gap-2.5">
-				<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-subtle dark:text-panel-dim">
-					WORKSPACE MODELS
+				<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
+					Workspace models
 				</span>
-				<span className="font-mono text-[10.5px] text-meta dark:text-panel-dim">
+				<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 					admin
 				</span>
 				<span className="flex-1" />
@@ -311,7 +311,7 @@ export default function WorkspaceModels({
 				</p>
 			)}
 
-			<div className="overflow-hidden rounded-[10px] border border-border bg-card dark:border-white/10">
+			<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:border-white/10">
 				{isLoading ? (
 					<div className="px-4 py-12 text-center text-[14px] font-medium text-faint dark:text-muted-foreground">
 						Loading…
@@ -339,10 +339,10 @@ export default function WorkspaceModels({
 					providerGroups.map(([provider, providerModels]) => (
 						<div key={provider}>
 							<div className="flex items-center border-b border-hairline bg-sidebar px-4 py-[9px] dark:border-white/5 dark:bg-white/[0.03]">
-								<span className="font-mono text-[10px] font-semibold uppercase tracking-[0.09em] text-subtle dark:text-panel-dim">
+								<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
 									{providerLabel(provider)}
 								</span>
-								<span className="ml-auto font-mono text-[10.5px] text-meta dark:text-panel-dim">
+								<span className="ml-auto tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 									{providerModels.filter((m) => m.isEnabled).length}/
 									{providerModels.length} enabled
 								</span>
@@ -378,7 +378,7 @@ export default function WorkspaceModels({
 												)}
 												{model.deprecated && (
 													<ModelBadge tone="destructive">
-														NO LONGER SUPPORTED
+														No longer supported
 													</ModelBadge>
 												)}
 												{model.multimodal && (
@@ -386,12 +386,12 @@ export default function WorkspaceModels({
 												)}
 												{model.supportsStructuredOutput && (
 													<ModelBadge tone="neutral">
-														STRUCTURED OUTPUT
+														Structured output
 													</ModelBadge>
 												)}
 											</div>
 											<span
-												className={`mt-0.5 block truncate font-mono text-[10.5px] ${
+												className={`mt-0.5 block truncate tabular-nums text-[11.5px] ${
 													model.isEnabled
 														? "text-meta dark:text-panel-dim"
 														: "text-faint dark:text-panel-dim/70"
@@ -425,7 +425,7 @@ export default function WorkspaceModels({
 											onClick={() => {
 												void handleSetDefault(model);
 											}}
-											className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent dark:hover:bg-white/10"
+											className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent dark:hover:bg-white/10"
 										>
 											<Star
 												className={

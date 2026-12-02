@@ -64,7 +64,7 @@ export function SelectAgentDialog({
 					{filteredAgents.map((agent) => (
 						<div
 							key={agent.id}
-							className="flex items-center gap-3.5 px-3 py-2.5 rounded-[8px] hover:bg-hover dark:hover:bg-white/5 cursor-pointer transition-colors group"
+							className="flex items-center gap-3.5 px-3 py-2.5 rounded-[14px] hover:bg-hover dark:hover:bg-white/5 cursor-pointer transition-colors group"
 							onClick={() => { handleSelectAgent(agent); }}
 						>
 							<AgentAvatar

@@ -94,7 +94,7 @@ function EditorNotice({
 	return (
 		<div
 			className={cn(
-				"mt-5 flex shrink-0 items-start gap-2.5 rounded-[7px] border px-3.5 py-2.5",
+				"mt-5 flex shrink-0 items-start gap-2.5 rounded-[14px] border px-3.5 py-2.5",
 				style.box,
 			)}
 		>
@@ -244,7 +244,7 @@ export default function SkillEditor({
 		"min-h-[300px] w-full flex-1 resize-none rounded-lg border border-input bg-sidebar p-4 font-mono text-[12.5px] leading-[1.7] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)] [scrollbar-width:thin]";
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
 				trail={[
 					{ label: "workspace" },
@@ -341,7 +341,7 @@ export default function SkillEditor({
 						{readOnly || locked ? (
 							<div className="min-w-0 flex-1">
 								<div className="flex min-w-0 flex-wrap items-center gap-2">
-									<h1 className="min-w-0 truncate py-[2px] font-mono text-[19px] font-semibold tracking-[-0.01em] text-petrol">
+									<h1 className="min-w-0 truncate py-[2px] tabular-nums text-[19px] font-semibold tracking-[-0.01em] text-foreground">
 										{name || "untitled"}
 									</h1>
 								</div>
@@ -368,7 +368,7 @@ export default function SkillEditor({
 									placeholder="skill-name"
 									className={cn(
 										fieldInputClass,
-										"font-mono text-[15px] font-semibold tracking-[-0.01em] text-petrol",
+										"tabular-nums text-[15px] font-semibold tracking-[-0.01em] text-foreground",
 										nameError && fields.name && "border-destructive",
 									)}
 								/>
@@ -409,7 +409,7 @@ export default function SkillEditor({
 							</Link>{" "}
 							is no longer connected. The skill keeps running, pinned to{" "}
 							<span className="font-mono text-[11.5px]">{shortRevision(skill.sourceRevision)}</span> — connect{" "}
-							<span className="font-mono text-[11.5px]">{skill.sourceUrl ?? "the repository"}</span> again to
+							<span className="tabular-nums text-[12.5px]">{skill.sourceUrl ?? "the repository"}</span> again to
 							change it, and this skill is re-pinned rather than imported a second time. Deleting it from the
 							library still works.
 						</EditorNotice>
@@ -435,11 +435,11 @@ export default function SkillEditor({
 					)}
 
 					<div className="mt-6 flex min-h-[24px] shrink-0 items-center justify-between border-b border-border pb-2">
-						<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-muted-foreground">
-							INSTRUCTIONS
+						<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
+							Instructions
 						</span>
 						{!readOnly && !locked && (
-							<span className="font-mono text-[10.5px] text-meta dark:text-panel-dim">
+							<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 								markdown · name, description and this text make the SKILL.md
 							</span>
 						)}
@@ -470,7 +470,7 @@ export default function SkillEditor({
 					{sourced ? (
 						<SkillFilesPanel files={draft.files} skill={skill} />
 					) : (
-						<div className="rounded-[10px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+						<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
 							A skill written here is one SKILL.md — it runs on any agent.
 							<span className="mt-1 block text-[12px]">
 								Scripts and reference files come from a{" "}

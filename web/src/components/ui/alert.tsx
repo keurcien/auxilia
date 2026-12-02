@@ -64,7 +64,7 @@ export function Alert({
 		<div
 			role={variant === "error" || variant === "warning" ? "alert" : "status"}
 			className={cn(
-				"flex items-center gap-2.5 rounded-[10px] px-4 py-3 animate-in fade-in slide-in-from-bottom-1 duration-200",
+				"flex items-center gap-2.5 rounded-[18px] px-4 py-3 animate-in fade-in slide-in-from-bottom-1 duration-200",
 				v.container,
 				className,
 			)}
@@ -81,7 +81,7 @@ export function Alert({
 					}}
 					aria-label="Dismiss"
 					className={cn(
-						"flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[6px] transition-colors",
+						"flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[14px] transition-colors",
 						v.dismissHover,
 					)}
 				>

@@ -6,8 +6,13 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ============================================================
- * Petrol Mono design system — tokens
- * Source of truth: design/README.md + design/Petrol Mono Design System.dc.html
+ * Glass design system — tokens
+ * Source of truth: design/auxilia-glass (auxilia.css + the three pages).
+ * Frosted panels float on a cool→warm backdrop; content sits on white
+ * cards with soft teal-tinted shadows; every control is a pill.
+ *
+ * The raw palette keeps its historical `--pm-*` names (Petrol Mono) so the
+ * utilities built on it (text-ink, bg-hover, border-hairline, …) carry over.
  *
  * Two layers:
  *   1. Raw palette (--pm-*): the design-system values, defined once.
@@ -21,32 +26,32 @@
 
 :root {
 	/* --- Text ramp --- */
-	--pm-ink: #101820; /* text, primary buttons, dark panel bg */
-	--pm-body: #46545a; /* body / intro text */
-	--pm-subtle: #56646a; /* secondary text */
-	--pm-label: #6e7c80; /* labels, descriptions */
-	--pm-meta: #8a9aa0; /* placeholders, metadata */
-	--pm-faint: #a8b4b8; /* timestamps */
-	--pm-ghost: #c4ced0; /* chevrons, disabled */
+	--pm-ink: #19171b; /* text, primary buttons, dark panel bg */
+	--pm-body: #3d3c42; /* body / intro text */
+	--pm-subtle: #55565b; /* secondary text */
+	--pm-label: #6b6c71; /* labels, descriptions */
+	--pm-meta: #7d7e84; /* placeholders, metadata */
+	--pm-faint: #9a9ba1; /* timestamps */
+	--pm-ghost: #c3c4c9; /* chevrons, disabled */
 
 	/* --- Accent --- */
-	--pm-petrol: #16606e; /* the single accent: agent names, save/confirm, links */
-	--pm-petrol-chip: #e3eeee; /* teal-tinted chips */
-	--pm-petrol-tint: #edf3f3; /* active / selected tint */
-	--pm-petrol-ring: rgba(22, 96, 110, 0.1); /* focus ring fill */
+	--pm-petrol: #1e5c66; /* the single accent: agent names, save/confirm, links */
+	--pm-petrol-chip: rgba(24, 62, 56, 0.09); /* teal-tinted chips */
+	--pm-petrol-tint: rgba(24, 62, 56, 0.07); /* active / selected tint */
+	--pm-petrol-ring: rgba(30, 92, 102, 0.14); /* focus ring fill */
 
 	/* --- Surfaces --- */
 	--pm-canvas: #ffffff; /* app canvas */
-	--pm-marketing: #f6f8f8; /* marketing / login canvas */
-	--pm-sidebar: #fbfcfc;
-	--pm-hover: #f1f5f5; /* row hover, user bubble, code bg */
-	--pm-neutral-bg: #edf1f1; /* neutral badge bg */
+	--pm-marketing: #f4f8f8; /* marketing / login canvas */
+	--pm-sidebar: rgba(24, 62, 56, 0.035); /* quiet inset surface */
+	--pm-hover: rgba(24, 62, 56, 0.06); /* row hover, user bubble, code bg */
+	--pm-neutral-bg: rgba(24, 62, 56, 0.09); /* pill tracks and chips */
 
 	/* --- Borders --- */
-	--pm-hairline: #e9eeee; /* hairline dividers */
-	--pm-border-input: #dce4e4; /* inputs / buttons */
-	--pm-rail: #e2e8e8; /* rails (chain-of-thought, layout) */
-	--pm-border-hover: #b9cdd0; /* button border darken on hover */
+	--pm-hairline: rgba(12, 48, 44, 0.08); /* hairline dividers */
+	--pm-border-input: rgba(12, 48, 44, 0.14); /* inputs / buttons */
+	--pm-rail: rgba(12, 48, 44, 0.1); /* rails (chain-of-thought, layout) */
+	--pm-border-hover: rgba(12, 48, 44, 0.3); /* button border darken on hover */
 
 	/* --- Data --- */
 	--pm-sparkline: #b9d6db;
@@ -77,12 +82,67 @@
 	--pm-pastel-lemon: #fff5cc;
 	--pm-pastel-sky: #d6eaff;
 	--pm-pastel-rose: #fbe3ee;
+
+	/* --- Glass --- */
+	--pm-petrol-border: #184c55; /* edge of the petrol primary button */
+	--bg-cool: #f4f8f8; /* backdrop, left */
+	--bg-warm: #fefdf8; /* backdrop, right */
+	--bg-mid: #ffffff;
+	--blob-cool: 241, 246, 246;
+	--blob-warm: 254, 252, 246;
+	--glass: rgba(255, 255, 255, 0.58);
+	--glass-strong: rgba(255, 255, 255, 0.74); /* reading surfaces (chat) */
+	--glass-border: rgba(255, 255, 255, 0.75);
+	--glass-field: rgba(255, 255, 255, 0.7); /* inputs sitting on glass */
+	--track: rgba(24, 62, 56, 0.09);
+	--raised: #ffffff; /* the white thumb inside a track, pills on glass */
+	--shadow-panel-value: 0 1px 2px rgba(14, 15, 43, 0.06),
+		0 30px 60px -30px rgba(20, 70, 64, 0.22);
+	--shadow-card-value: 0 1px 2px rgba(14, 15, 43, 0.08),
+		0 18px 36px -24px rgba(20, 70, 64, 0.18);
+	--shadow-pill-value: 0 1px 2px rgba(14, 15, 43, 0.1),
+		0 8px 18px -12px rgba(20, 70, 64, 0.3);
+	--shadow-thumb-value: 0 1px 2px rgba(14, 15, 43, 0.12);
+	--shadow-accent-value: inset 0 1px 0 rgba(255, 255, 255, 0.28),
+		0 10px 20px -10px rgba(30, 92, 102, 0.6);
+}
+
+.dark {
+	/* Provisional dark glass: the design is light-only. Alpha neutrals flip
+	   to white so tracks, hairlines and hovers stay visible on the dark
+	   backdrop. */
+	--pm-petrol-chip: rgba(255, 255, 255, 0.09);
+	--pm-petrol-tint: rgba(255, 255, 255, 0.08);
+	--pm-sidebar: rgba(255, 255, 255, 0.03);
+	--pm-hover: rgba(255, 255, 255, 0.06);
+	--pm-neutral-bg: rgba(255, 255, 255, 0.09);
+	--pm-hairline: rgba(255, 255, 255, 0.08);
+	--pm-border-input: rgba(255, 255, 255, 0.14);
+	--pm-rail: rgba(255, 255, 255, 0.1);
+	--pm-border-hover: rgba(255, 255, 255, 0.3);
+	--bg-cool: #0b1316;
+	--bg-warm: #14130f;
+	--bg-mid: #0e1417;
+	--blob-cool: 22, 50, 54;
+	--blob-warm: 44, 40, 28;
+	--glass: rgba(255, 255, 255, 0.04);
+	--glass-strong: rgba(255, 255, 255, 0.055);
+	--glass-border: rgba(255, 255, 255, 0.08);
+	--glass-field: rgba(255, 255, 255, 0.06);
+	--track: rgba(255, 255, 255, 0.09);
+	--raised: rgba(255, 255, 255, 0.14);
+	--shadow-panel-value: 0 1px 2px rgba(0, 0, 0, 0.3),
+		0 30px 60px -30px rgba(0, 0, 0, 0.6);
+	--shadow-card-value: 0 1px 2px rgba(0, 0, 0, 0.3),
+		0 18px 36px -24px rgba(0, 0, 0, 0.55);
+	--shadow-pill-value: 0 1px 2px rgba(0, 0, 0, 0.35);
+	--shadow-thumb-value: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 @theme inline {
 	/* --- Fonts --- */
-	--font-display: var(--font-space-grotesk), sans-serif;
-	--font-sans: var(--font-hanken-grotesk), -apple-system, BlinkMacSystemFont,
+	--font-display: var(--font-figtree), sans-serif;
+	--font-sans: var(--font-figtree), -apple-system, BlinkMacSystemFont,
 		"Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 	--font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo,
 		monospace;
@@ -90,11 +150,11 @@
 	   var() aliases for components live on body below — `@theme inline`
 	   inlines values into generated utilities and emits NO custom
 	   properties, so raw `var(--font-…)` references can't resolve from here. */
-	--font-primary: var(--font-hanken-grotesk), -apple-system, BlinkMacSystemFont,
+	--font-primary: var(--font-figtree), -apple-system, BlinkMacSystemFont,
 		"Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-	--font-secondary: var(--font-hanken-grotesk), -apple-system,
+	--font-secondary: var(--font-figtree), -apple-system,
 		BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-	--font-noto: var(--font-hanken-grotesk), -apple-system, BlinkMacSystemFont,
+	--font-noto: var(--font-figtree), -apple-system, BlinkMacSystemFont,
 		"Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
 	/* --- Petrol Mono utilities (text-ink, bg-hover, border-hairline, …) --- */
@@ -112,6 +172,11 @@
 	--color-marketing: var(--pm-marketing);
 	--color-hover: var(--pm-hover);
 	--color-neutral-bg: var(--pm-neutral-bg);
+	--color-petrol-border: var(--pm-petrol-border);
+	--color-track: var(--track);
+	--color-raised: var(--raised);
+	--color-glass: var(--glass);
+	--color-glass-field: var(--glass-field);
 	--color-hairline: var(--pm-hairline);
 	--color-rail: var(--pm-rail);
 	--color-border-hover: var(--pm-border-hover);
@@ -176,16 +241,21 @@
 	--color-sidebar-active-icon: var(--sidebar-active-icon);
 	--color-sidebar-section-label: var(--sidebar-section-label);
 
-	/* --- Radii (design: 4 badges · 6-7 chips/buttons · 8 inputs · 10-12 containers · 16 composer) --- */
-	--radius-sm: calc(var(--radius) - 4px);
-	--radius-md: calc(var(--radius) - 2px);
+	/* --- Radii (glass: pills for controls · 18 cards · 24 panels) --- */
+	--radius-sm: calc(var(--radius) - 6px);
+	--radius-md: calc(var(--radius) - 4px);
 	--radius-lg: var(--radius);
 	--radius-xl: calc(var(--radius) + 6px);
 
-	/* --- Shadows (depth comes from borders — almost none) --- */
-	--shadow-raised: 0 1px 2px rgba(10, 25, 30, 0.04);
-	--shadow-composer: 0 8px 24px -12px rgba(10, 25, 30, 0.08);
-	--shadow-submit: 0 4px 12px -4px rgba(22, 96, 110, 0.4);
+	/* --- Shadows (soft, teal-tinted; depth replaces borders) --- */
+	--shadow-raised: var(--shadow-thumb-value);
+	--shadow-thumb: var(--shadow-thumb-value);
+	--shadow-pill: var(--shadow-pill-value);
+	--shadow-card: var(--shadow-card-value);
+	--shadow-panel: var(--shadow-panel-value);
+	--shadow-accent: var(--shadow-accent-value);
+	--shadow-composer: var(--shadow-card-value);
+	--shadow-submit: var(--shadow-accent-value);
 
 	--animate-collapsible-down: collapsible-down 0.3s ease-out;
 	--animate-collapsible-up: collapsible-up 0.3s ease-in;
@@ -193,7 +263,7 @@
 }
 
 :root {
-	--radius: 0.625rem; /* lg 10px containers · md 8px inputs · sm 6px chips */
+	--radius: 1.125rem; /* lg 18px cards · md 14px · sm 12px · xl 24px panels */
 	--background: var(--pm-canvas);
 	--foreground: var(--pm-ink);
 	--surface: var(--pm-marketing);
@@ -222,15 +292,15 @@
 	--sidebar-foreground: var(--pm-ink);
 	--sidebar-primary: var(--pm-petrol);
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: var(--pm-petrol-tint);
+	--sidebar-accent: rgba(255, 255, 255, 0.8);
 	--sidebar-accent-foreground: var(--pm-ink);
 	--sidebar-border: var(--pm-hairline);
 	--sidebar-ring: var(--pm-petrol);
 	--sidebar-muted: var(--pm-label);
-	--sidebar-muted-highlight: var(--pm-meta);
-	--sidebar-hover: var(--pm-hover);
+	--sidebar-muted-highlight: var(--pm-label);
+	--sidebar-hover: rgba(255, 255, 255, 0.5);
 	--sidebar-active-icon: var(--pm-petrol);
-	--sidebar-section-label: var(--pm-faint);
+	--sidebar-section-label: var(--pm-label);
 }
 
 /* Petrol Mono is light-first; this dark theme is a provisional mapping
@@ -264,15 +334,119 @@
 	--sidebar-foreground: var(--pm-panel-body);
 	--sidebar-primary: var(--pm-panel-terminal);
 	--sidebar-primary-foreground: var(--pm-ink);
-	--sidebar-accent: #1c2830;
+	--sidebar-accent: rgba(255, 255, 255, 0.1);
 	--sidebar-accent-foreground: var(--pm-panel-button);
 	--sidebar-border: var(--pm-panel-border);
 	--sidebar-ring: var(--pm-panel-terminal);
 	--sidebar-muted: var(--pm-panel-dim);
 	--sidebar-muted-highlight: var(--pm-meta);
-	--sidebar-hover: #141e26;
+	--sidebar-hover: rgba(255, 255, 255, 0.06);
 	--sidebar-active-icon: var(--pm-panel-terminal);
 	--sidebar-section-label: var(--pm-panel-dim);
+}
+
+/* Agent avatar motion (design/auxilia-avatars/avatar.css) */
+@keyframes av-sway {
+	0%, 100% { transform: translateX(0) rotate(0deg); }
+	22%, 36% { transform: translateX(-5px) rotate(-4deg); }
+	62%, 76% { transform: translateX(5px) rotate(4deg); }
+}
+@keyframes av-shadow {
+	0%, 100% { transform: translateX(0) scaleX(1); }
+	22%, 36% { transform: translateX(-3px) scaleX(0.96); }
+	62%, 76% { transform: translateX(3px) scaleX(0.96); }
+}
+@keyframes av-breathe {
+	0%, 100% { transform: scale(1, 1); }
+	50% { transform: scale(1.02, 0.98); }
+}
+/* The eyes glance a beat before the head follows (av-turn). */
+@keyframes av-look {
+	0%, 10%, 100% { transform: translate(0, 0); }
+	16%, 36% { transform: translate(-3.5px, 0.5px); }
+	46%, 50% { transform: translate(0, 0); }
+	56%, 76% { transform: translate(3.5px, 0.5px); }
+	86% { transform: translate(0, 0); }
+}
+/* Head turn: face layers slide across the body and compress slightly, each by
+ * its own --av-depth, in step with av-sway. */
+@keyframes av-turn {
+	0%, 100% { transform: translate(0, 0) scaleX(1); }
+	22%, 36% { transform: translate(calc(var(--av-depth) * -1px), calc(var(--av-depth) * 0.1px)) scaleX(0.94); }
+	62%, 76% { transform: translate(calc(var(--av-depth) * 1px), calc(var(--av-depth) * 0.1px)) scaleX(0.94); }
+}
+@keyframes av-blink {
+	0%, 43%, 47%, 90%, 93.5%, 97%, 100% { transform: scaleY(1); }
+	45%, 91.8%, 95.2% { transform: scaleY(0.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+	.av-anim {
+		animation: none !important;
+	}
+}
+
+/* Frosted panel: the sidebar and the main content surface. */
+@utility glass-panel {
+	background: var(--glass);
+	-webkit-backdrop-filter: blur(25px);
+	backdrop-filter: blur(25px);
+	border: 1px solid var(--glass-border);
+	box-shadow: var(--shadow-panel-value);
+}
+
+/* Petrol primary: glossy top edge + coloured drop shadow. */
+@utility accent-gloss {
+	background: var(--pm-petrol);
+	border: 1px solid var(--pm-petrol-border);
+	box-shadow: var(--shadow-accent-value);
+	color: #ffffff;
+}
+
+/* Cool→warm backdrop with four soft blobs, behind the glass panels. */
+.app-backdrop {
+	background:
+		radial-gradient(ellipse 31% 45% at 19% 15%, rgba(var(--blob-cool), 1), rgba(var(--blob-cool), 0)),
+		radial-gradient(ellipse 29% 43% at 85% 37%, rgba(var(--blob-warm), 1), rgba(var(--blob-warm), 0)),
+		radial-gradient(ellipse 28% 42% at 66% 100%, rgba(var(--blob-warm), 1), rgba(var(--blob-warm), 0)),
+		radial-gradient(ellipse 26% 40% at 34% 100%, rgba(var(--blob-cool), 1), rgba(var(--blob-cool), 0)),
+		linear-gradient(90deg, var(--bg-cool) 0%, var(--bg-mid) 42%, var(--bg-mid) 60%, var(--bg-warm) 100%);
+	background-attachment: fixed;
+}
+
+/* Markdown tables in a conversation sit on their own white card. */
+[data-streamdown="table-wrapper"] {
+	border: 0 !important;
+	border-radius: 18px !important;
+	background: var(--card) !important;
+	box-shadow: var(--shadow-card-value);
+	overflow: hidden;
+}
+[data-streamdown="table-wrapper"] table {
+	border: 0 !important;
+	font-size: 14px;
+	line-height: 20px;
+}
+[data-streamdown="table-wrapper"] thead,
+[data-streamdown="table-wrapper"] thead tr {
+	background: transparent !important;
+	border: 0 !important;
+}
+[data-streamdown="table-wrapper"] th {
+	padding: 12px 16px 10px !important;
+	border: 0 !important;
+	font-size: 12.5px;
+	font-weight: 500 !important;
+	color: var(--muted-foreground);
+}
+[data-streamdown="table-wrapper"] td {
+	padding: 13px 16px !important;
+	border: 0 !important;
+	border-top: 1px solid var(--pm-hairline) !important;
+	vertical-align: top;
+}
+[data-streamdown="table-wrapper"] tbody tr {
+	background: transparent !important;
+	border: 0 !important;
 }
 
 @keyframes collapsible-down {
@@ -357,9 +531,9 @@
 		   :root / @theme inline) because the next/font variables they chain
 		   to are class-scoped to <body>, and `@theme inline` emits no custom
 		   properties at all. */
-		--font-dm-sans: var(--font-hanken-grotesk), -apple-system,
+		--font-dm-sans: var(--font-figtree), -apple-system,
 			BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-		--font-jakarta-sans: var(--font-hanken-grotesk), -apple-system,
+		--font-jakarta-sans: var(--font-figtree), -apple-system,
 			BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 	}
 }

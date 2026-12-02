@@ -130,7 +130,7 @@ export default function AgentLangfusePanel({
 					onClick={() => {
 						setPublishOpen(true);
 					}}
-					className="cursor-pointer self-start rounded-[7px] bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+					className="cursor-pointer self-start rounded-full bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
 				>
 					Publish to Langfuse
 				</button>
@@ -178,11 +178,11 @@ export default function AgentLangfusePanel({
 							trigger={
 								<button
 									type="button"
-									className="flex w-full cursor-pointer items-center gap-2.5 rounded-[10px] border border-input bg-card px-3 py-2.5 text-left text-[13px] transition-colors hover:border-border-hover data-[state=open]:border-petrol data-[state=open]:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
+									className="flex w-full cursor-pointer items-center gap-2.5 rounded-[18px] bg-card shadow-card px-3 py-2.5 text-left text-[13px] transition-colors hover:border-border-hover data-[state=open]:border-petrol data-[state=open]:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
 								>
 									{current ? (
 										<>
-											<span className="font-mono font-semibold text-foreground">
+											<span className="tabular-nums font-semibold text-foreground">
 												v{current.version}
 											</span>
 											{current.labels
@@ -209,7 +209,7 @@ export default function AgentLangfusePanel({
 								},
 								label: (
 									<span className="flex items-start gap-2.5">
-										<span className="w-7 shrink-0 font-mono font-semibold">
+										<span className="w-7 shrink-0 tabular-nums font-semibold">
 											v{v.version}
 										</span>
 										<span className="flex min-w-0 flex-col gap-1">
@@ -223,7 +223,7 @@ export default function AgentLangfusePanel({
 							}))}
 						/>
 						{pickedVersion !== null && (
-							<div className="mt-1 flex items-start gap-2.5 rounded-[10px] bg-petrol-tint px-4 py-3 text-[13px] text-foreground dark:bg-white/5">
+							<div className="mt-1 flex items-start gap-2.5 rounded-[18px] bg-petrol-tint px-4 py-3 text-[13px] text-foreground dark:bg-white/5">
 								<Info className="mt-0.5 size-4 shrink-0 text-petrol" />
 								<span>
 									{isWorkspaceAdmin ? (
@@ -264,7 +264,7 @@ export default function AgentLangfusePanel({
 
 	if (!prompt.production) {
 		return (
-			<div className="flex flex-col gap-3 rounded-[10px] border border-dashed border-input px-5 py-6">
+			<div className="flex flex-col gap-3 rounded-[18px] border border-dashed border-input px-5 py-6">
 				{errorBox}
 				<p className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
 					<LangfuseLogo />
@@ -285,14 +285,14 @@ export default function AgentLangfusePanel({
 		<div className="flex flex-col gap-3">
 			{errorBox}
 			{prompt.diverged && (
-				<div className="flex items-start gap-2.5 rounded-[10px] bg-warning-bg px-4 py-3 text-[13px] font-medium text-warning dark:bg-amber-950/30 dark:text-amber-400">
+				<div className="flex items-start gap-2.5 rounded-[18px] bg-warning-bg px-4 py-3 text-[13px] font-medium text-warning dark:bg-amber-950/30 dark:text-amber-400">
 					<TriangleAlert className="mt-0.5 size-4 shrink-0" />
 					The Langfuse production prompt and the agent instructions have
 					diverged.
 				</div>
 			)}
-			<div className="flex gap-2.5 rounded-[10px] border border-border bg-card px-4 py-3 text-[13px]">
-				<span className="w-7 shrink-0 font-mono font-semibold text-foreground">
+			<div className="flex gap-2.5 rounded-[18px] bg-card shadow-card px-4 py-3 text-[13px]">
+				<span className="w-7 shrink-0 tabular-nums font-semibold text-foreground">
 					v{production.version}
 				</span>
 				<span className="flex min-w-0 flex-col gap-1">

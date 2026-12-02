@@ -4,8 +4,9 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
-import { ArchiveIcon, History, Pencil, Play } from "lucide-react";
-import { AGENT_COLORS, agentPastel } from "@/lib/colors";
+import { ArchiveIcon, History, MoreHorizontal, Pencil, Play } from "lucide-react";
+import { AGENT_COLORS } from "@/lib/colors";
+import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { useTheme } from "next-themes";
 import { Agent } from "@/types/agents";
 import AgentToolList from "../[id]/components/agent-tool-list";
@@ -34,6 +35,12 @@ import {
 } from "../lib/agent-form";
 
 export type EditorTab = "instructions" | "tags" | "permissions" | "langfuse";
+
+// Header actions: white pills on the glass, one petrol primary.
+const PILL_BUTTON =
+	"inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-raised px-5 text-sm font-medium text-foreground shadow-pill transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+const ACCENT_BUTTON =
+	"accent-gloss inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-[filter,transform] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
 
 const slugify = (name: string) =>
 	name.trim().toLowerCase().replace(/\s+/g, "-") || "…";
@@ -289,77 +296,38 @@ export default function AgentEditor({
 	};
 
 	const fieldInputClass =
-		"w-full rounded-lg border border-input bg-card px-3 py-[7px] outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)] disabled:cursor-default";
+		"w-full rounded-full border border-(--glass-border) bg-glass-field px-4 outline-none transition-shadow placeholder:text-muted-foreground focus:ring-[3px] focus:ring-ring/25 disabled:cursor-default";
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-9 animate-in fade-in duration-300 sm:px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			{/* Header bar */}
-			<header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-border pl-14 pr-4 md:px-7">
-				<span className="min-w-0 truncate font-mono text-[11.5px] text-meta dark:text-panel-dim">
-					<Link href="/agents" className="transition-colors hover:text-foreground">
+			<header className="flex shrink-0 flex-wrap items-center gap-3 pl-12 md:pl-0">
+				<span className="min-w-0 truncate tabular-nums text-[13px] text-muted-foreground">
+					<Link href="/agents" className="transition-colors hover:text-petrol">
 						agents
 					</Link>{" "}
-					<span className="text-ghost dark:text-panel-dim">/</span>{" "}
+					/{" "}
 					<span className="font-medium text-foreground">
 						{slugify(form.name)}
 					</span>
 				</span>
 				{isDirty && (
-					<span className="rounded-[4px] bg-warning-bg px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.05em] text-warning">
-						UNSAVED
+					<span className="rounded-full bg-warning-bg px-2.5 py-[3px] text-xs font-medium text-warning">
+						Unsaved
 					</span>
 				)}
-				<div className="ml-auto flex shrink-0 items-center gap-2">
-					{agent && (
-						<button
-							type="button"
-							title="Opens the real chat with the last saved configuration"
-							onClick={() => {
-								router.push(`/agents/${agent.id}/chat`);
-							}}
-							className="flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-input bg-card px-4 py-2 text-[13px] font-semibold text-petrol transition-colors hover:border-border-hover"
-						>
-							<Play className="size-3" fill="currentColor" />
-							Test in chat
-						</button>
-					)}
-					{readOnly && onEdit && (
-						<button
-							type="button"
-							onClick={onEdit}
-							className="cursor-pointer rounded-[7px] bg-petrol px-[18px] py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-						>
-							Edit
-						</button>
-					)}
-					{!readOnly && (
-						<>
-							<button
-								type="button"
-								disabled={isSaving}
-								onClick={handleDiscard}
-								className="cursor-pointer rounded-[7px] border border-input bg-card px-4 py-2 text-[13px] font-semibold text-foreground transition-colors hover:border-border-hover disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								{agent ? "Discard" : "Cancel"}
-							</button>
-							<button
-								type="button"
-								disabled={isSaving || !canSave || Boolean(agent && !isDirty)}
-								onClick={() => {
-									void handleSave();
-								}}
-								className="cursor-pointer rounded-[7px] bg-petrol px-[18px] py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-							>
-								{isSaving
-									? "Saving…"
-									: agent
-										? "Save changes"
-										: "Create agent"}
-							</button>
-						</>
-					)}
+				<div className="ml-auto flex shrink-0 flex-wrap items-center gap-2.5">
 					{agent && canManageAgent && (
 						<DropdownMenu
+							trigger={
+								<button
+									type="button"
+									aria-label="More actions"
+									className="flex size-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-track hover:text-foreground data-[state=open]:bg-track"
+								>
+									<MoreHorizontal className="size-[18px]" />
+								</button>
+							}
 							items={[
 								{
 									label: "View thread history",
@@ -380,203 +348,242 @@ export default function AgentEditor({
 							]}
 						/>
 					)}
+					{readOnly && onEdit && (
+						<button type="button" onClick={onEdit} className={PILL_BUTTON}>
+							Edit
+						</button>
+					)}
+					{!readOnly && (
+						<button
+							type="button"
+							disabled={isSaving}
+							onClick={handleDiscard}
+							className={PILL_BUTTON}
+						>
+							{agent ? "Discard" : "Cancel"}
+						</button>
+					)}
+					{agent && (
+						<button
+							type="button"
+							title="Opens the real chat with the last saved configuration"
+							onClick={() => {
+								router.push(`/agents/${agent.id}/chat`);
+							}}
+							// The page's one petrol action while reading; once editing,
+							// Save takes that role.
+							className={readOnly ? ACCENT_BUTTON : PILL_BUTTON}
+						>
+							<Play className="size-[13px]" fill="currentColor" />
+							Test in chat
+						</button>
+					)}
+					{!readOnly && (
+						<button
+							type="button"
+							disabled={isSaving || !canSave || Boolean(agent && !isDirty)}
+							onClick={() => {
+								void handleSave();
+							}}
+							className={ACCENT_BUTTON}
+						>
+							{isSaving
+								? "Saving…"
+								: agent
+									? "Save changes"
+									: "Create agent"}
+						</button>
+					)}
 				</div>
 			</header>
 
 			{error && (
-				<div className="mx-7 mt-4 shrink-0 rounded-md bg-destructive/10 px-4 py-2.5 text-[13px] text-destructive">
+				<div className="shrink-0 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13.5px] text-destructive">
 					{error}
 				</div>
 			)}
 
-			{/* Two panels: definition left, capabilities right */}
-			<div className="flex min-h-0 flex-1 flex-col md:flex-row">
-				{/* Left: identity + tabs */}
-				<div className="flex min-w-0 flex-col overflow-y-auto border-b border-border bg-background p-7 md:flex-[1.05] md:border-b-0 md:border-r [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-					<div
-						className={cn(
-							"flex gap-3.5",
-							readOnly ? "items-center" : "items-start",
-						)}
-					>
-						<div className="relative shrink-0">
-							<button
-								type="button"
-								disabled={readOnly}
-								title={readOnly ? undefined : "Change emoji"}
-								onClick={() => {
-									setShowEmojiPicker(!showEmojiPicker);
-								}}
-								style={{ background: agentPastel(form.color).pill }}
-								className="flex size-12 cursor-pointer items-center justify-center rounded-[10px] text-2xl shadow-[inset_0_0_0_1px_rgba(16,24,32,0.06)] transition-opacity hover:opacity-90 disabled:cursor-default disabled:hover:opacity-100"
-							>
-								{form.emoji}
-							</button>
-							{!readOnly && (
-								<span className="pointer-events-none absolute -bottom-[5px] -right-[5px] flex size-[18px] items-center justify-center rounded-full border border-input bg-card shadow-raised">
-									<Pencil className="size-[9px] text-subtle dark:text-panel-body" />
-								</span>
-							)}
-							{showEmojiPicker && (
-								<div
-									ref={emojiPickerRef}
-									className="absolute left-0 top-full z-50 mt-2"
-								>
-									<EmojiPicker
-										onEmojiClick={handleEmojiClick}
-										theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
-										skinTonesDisabled
-										previewConfig={{ showPreview: false }}
-									/>
-									<div className="flex items-center justify-center gap-2 rounded-b-lg border-t border-border bg-card px-3 py-2">
-										{AGENT_COLORS.map((c) => (
-											<button
-												key={c}
-												type="button"
-												onClick={() => {
-													setField("color", c);
-												}}
-												style={{ backgroundColor: c }}
-												className={`size-7 cursor-pointer rounded-full transition-transform hover:scale-110 ${
-													form.color === c
-														? "ring-2 ring-meta ring-offset-2"
-														: ""
-												}`}
-											/>
-										))}
-									</div>
-								</div>
-							)}
-						</div>
-						{readOnly ? (
-							// Most viewers never edit — the identity reads as plain text,
-							// no input chrome.
-							<div className="min-w-0 flex-1">
-								<h1 className="w-full truncate py-[2px] font-mono text-[19px] font-semibold tracking-[-0.01em] text-petrol">
-									{form.name}
-								</h1>
-								{/* Always rendered so the name keeps the same vertical
-								    position whether or not a description exists. */}
-								<p className="w-full truncate py-[2px] text-[13.5px] font-medium text-label dark:text-muted-foreground">
-									{form.description || "\u00A0"}
-								</p>
-							</div>
-						) : (
-							<div className="flex min-w-0 flex-1 flex-col gap-1.5">
-								<input
-									type="text"
-									maxLength={255}
-									value={form.name}
-									onChange={(e) => {
-										setField("name", e.target.value);
-									}}
-									placeholder="Agent name"
-									className={cn(
-										fieldInputClass,
-										"font-mono text-[15px] font-semibold tracking-[-0.01em] text-petrol",
-									)}
-								/>
-								<input
-									type="text"
-									maxLength={255}
-									value={form.description}
-									onChange={(e) => {
-										setField("description", e.target.value);
-									}}
-									placeholder="Describe what this agent does"
-									className={cn(
-										fieldInputClass,
-										"text-[13px] font-medium text-body dark:text-panel-body",
-									)}
-								/>
-							</div>
-						)}
-					</div>
-
-					<UnderlineTabs
-						tabs={tabs}
-						value={activeTab}
-						onChange={(key) => {
-							setTab(key);
-							onTabChange?.(key);
+			{/* Identity: the agent's figure beside its description and name */}
+			<div className="flex shrink-0 flex-wrap items-center gap-6">
+				<div className="relative shrink-0">
+					<button
+						type="button"
+						disabled={readOnly}
+						title={readOnly ? undefined : "Change look"}
+						aria-label="Change look"
+						onClick={() => {
+							setShowEmojiPicker(!showEmojiPicker);
 						}}
-						className="mt-6 border-b border-border"
-					/>
-
-					{/* Instructions fill the remaining panel height and scroll
-					    internally when the text exceeds it. */}
-					<div className="flex min-h-0 flex-1 flex-col pt-5">
-						{activeTab === "instructions" &&
-							(readOnly ? (
-								<div className="min-h-[200px] w-full flex-1 overflow-y-auto rounded-lg border border-border bg-sidebar p-4 [scrollbar-width:thin]">
-									{form.instructions ? (
-										<MessageResponse className="text-[13px] leading-[1.65] text-foreground">
-											{form.instructions}
-										</MessageResponse>
-									) : (
-										<p className="text-[13px] text-meta dark:text-panel-dim">
-											No instructions
-										</p>
-									)}
-								</div>
-							) : (
-								<textarea
-									value={form.instructions}
-									onChange={(e) => {
-										setField("instructions", e.target.value);
-									}}
-									placeholder="Enter instructions for your agent…"
-									className="min-h-[300px] w-full flex-1 resize-none rounded-lg border border-input bg-sidebar p-4 font-mono text-[12.5px] leading-[1.7] text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)] [scrollbar-width:thin]"
-								/>
-							))}
-						{activeTab === "instructions" && showLangfuseHint && (
-							<p className="mt-2 text-[12px] text-meta dark:text-panel-dim">
-								These instructions have diverged from the Langfuse production
-								version. See the{" "}
-								<button
-									type="button"
-									onClick={() => {
-										setTab("langfuse");
-										onTabChange?.("langfuse");
-									}}
-									className="cursor-pointer font-semibold text-petrol hover:underline"
-								>
-									Versions
-								</button>{" "}
-								tab.
+						className="block cursor-pointer rounded-3xl transition-transform hover:scale-[1.03] disabled:cursor-default disabled:hover:scale-100"
+					>
+						<AgentAvatar
+							color={form.color}
+							emoji={form.emoji}
+							size="hero"
+							motion
+						/>
+					</button>
+					{!readOnly && (
+						<span className="pointer-events-none absolute bottom-0 right-1 flex size-8 items-center justify-center rounded-full bg-raised shadow-pill">
+							<Pencil className="size-3.5 text-foreground" />
+						</span>
+					)}
+					{showEmojiPicker && (
+						<div
+							ref={emojiPickerRef}
+							className="absolute left-0 top-full z-50 mt-2"
+						>
+							<EmojiPicker
+								onEmojiClick={handleEmojiClick}
+								theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
+								skinTonesDisabled
+								previewConfig={{ showPreview: false }}
+							/>
+							<div className="flex items-center justify-center gap-2 rounded-b-lg bg-card px-3 py-2.5 shadow-card">
+								{AGENT_COLORS.map((c) => (
+									<button
+										key={c}
+										type="button"
+										aria-label={`Colour ${c}`}
+										onClick={() => {
+											setField("color", c);
+										}}
+										style={{ backgroundColor: c }}
+										className={`size-7 cursor-pointer rounded-full transition-transform hover:scale-110 ${
+											form.color === c ? "ring-2 ring-meta ring-offset-2" : ""
+										}`}
+									/>
+								))}
+							</div>
+						</div>
+					)}
+				</div>
+				{readOnly ? (
+					// Most viewers never edit — the identity reads as plain text,
+					// no input chrome.
+					<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
+						{form.description && (
+							<p className="text-lg leading-6 text-muted-foreground text-pretty">
+								{form.description}
 							</p>
 						)}
-						{activeTab === "tags" && agent && (
-							<AgentTagsPanel agent={agent} canAssign={canEditAgent} />
-						)}
-						{activeTab === "permissions" && agent && canManageAgent && (
-							<AgentPermissionsPanel
-								agentId={agent.id}
-								ownerId={agent.ownerId}
-							/>
-						)}
-						{activeTab === "langfuse" && agent && (
-							<AgentLangfusePanel
-								agentId={agent.id}
-								agentName={agent.name}
-								readOnly={readOnly}
-								isWorkspaceAdmin={isWorkspaceAdmin}
-								pickedVersion={langfuseVersion?.version ?? null}
-								hasUnsavedEdits={
-									form.instructions !==
-									(langfuseVersion?.text ?? initialForm.instructions)
-								}
-								onPick={(version) => {
-									setLangfuseVersion(version);
-									setField("instructions", version.text);
-								}}
-							/>
-						)}
+						<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground text-balance">
+							{form.name}
+						</h1>
 					</div>
-				</div>
+				) : (
+					<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
+						<input
+							type="text"
+							maxLength={255}
+							value={form.description}
+							onChange={(e) => {
+								setField("description", e.target.value);
+							}}
+							aria-label="Description"
+							placeholder="Describe what this agent does"
+							className={cn(fieldInputClass, "h-11 text-[15px] text-foreground")}
+						/>
+						<input
+							type="text"
+							maxLength={255}
+							value={form.name}
+							onChange={(e) => {
+								setField("name", e.target.value);
+							}}
+							aria-label="Agent name"
+							placeholder="Agent name"
+							className={cn(
+								fieldInputClass,
+								"h-14 font-display text-[26px] font-medium tracking-[-0.03em] text-foreground",
+							)}
+						/>
+					</div>
+				)}
+			</div>
+
+			<UnderlineTabs
+				tabs={tabs}
+				value={activeTab}
+				onChange={(key) => {
+					setTab(key);
+					onTabChange?.(key);
+				}}
+				className="shrink-0 self-start"
+			/>
+
+			{/* Two columns: the open tab on a white card, capabilities beside it */}
+			<div className="flex shrink-0 flex-wrap items-start gap-4">
+				<main className="flex min-w-0 flex-[3_1_420px] flex-col gap-4 rounded-3xl bg-card p-[22px] shadow-card dark:bg-white/[0.06]">
+					{activeTab === "instructions" &&
+						(readOnly ? (
+							form.instructions ? (
+								<MessageResponse className="text-[15px] leading-[1.65] text-foreground">
+									{form.instructions}
+								</MessageResponse>
+							) : (
+								<p className="text-[13.5px] text-muted-foreground">
+									No instructions yet.
+								</p>
+							)
+						) : (
+							<textarea
+								value={form.instructions}
+								onChange={(e) => {
+									setField("instructions", e.target.value);
+								}}
+								aria-label="Instructions"
+								placeholder="Enter instructions for your agent…"
+								className="min-h-[420px] w-full flex-1 resize-y rounded-[18px] bg-track p-4 tabular-nums text-[13px] leading-[1.7] text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus:ring-[3px] focus:ring-ring/25 [scrollbar-width:thin]"
+							/>
+						))}
+					{activeTab === "instructions" && showLangfuseHint && (
+						<p className="text-[13px] text-muted-foreground">
+							These instructions have diverged from the Langfuse production
+							version. See the{" "}
+							<button
+								type="button"
+								onClick={() => {
+									setTab("langfuse");
+									onTabChange?.("langfuse");
+								}}
+								className="cursor-pointer font-semibold text-petrol hover:underline dark:text-panel-terminal"
+							>
+								Versions
+							</button>{" "}
+							tab.
+						</p>
+					)}
+					{activeTab === "tags" && agent && (
+						<AgentTagsPanel agent={agent} canAssign={canEditAgent} />
+					)}
+					{activeTab === "permissions" && agent && canManageAgent && (
+						<AgentPermissionsPanel agentId={agent.id} ownerId={agent.ownerId} />
+					)}
+					{activeTab === "langfuse" && agent && (
+						<AgentLangfusePanel
+							agentId={agent.id}
+							agentName={agent.name}
+							readOnly={readOnly}
+							isWorkspaceAdmin={isWorkspaceAdmin}
+							pickedVersion={langfuseVersion?.version ?? null}
+							hasUnsavedEdits={
+								form.instructions !==
+								(langfuseVersion?.text ?? initialForm.instructions)
+							}
+							onPick={(version) => {
+								setLangfuseVersion(version);
+								setField("instructions", version.text);
+							}}
+						/>
+					)}
+				</main>
 
 				{/* Right: capabilities */}
-				<div className="min-w-0 overflow-y-auto bg-sidebar p-7 md:flex-1 dark:bg-white/[0.02] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+				<aside
+					aria-label="Capabilities"
+					className="flex min-w-0 flex-[2_1_300px] flex-col"
+				>
 					<AgentToolList
 						agentId={agent?.id}
 						readOnly={readOnly}
@@ -642,7 +649,7 @@ export default function AgentEditor({
 							!isDirtyRef.current || confirm("Discard unsaved changes?")
 						}
 					/>
-				</div>
+				</aside>
 			</div>
 		</div>
 	);

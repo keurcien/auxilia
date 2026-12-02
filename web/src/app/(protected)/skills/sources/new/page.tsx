@@ -94,7 +94,7 @@ function HostCards({ value, onChange, detected }: { value: SkillSourceKind; onCh
 						onClick={() => {
 							onChange(option.value);
 						}}
-						className={`flex cursor-pointer flex-col gap-[5px] rounded-[10px] border p-[13px] text-left transition-[border-color,box-shadow] ${
+						className={`flex cursor-pointer flex-col gap-[5px] rounded-[18px] border p-[13px] text-left transition-[border-color,box-shadow] ${
 							selected
 								? "border-petrol bg-[#F7FAFA] shadow-[0_0_0_3px_rgba(22,96,110,0.08)] dark:bg-petrol/10"
 								: "border-border hover:border-input"
@@ -106,7 +106,7 @@ function HostCards({ value, onChange, detected }: { value: SkillSourceKind; onCh
 							</span>
 							<span className="text-[13px] font-semibold text-foreground">{option.label}</span>
 							{detected === option.value && (
-								<span className="ml-auto font-mono text-[9.5px] text-meta dark:text-panel-dim">detected</span>
+								<span className="ml-auto tabular-nums text-[11.5px] text-meta dark:text-panel-dim">detected</span>
 							)}
 						</span>
 						<span className={`text-[11.5px] leading-[1.45] ${selected ? "text-body dark:text-panel-body" : "text-subtle dark:text-muted-foreground"}`}>
@@ -133,7 +133,7 @@ function PreviewPanel({ preview }: { preview: SkillSourcePreview }) {
 	const importable = preview.skills.filter((s) => s.ok).length;
 	const nothingToImport = importable === 0;
 	return (
-		<div className="overflow-hidden rounded-[10px] border border-border bg-card">
+		<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
 			<div
 				className={cn(
 					"flex items-center gap-2.5 border-b border-hairline px-4 py-2.5 dark:border-white/5",
@@ -167,7 +167,7 @@ function PreviewPanel({ preview }: { preview: SkillSourcePreview }) {
 			{preview.skills.map((skill) => (
 				<div key={skill.path} className="border-b border-hairline px-4 py-2.5 last:border-b-0 dark:border-white/5">
 					<div className="flex min-w-0 items-center gap-2">
-						<span className={`truncate font-mono text-[12.5px] font-semibold ${skill.ok ? "text-petrol" : "text-meta line-through"}`}>{skill.name}</span>
+						<span className={`truncate tabular-nums text-[13px] font-semibold ${skill.ok ? "text-petrol" : "text-meta line-through"}`}>{skill.name}</span>
 						<SkillRequirementChip scriptCount={skill.scriptCount} />
 						<span className="ml-auto truncate font-mono text-[10.5px] text-meta dark:text-panel-dim">{skill.path}</span>
 					</div>
@@ -206,18 +206,18 @@ function ImportSummary({ preview }: { preview: SkillSourcePreview }) {
 	return (
 		<span className="block">
 			<span className="block">
-				From <span className="font-mono text-[12.5px] font-semibold text-petrol">{preview.name}</span> at{" "}
+				From <span className="text-sm font-semibold text-foreground">{preview.name}</span> at{" "}
 				<span className="font-mono text-[12.5px]">{shortRevision(preview.revision)}</span>. Ready skills are pinned to the
 				commit read when you connect, until the next sync.
 			</span>
 			{ready.length > 0 && (
-				<span className="mt-3 block overflow-hidden rounded-[8px] border border-border">
+				<span className="mt-3 block overflow-hidden rounded-[14px] border border-border">
 					{ready.map((skill) => (
 						<span
 							key={skill.path}
 							className="flex items-center gap-2 border-b border-hairline px-3 py-1.5 last:border-b-0 dark:border-white/5"
 						>
-							<span className="min-w-0 flex-1 truncate font-mono text-[12px] font-semibold text-petrol">
+							<span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-foreground">
 								{skill.name}
 							</span>
 							<SkillRequirementChip scriptCount={skill.scriptCount} />
@@ -357,7 +357,7 @@ export default function NewSkillSourcePage() {
 	}
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background">
+		<div className="flex h-full min-w-0 flex-1 flex-col">
 			{preview && (
 				<ConfirmDialog
 					open={confirmOpen}
@@ -398,7 +398,7 @@ export default function NewSkillSourcePage() {
 
 			<div className="flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:px-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				<div className="mx-auto max-w-[640px]">
-					<Link href="/skills?view=sources" className="font-mono text-[11.5px] text-meta transition-colors hover:text-foreground dark:text-panel-dim">
+					<Link href="/skills?view=sources" className="tabular-nums text-[12.5px] text-meta transition-colors hover:text-foreground dark:text-panel-dim">
 						‹ Sources
 					</Link>
 					<div className="mt-4 flex items-start gap-4">
@@ -536,7 +536,7 @@ export default function NewSkillSourcePage() {
 							</p>
 						</div>
 
-						<div className="flex items-center gap-3 rounded-[10px] border border-border bg-sidebar px-4 py-3 dark:bg-white/[0.02]">
+						<div className="flex items-center gap-3 rounded-[18px] border border-border bg-sidebar px-4 py-3 dark:bg-white/[0.02]">
 							<span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-petrol-tint text-petrol dark:bg-white/10">
 								{busy === "preview" ? <Loader2 className="size-4 animate-spin" /> : <CircleCheck className="size-4" />}
 							</span>
@@ -557,7 +557,7 @@ export default function NewSkillSourcePage() {
 						</div>
 
 						{error && (
-							<div className="flex items-center gap-2.5 rounded-[10px] bg-destructive/10 px-4 py-3 text-[13px] font-medium text-destructive">
+							<div className="flex items-center gap-2.5 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13px] font-medium text-destructive">
 								<CircleAlert className="size-4 shrink-0" />
 								<span>{error}</span>
 							</div>

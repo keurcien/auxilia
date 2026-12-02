@@ -285,9 +285,9 @@ export default function AgentMCPServer({
 		isConnected && !isLoading && !isCheckingConnection && tools.length > 0;
 
 	return (
-		<div className="overflow-hidden rounded-[10px] border border-border bg-card">
+		<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
 			<div className="flex items-center gap-2.5 bg-card px-4 py-3">
-				<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-card">
+				<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card">
 					<Image
 						unoptimized
 						width={14}
@@ -305,12 +305,12 @@ export default function AgentMCPServer({
 				</span>
 				{!isCheckingConnection &&
 					(isConnected ? (
-						<span className="rounded-[4px] bg-success-bg px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.05em] text-success">
-							CONNECTED
+						<span className="rounded-full bg-success-bg px-2 py-0.5 text-xs font-medium text-success">
+							Connected
 						</span>
 					) : (
-						<span className="rounded-[4px] bg-[#FBEFED] px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.05em] text-[#B04A3A]">
-							NOT CONNECTED
+						<span className="rounded-full bg-[#FBEFED] px-2 py-0.5 text-xs font-medium text-[#B04A3A]">
+							Not connected
 						</span>
 					))}
 				<button
@@ -337,7 +337,7 @@ export default function AgentMCPServer({
 								This server requires authentication.
 							</p>
 							<button
-								className="cursor-pointer rounded-[7px] bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+								className="cursor-pointer rounded-full bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
 								onClick={() => {
 									void handleConnect();
 								}}
@@ -378,7 +378,7 @@ export default function AgentMCPServer({
 						>
 							{hasTools && (
 								<button
-									className="cursor-pointer rounded-[7px] px-3 py-1.5 text-[12.5px] font-semibold text-petrol transition-opacity hover:opacity-80"
+									className="cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-petrol transition-opacity hover:opacity-80"
 									onClick={() => {
 										setDetailsOpen(true);
 									}}
@@ -388,7 +388,7 @@ export default function AgentMCPServer({
 							)}
 							{!readOnly && (
 								<button
-									className="cursor-pointer rounded-[7px] px-3 py-1.5 text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:hover:bg-[#B04A3A]/10"
+									className="cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:hover:bg-[#B04A3A]/10"
 									onClick={() => {
 										onRemove?.();
 									}}

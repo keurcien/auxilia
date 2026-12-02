@@ -155,7 +155,7 @@ export default function TriggerEditor({
 	};
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
 				trail={[
 					{ label: "workspace" },
@@ -179,7 +179,7 @@ export default function TriggerEditor({
 			<div className="min-h-0 flex-1 overflow-y-auto px-4 py-7 sm:px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				<div className="w-full">
 					{error && (
-						<div className="mb-5 rounded-[10px] bg-destructive/10 px-4 py-3 text-[13.5px] font-medium text-destructive">
+						<div className="mb-5 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13.5px] font-medium text-destructive">
 							{error}
 						</div>
 					)}
@@ -196,7 +196,7 @@ export default function TriggerEditor({
 										setField("name", e.target.value);
 									}}
 									placeholder="What does this trigger do?"
-									className="w-full rounded-[10px] border border-input bg-card px-3.5 py-3 text-[15px] font-semibold leading-[1.5] text-foreground outline-none transition-[border-color,box-shadow] placeholder:font-medium placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
+									className="w-full rounded-[18px] bg-card shadow-card px-3.5 py-3 text-[15px] font-semibold leading-[1.5] text-foreground outline-none transition-[border-color,box-shadow] placeholder:font-medium placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
 								/>
 							</EditorSection>
 
@@ -210,14 +210,14 @@ export default function TriggerEditor({
 							</EditorSection>
 
 							<EditorSection label="Instructions" className="flex-1">
-								<div className="flex min-h-[300px] flex-1 flex-col rounded-[10px] border border-input bg-sidebar p-4 transition-[border-color,box-shadow] focus-within:border-petrol focus-within:shadow-[0_0_0_3px_rgba(22,96,110,0.10)] dark:bg-white/5">
+								<div className="flex min-h-[300px] flex-1 flex-col rounded-[18px] border border-input bg-sidebar p-4 transition-[border-color,box-shadow] focus-within:border-petrol focus-within:shadow-[0_0_0_3px_rgba(22,96,110,0.10)] dark:bg-white/5">
 									<textarea
 										value={form.instructions}
 										onChange={(e) => {
 											setField("instructions", e.target.value);
 										}}
 										placeholder="The message sent to the agent on every run…"
-										className="w-full flex-1 resize-none border-none bg-transparent font-mono text-[12.5px] leading-[1.7] text-foreground placeholder:text-meta dark:placeholder:text-panel-dim focus:outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+										className="w-full flex-1 resize-none border-none bg-transparent tabular-nums text-[13px] leading-[1.7] text-foreground placeholder:text-meta dark:placeholder:text-panel-dim focus:outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 									/>
 									<div className="mt-4 flex shrink-0 items-center border-t border-hairline pt-3.5 dark:border-white/5">
 										<ModelPickerChip
@@ -244,7 +244,7 @@ export default function TriggerEditor({
 						{/* Right: frequency card with embedded next-runs preview */}
 						<div className="flex w-full flex-col gap-7 md:w-1/2">
 							<EditorSection label="Frequency">
-								<div className="flex flex-col rounded-[10px] border border-border bg-card">
+								<div className="flex flex-col rounded-[18px] bg-card shadow-card">
 									<div className="p-5">
 										<ScheduleBuilder
 											bare
@@ -256,7 +256,7 @@ export default function TriggerEditor({
 										/>
 									</div>
 									<div className="border-t border-hairline px-4.5 pt-2.5 pb-1.5 dark:border-white/5">
-										<div className="px-0.5 pb-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.09em] text-meta dark:text-panel-dim">
+										<div className="px-0.5 pb-1 text-[12.5px] font-medium text-meta dark:text-panel-dim">
 											Next runs
 										</div>
 										<NextRunsCard

@@ -11,6 +11,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { SearchBar } from "@/components/ui/search-bar";
+import { AgentAvatar } from "@/components/ui/agent-avatar";
 
 interface AddAgentSubagentDialogProps {
 	open: boolean;
@@ -37,14 +38,12 @@ function AgentCandidateCard({
 }: AgentCandidateCardProps) {
 	return (
 		<div
-			className={`flex items-center justify-between rounded-[10px] border border-hairline bg-canvas px-4 py-3 transition-colors dark:bg-white/5 ${
+			className={`flex items-center justify-between rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors dark:bg-white/5 ${
 				disabled ? "opacity-50" : "hover:bg-sidebar dark:hover:bg-white/10"
 			}`}
 		>
 			<div className="flex items-center gap-3 min-w-0 flex-1">
-				<span className="text-xl shrink-0">
-					{candidate.emoji || "🤖"}
-				</span>
+				<AgentAvatar color={candidate.color} emoji={candidate.emoji} size="sm" />
 				<div className="min-w-0 flex-1">
 					<p className="truncate text-[13.5px] font-semibold text-ink dark:text-panel-button">
 						{candidate.name}
@@ -64,7 +63,7 @@ function AgentCandidateCard({
 			</div>
 			<button
 				type="button"
-				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
+				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
 				onClick={() => {
 					onAdd(candidate.id);
 				}}

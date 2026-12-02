@@ -41,7 +41,7 @@ export default function SkillFilesPanel({ files, skill }: SkillFilesPanelProps) 
 		return (
 			<div className="flex min-h-0 flex-1 flex-col">
 				<Heading count={0} skill={skill} />
-				<div className="rounded-[10px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+				<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
 					No supporting files — this skill runs on any agent.
 				</div>
 			</div>
@@ -51,7 +51,7 @@ export default function SkillFilesPanel({ files, skill }: SkillFilesPanelProps) 
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<Heading count={files.length} skill={skill} />
-			<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[10px] border border-border bg-card">
+			<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[18px] bg-card shadow-card">
 				<div className="flex shrink-0 overflow-x-auto border-b border-border [scrollbar-width:thin]">
 					{files.map((file, index) => (
 						<button
@@ -79,11 +79,11 @@ export default function SkillFilesPanel({ files, skill }: SkillFilesPanelProps) 
 								{current.path}
 							</span>
 							{isScriptPath(current.path) && (
-								<span className="shrink-0 rounded-[4px] bg-petrol-tint px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.05em] text-petrol dark:bg-white/10">
-									SCRIPT
+								<span className="shrink-0 rounded-full bg-petrol-tint px-1.5 py-px text-xs font-medium text-petrol dark:bg-white/10">
+									Script
 								</span>
 							)}
-							<span className="shrink-0 font-mono text-[10.5px] text-meta dark:text-panel-dim">
+							<span className="shrink-0 tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 								{formatBytes(skillFileSize(current))}
 							</span>
 						</div>
@@ -115,12 +115,12 @@ function Heading({ count, skill }: { count: number; skill?: Skill }) {
 	return (
 		<div className="mb-3 flex min-h-[24px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
 			<span className="flex items-center gap-2">
-				<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-muted-foreground">
+				<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
 					FILES <span className="tracking-normal text-meta dark:text-panel-dim">{count}</span>
 				</span>
 			</span>
 			{skill && isSourced(skill) && (
-				<span className="truncate font-mono text-[10.5px] text-meta dark:text-panel-dim">
+				<span className="truncate tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 					<Link href="/skills?view=sources" className="font-semibold text-petrol hover:underline">
 						{skill.sourceName ?? (isDetached(skill) ? "disconnected" : "repository")}
 					</Link>

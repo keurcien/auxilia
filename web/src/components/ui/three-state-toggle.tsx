@@ -96,12 +96,12 @@ export function ThreeStateToggle({
 	return (
 		<div
 			className={cn(
-				"relative inline-flex items-center rounded-full bg-hover p-[3px] dark:bg-white/10",
+				"relative inline-flex items-center rounded-full bg-track p-[3px]",
 				className,
 			)}
 		>
 			<div
-				className="absolute h-6 w-8 rounded-full bg-card shadow-raised transition-all duration-300 ease-out"
+				className="absolute h-6 w-8 rounded-full bg-raised shadow-thumb transition-all duration-300 ease-out"
 				style={{
 					left: `${3 + selectedIndex * 32}px`,
 				}}

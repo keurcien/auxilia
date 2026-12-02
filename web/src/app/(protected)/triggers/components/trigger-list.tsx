@@ -56,7 +56,7 @@ export default function TriggerList({ view, onCreate }: TriggerListProps) {
 					onClick={() => {
 						onCreate();
 					}}
-					className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+					className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
 				>
 					<Plus className="size-4" />
 					New trigger

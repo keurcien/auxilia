@@ -150,7 +150,7 @@ export const CodeBlock = ({
 	return (
 		<div
 			className={cn(
-				"group relative min-w-0 w-full max-w-full overflow-hidden rounded-[6px]",
+				"group relative min-w-0 w-full max-w-full overflow-hidden rounded-[14px]",
 				theme ? "text-panel-body" : "text-foreground",
 				className,
 			)}

@@ -79,10 +79,10 @@ export default function AgentSubagentList({
 	if (isSubagent) {
 		return (
 			<div className="mt-7 flex flex-col">
-				<span className="mb-3 font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-muted-foreground">
-					SUBAGENTS
+				<span className="mb-3 text-[12.5px] font-medium text-label dark:text-muted-foreground">
+					Subagents
 				</span>
-				<div className="flex items-start gap-2.5 rounded-[10px] border border-border bg-card px-4 py-3.5">
+				<div className="flex items-start gap-2.5 rounded-[18px] bg-card shadow-card px-4 py-3.5">
 					<Info className="mt-0.5 size-4 shrink-0 text-meta dark:text-panel-dim" />
 					<p className="text-[12.5px] text-muted-foreground">
 						This agent is already used as a subagent, it cannot have subagents.
@@ -95,8 +95,8 @@ export default function AgentSubagentList({
 	return (
 		<div className="mt-7 flex flex-col">
 			<div className="mb-3 flex min-h-[24px] shrink-0 items-center justify-between">
-				<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-label dark:text-muted-foreground">
-					SUBAGENTS{" "}
+				<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
+					Subagents{" "}
 					<span className="tracking-normal text-meta dark:text-panel-dim">
 						{subagents.length}
 					</span>
@@ -120,11 +120,11 @@ export default function AgentSubagentList({
 						// card minus the remove control, matching the hover.
 						<div
 							key={sub.id}
-							className="group flex items-center rounded-[10px] border border-border bg-card transition-colors hover:border-border-hover hover:bg-hover dark:hover:bg-white/5"
+							className="group flex items-center rounded-[18px] bg-card shadow-card transition-colors hover:border-border-hover hover:bg-hover dark:hover:bg-white/5"
 						>
 							<button
 								type="button"
-								className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[10px] px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
+								className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[18px] px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
 								onClick={() => {
 									handleOpen(sub.id);
 								}}
@@ -133,10 +133,9 @@ export default function AgentSubagentList({
 									color={sub.color}
 									emoji={sub.emoji}
 									size="sm"
-									className="text-base"
 								/>
 								<span className="min-w-0 flex-1">
-									<span className="block truncate font-mono text-[12.5px] font-semibold text-petrol">
+									<span className="block truncate text-sm font-semibold text-foreground">
 										{sub.name}
 									</span>
 									<span className="mt-0.5 block truncate text-xs text-muted-foreground">
@@ -156,7 +155,7 @@ export default function AgentSubagentList({
 								<button
 									type="button"
 									aria-label={`Remove ${sub.name}`}
-									className="mr-2.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-meta transition-colors hover:bg-hover hover:text-foreground dark:text-panel-dim dark:hover:bg-white/10"
+									className="mr-2.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-hover hover:text-foreground dark:text-panel-dim dark:hover:bg-white/10"
 									onClick={() => {
 										handleRemove(sub.id);
 									}}
@@ -168,7 +167,7 @@ export default function AgentSubagentList({
 					))}
 				</div>
 			) : (
-				<div className="rounded-[10px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+				<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
 					No subagents configured
 				</div>
 			)}

@@ -274,7 +274,7 @@ const ApprovalButton = ({
       approval.onDecide(decision);
     }}
     className={cn(
-      "cursor-pointer rounded-[7px] px-4 py-1.5 text-[12.5px] font-semibold disabled:cursor-not-allowed",
+      "cursor-pointer rounded-full px-4 py-1.5 text-[12.5px] font-semibold disabled:cursor-not-allowed",
       className,
       approval.decided != null && approval.decided !== decision && "opacity-40",
     )}

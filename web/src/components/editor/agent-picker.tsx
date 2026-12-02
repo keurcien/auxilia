@@ -52,7 +52,7 @@ export function AgentPicker({ value, onChange, disabled }: AgentPickerProps) {
 	const row = (
 		<div
 			className={cn(
-				"flex w-full items-center justify-between h-[52px] px-3.5 rounded-[10px] border border-input bg-card transition-colors",
+				"flex w-full items-center justify-between h-[52px] px-3.5 rounded-[18px] bg-card shadow-card transition-colors",
 				!disabled && "cursor-pointer hover:border-border-hover",
 			)}
 		>
@@ -63,7 +63,7 @@ export function AgentPicker({ value, onChange, disabled }: AgentPickerProps) {
 						emoji={selected.emoji}
 						size="xs"
 					/>
-					<span className="font-mono text-[12.5px] font-semibold tracking-[-0.01em] text-petrol truncate">
+					<span className="text-sm font-semibold text-foreground truncate">
 						{selected.name}
 					</span>
 				</div>
@@ -115,7 +115,7 @@ export function AgentPicker({ value, onChange, disabled }: AgentPickerProps) {
 							<div
 								key={agent.id}
 								className={cn(
-									"flex items-center gap-3.5 px-3 py-2.5 rounded-[10px] cursor-pointer transition-all duration-200 group",
+									"flex items-center gap-3.5 px-3 py-2.5 rounded-[18px] cursor-pointer transition-all duration-200 group",
 									isActive
 										? "bg-petrol-tint dark:bg-white/5"
 										: "hover:bg-hover dark:hover:bg-white/5",

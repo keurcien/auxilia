@@ -166,7 +166,7 @@ export default function AgentPermissionsPanel({
 						onClick={() => {
 							void handleSave();
 						}}
-						className="shrink-0 cursor-pointer rounded-[7px] bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+						className="shrink-0 cursor-pointer rounded-full bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
 					>
 						{isSaving ? "Saving…" : "Save permissions"}
 					</button>
@@ -183,7 +183,7 @@ export default function AgentPermissionsPanel({
 						/>
 
 						{search.trim() && searchResults.length > 0 && (
-							<div className="absolute left-0 right-0 top-full z-10 mt-2 max-h-[200px] overflow-y-auto rounded-[10px] border border-border bg-popover shadow-composer [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+							<div className="absolute left-0 right-0 top-full z-10 mt-2 max-h-[200px] overflow-y-auto rounded-[18px] border border-border bg-popover shadow-composer [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 								{searchResults.map((user) => (
 									<button
 										key={user.id}
@@ -201,7 +201,7 @@ export default function AgentPermissionsPanel({
 											<span className="block truncate text-[13.5px] font-semibold text-foreground">
 												{user.name || "Unnamed"}
 											</span>
-											<span className="block truncate font-mono text-[11px] text-meta dark:text-panel-dim">
+											<span className="block truncate tabular-nums text-xs text-meta dark:text-panel-dim">
 												{user.email}
 											</span>
 										</span>
@@ -211,13 +211,13 @@ export default function AgentPermissionsPanel({
 						)}
 
 						{search.trim() && searchResults.length === 0 && !isLoading && (
-							<div className="absolute left-0 right-0 top-full z-10 mt-2 rounded-[10px] border border-border bg-popover py-4 text-center text-[13px] text-meta shadow-composer dark:text-panel-dim">
+							<div className="absolute left-0 right-0 top-full z-10 mt-2 rounded-[18px] border border-border bg-popover py-4 text-center text-[13px] text-meta shadow-composer dark:text-panel-dim">
 								No users found.
 							</div>
 						)}
 					</div>
 
-					<div className="overflow-hidden rounded-[10px] border border-border bg-card">
+					<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
 						{owner && (
 							<div className="flex items-center gap-3 border-b border-hover px-4 py-3 last:border-b-0 dark:border-white/5">
 								<UserAvatar
@@ -230,12 +230,12 @@ export default function AgentPermissionsPanel({
 									<span className="block truncate text-[13.5px] font-semibold text-foreground">
 										{owner.name || "Unnamed"}
 									</span>
-									<span className="block truncate font-mono text-[11px] text-meta dark:text-panel-dim">
+									<span className="block truncate tabular-nums text-xs text-meta dark:text-panel-dim">
 										{owner.email}
 									</span>
 								</span>
-								<span className="rounded-[4px] bg-success-bg px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.05em] text-success">
-									OWNER
+								<span className="rounded-full bg-success-bg px-2 py-0.5 text-xs font-medium text-success">
+									Owner
 								</span>
 							</div>
 						)}
@@ -255,13 +255,13 @@ export default function AgentPermissionsPanel({
 									<span className="block truncate text-[13.5px] font-semibold text-foreground">
 										{user.name || "Unnamed"}
 									</span>
-									<span className="block truncate font-mono text-[11px] text-meta dark:text-panel-dim">
+									<span className="block truncate tabular-nums text-xs text-meta dark:text-panel-dim">
 										{user.email}
 									</span>
 								</span>
 								<DropdownMenu
 									trigger={
-										<button className="flex w-[96px] cursor-pointer items-center justify-between gap-1 rounded-[7px] border border-input bg-card px-3 py-1.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-border-hover">
+										<button className="flex w-[96px] cursor-pointer items-center justify-between gap-1 rounded-full border border-input bg-card px-3 py-1.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-border-hover">
 											<span>{PERMISSION_LABELS[user.permission]}</span>
 											<ChevronDown className="size-3.5 shrink-0 text-meta" />
 										</button>
@@ -274,7 +274,7 @@ export default function AgentPermissionsPanel({
 								/>
 								<button
 									aria-label={`Remove ${user.name ?? "user"}`}
-									className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-meta transition-all hover:bg-hover hover:text-foreground md:opacity-0 md:group-hover:opacity-100 dark:text-panel-dim dark:hover:bg-white/10"
+									className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-meta transition-all hover:bg-hover hover:text-foreground md:opacity-0 md:group-hover:opacity-100 dark:text-panel-dim dark:hover:bg-white/10"
 									onClick={() => { removeUser(user.id); }}
 								>
 									<Trash2 className="size-3.5" />
@@ -298,7 +298,7 @@ export default function AgentPermissionsPanel({
 					</p>
 
 					{allTeams.length === 0 ? (
-						<div className="rounded-[10px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+						<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
 							No teams yet. Create one from the Users page.
 						</div>
 					) : (

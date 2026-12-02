@@ -88,7 +88,7 @@ function AuthMethodCards({
 						onClick={() => {
 							onChange(option.value);
 						}}
-						className={`flex cursor-pointer flex-col gap-[5px] rounded-[10px] border p-[13px] text-left transition-[border-color,box-shadow] ${
+						className={`flex cursor-pointer flex-col gap-[5px] rounded-[18px] border p-[13px] text-left transition-[border-color,box-shadow] ${
 							selected
 								? "border-petrol bg-[#F7FAFA] shadow-[0_0_0_3px_rgba(22,96,110,0.08)] dark:bg-petrol/10"
 								: "border-border hover:border-input"
@@ -230,7 +230,7 @@ export default function CustomMCPServerPage() {
 	const canSubmit = Boolean(form.url.trim() && form.name.trim());
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
 				trail={[
 					{ label: "workspace" },
@@ -513,7 +513,7 @@ export default function CustomMCPServerPage() {
 
 						{/* Test before adding */}
 						<div className="flex items-center gap-3 rounded-xl border border-border p-[15px] pl-[18px]">
-							<span className="flex size-[34px] shrink-0 items-center justify-center rounded-[9px] bg-petrol-tint text-petrol">
+							<span className="flex size-[34px] shrink-0 items-center justify-center rounded-[14px] bg-petrol-tint text-petrol">
 								<ShieldCheck className="size-4" />
 							</span>
 							<span className="min-w-0 flex-1">

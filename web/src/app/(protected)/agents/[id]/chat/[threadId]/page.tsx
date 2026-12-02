@@ -124,7 +124,7 @@ const ChatPage = () => {
           <ConversationScrollButton />
         </Conversation>
       </div>
-      <div className="w-full shrink-0 bg-background">
+      <div className="w-full shrink-0">
         {queue.messages.length > 0 && (
           // Above the composer, not in the thread: a growing answer would keep
           // moving the buttons away from the cursor. Outside the composer's

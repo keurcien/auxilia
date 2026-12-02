@@ -67,7 +67,7 @@ export default function NextRunsCard({
 		<div
 			className={cn(
 				"flex flex-col",
-				!bare && "rounded-[10px] border border-border bg-card px-4.5 py-1.5",
+				!bare && "rounded-[18px] bg-card shadow-card px-4.5 py-1.5",
 				className,
 			)}
 		>

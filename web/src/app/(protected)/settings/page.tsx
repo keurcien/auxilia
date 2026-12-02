@@ -55,7 +55,7 @@ function TokenRevealBanner({ plaintext }: { plaintext: string }) {
 	};
 
 	return (
-		<div className="mb-3 flex items-center gap-3 rounded-[10px] border border-sparkline bg-[#F2F8F8] px-4 py-[13px] dark:border-petrol/40 dark:bg-petrol/10">
+		<div className="mb-3 flex items-center gap-3 rounded-[18px] border border-sparkline bg-[#F2F8F8] px-4 py-[13px] dark:border-petrol/40 dark:bg-petrol/10">
 			<span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#DCE9EB] bg-white text-petrol dark:border-white/10 dark:bg-white/10 dark:text-panel-terminal">
 				<KeyRound className="size-[15px]" />
 			</span>
@@ -75,7 +75,7 @@ function TokenRevealBanner({ plaintext }: { plaintext: string }) {
 			<button
 				type="button"
 				onClick={handleCopy}
-				className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] bg-petrol px-3.5 py-[7px] text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90"
+				className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-petrol px-3.5 py-[7px] text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90"
 			>
 				{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
 				{copied ? "Copied!" : "Copy"}
@@ -175,7 +175,7 @@ export default function SettingsPage() {
 			width: "160px",
 			mobileWidth: "auto",
 			cell: (token) => (
-				<span className="font-mono text-[11px] text-subtle dark:text-muted-foreground">
+				<span className="tabular-nums text-xs text-subtle dark:text-muted-foreground">
 					{formatDate(token.createdAt)}
 				</span>
 			),
@@ -192,7 +192,7 @@ export default function SettingsPage() {
 					onClick={() => {
 						void handleDelete(token);
 					}}
-					className="flex size-7 cursor-pointer items-center justify-center rounded-[7px] text-meta transition-colors hover:bg-[#FBEFED] hover:text-[#B04A3A] dark:hover:bg-rose-950"
+					className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-[#FBEFED] hover:text-[#B04A3A] dark:hover:bg-rose-950"
 				>
 					<Trash2 className="size-3.5" />
 				</button>
@@ -208,7 +208,7 @@ export default function SettingsPage() {
 		}`;
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader trail={[{ label: "workspace" }, { label: "settings" }]} />
 
 			<ForbiddenErrorDialog
@@ -242,7 +242,7 @@ export default function SettingsPage() {
 						>
 							Access tokens
 							{isAdmin && (
-								<span className="font-mono text-[10.5px] font-normal text-meta dark:text-panel-dim">
+								<span className="tabular-nums text-[11.5px] font-normal text-meta dark:text-panel-dim">
 									{tokens.length}
 								</span>
 							)}
@@ -257,7 +257,7 @@ export default function SettingsPage() {
 							>
 								Models
 								{modelCount !== null && (
-									<span className="font-mono text-[10.5px] font-normal text-meta dark:text-panel-dim">
+									<span className="tabular-nums text-[11.5px] font-normal text-meta dark:text-panel-dim">
 										{modelCount}
 									</span>
 								)}
@@ -273,7 +273,7 @@ export default function SettingsPage() {
 							>
 								Sandboxes
 								{sandboxCount !== null && (
-									<span className="font-mono text-[10.5px] font-normal text-meta dark:text-panel-dim">
+									<span className="tabular-nums text-[11.5px] font-normal text-meta dark:text-panel-dim">
 										{sandboxCount}
 									</span>
 								)}
@@ -288,8 +288,8 @@ export default function SettingsPage() {
 						{/* Access tokens — kept mounted so the rail count stays live */}
 						<section className={tab === "tokens" ? "" : "hidden"}>
 							<div className="mb-1.5 flex items-baseline gap-2.5">
-								<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-subtle dark:text-panel-dim">
-									PERSONAL ACCESS TOKENS
+								<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
+									Personal access tokens
 								</span>
 								<span className="flex-1" />
 								{isAdmin && (
@@ -298,7 +298,7 @@ export default function SettingsPage() {
 										onClick={() => {
 											setCreateDialogOpen(true);
 										}}
-										className="flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-primary px-4 py-2 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+										className="flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
 									>
 										<Plus className="size-3.5" />
 										Generate token
@@ -329,7 +329,7 @@ export default function SettingsPage() {
 									}
 								/>
 							) : (
-								<div className="rounded-[10px] border border-dashed border-input px-5 py-8 text-center text-[13px] font-medium text-meta dark:border-white/15 dark:text-panel-dim">
+								<div className="rounded-[18px] border border-dashed border-input px-5 py-8 text-center text-[13px] font-medium text-meta dark:border-white/15 dark:text-panel-dim">
 									Personal access tokens are managed by workspace admins.
 								</div>
 							)}

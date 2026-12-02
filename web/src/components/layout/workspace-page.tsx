@@ -11,14 +11,16 @@ interface WorkspaceSearch {
 }
 
 interface WorkspacePageProps {
-	/** Breadcrumb segment: `workspace / <slug>` */
-	slug: string;
+	/** Page identifier. The glass header has no breadcrumb; kept so pages
+	 * stay addressable by slug. */
+	slug?: string;
 	title: string;
 	intro: string;
 	search?: WorkspaceSearch;
-	/** Primary action(s) in the top bar — use WorkspaceTopBarButton */
+	/** Primary action(s) beside the search — use WorkspaceTopBarButton */
 	actions?: React.ReactNode;
-	/** Right side of the page header (tabs, view toggles) */
+	/** Toolbar row under the header (tabs, view toggles). Push an item to
+	 * the right edge with `ml-auto`. */
 	headerRight?: React.ReactNode;
 	/** Pin the page (no page scroll) and give children the remaining height —
 	 * for content that scrolls internally (e.g. a capped table body). */
@@ -28,11 +30,11 @@ interface WorkspacePageProps {
 
 /**
  * Shared chrome for workspace pages (Agents, MCP servers, Users, Triggers):
- * a 52px top bar (mono breadcrumb + search + primary action) over a
- * scrollable content area with the Space Grotesk page header.
+ * the glass page header — a quiet intro line over the large title, with
+ * search and the primary action on the right — then a toolbar row (tabs,
+ * view toggles) and the scrollable content.
  */
 export function WorkspacePage({
-	slug,
 	title,
 	intro,
 	search,
@@ -42,64 +44,62 @@ export function WorkspacePage({
 	children,
 }: WorkspacePageProps) {
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background">
-			{/* pl-14 below md leaves room for the floating sidebar trigger */}
-			<header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-border pl-14 pr-4 md:px-8">
-				<span className="font-mono text-[11.5px] text-meta dark:text-panel-dim">
-					workspace <span className="text-ghost dark:text-panel-dim">/</span>{" "}
-					<span className="font-medium text-foreground">{slug}</span>
-				</span>
-				<div className="ml-auto flex items-center gap-3">
-					{search && (
-						<SearchBar
-							placeholder={search.placeholder}
-							value={search.value}
-							onChange={search.onChange}
-							hint="⌘K"
-							className="hidden w-80 sm:block"
-						/>
-					)}
-					{actions}
-				</div>
-			</header>
-			<div
-				className={
-					fillHeight
-						? "flex min-h-0 flex-1 flex-col overflow-hidden"
-						: "flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-				}
+		<div
+			className={cn(
+				"flex h-full min-w-0 flex-1 flex-col",
+				!fillHeight &&
+					"overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+			)}
+		>
+			<PageContainer
+				className={cn(
+					"px-4 pt-7 pb-8 sm:px-7",
+					fillHeight && "flex min-h-0 flex-1 flex-col",
+				)}
 			>
-				<PageContainer
-					className={cn(
-						"px-4 pt-8 pb-10 sm:px-6 lg:px-8",
-						fillHeight && "flex min-h-0 flex-1 flex-col",
-					)}
-				>
-					<div className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-4">
-						<div className="min-w-0">
-							<h1 className="font-display text-[30px] font-bold tracking-[-0.035em] text-foreground">
-								{title}
-							</h1>
-							<p className="mt-2 max-w-[560px] text-[15px] leading-[1.6] text-body dark:text-panel-body text-pretty">
-								{intro}
-							</p>
-						</div>
+				{/* pl-12 below md leaves room for the floating sidebar trigger */}
+				<header className="flex shrink-0 flex-wrap items-end gap-4 pl-12 md:pl-0">
+					<div className="flex min-w-0 flex-[1_1_380px] flex-col gap-2.5">
+						<p className="max-w-[640px] text-lg leading-6 text-muted-foreground text-pretty">
+							{intro}
+						</p>
+						<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground">
+							{title}
+						</h1>
+					</div>
+					<div className="flex flex-wrap items-center gap-2.5">
+						{search && (
+							<SearchBar
+								placeholder={search.placeholder}
+								value={search.value}
+								onChange={search.onChange}
+								hint="⌘K"
+								className="w-[260px] max-w-full"
+							/>
+						)}
+						{actions}
+					</div>
+				</header>
+				{headerRight && (
+					<div className="mt-[22px] flex shrink-0 flex-wrap items-center gap-2.5">
 						{headerRight}
 					</div>
-					<div
-						className={
-							fillHeight ? "mt-4 flex min-h-0 flex-1 flex-col" : "mt-4"
-						}
-					>
-						{children}
-					</div>
-				</PageContainer>
-			</div>
+				)}
+				<div
+					className={
+						fillHeight
+							? "mt-[22px] flex min-h-0 flex-1 flex-col"
+							: "mt-[22px]"
+					}
+				>
+					{children}
+				</div>
+			</PageContainer>
 		</div>
 	);
 }
 
-/** Ink primary-action button for the workspace top bar. */
+/** Petrol primary-action pill for the workspace page header. */
 export function WorkspaceTopBarButton({
 	className,
 	children,
@@ -109,7 +109,7 @@ export function WorkspaceTopBarButton({
 		<button
 			type="button"
 			className={cn(
-				"flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-[7px] bg-primary px-[18px] py-[9px] text-[13.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50",
+				"accent-gloss flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-medium transition-[filter,transform] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
 				className,
 			)}
 			{...props}

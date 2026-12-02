@@ -82,7 +82,7 @@ export default function RunHistoryCard({
 	}, [runs, activeRunThreadIds, triggerId, fetchRuns]);
 
 	return (
-		<div className="flex flex-col rounded-[10px] border border-border bg-card px-4.5 py-1.5">
+		<div className="flex flex-col rounded-[18px] bg-card shadow-card px-4.5 py-1.5">
 			{runs === undefined && (
 				<p className="py-3.5 text-[13px] text-faint dark:text-muted-foreground">
 					Loading…
@@ -108,8 +108,8 @@ export default function RunHistoryCard({
 								aria-hidden="true"
 								className="size-[13px] shrink-0 animate-spin text-success"
 							/>
-							<span className="font-mono text-[10.5px] font-semibold tracking-[0.05em] text-success">
-								RUNNING
+							<span className="text-xs font-medium text-success">
+								Running
 							</span>
 						</span>
 					) : (
@@ -133,8 +133,8 @@ export default function RunHistoryCard({
 										strokeLinejoin="round"
 									/>
 								</svg>
-								<span className="font-mono text-[10.5px] font-semibold tracking-[0.05em] text-[#B04A3A]">
-									FAILED
+								<span className="text-xs font-medium text-[#B04A3A]">
+									Failed
 								</span>
 							</span>
 						)

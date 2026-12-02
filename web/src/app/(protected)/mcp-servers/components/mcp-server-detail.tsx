@@ -348,7 +348,7 @@ export default function MCPServerDetail({
 	const busy = isSubmitting || isResetting;
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
 				trail={[
 					{ label: "workspace" },
@@ -428,7 +428,7 @@ export default function MCPServerDetail({
 									</span>
 								)}
 							</div>
-							<div className="mt-1 truncate font-mono text-[11.5px] text-meta dark:text-panel-dim">
+							<div className="mt-1 truncate tabular-nums text-[12.5px] text-meta dark:text-panel-dim">
 								{server.url}
 							</div>
 						</div>
@@ -444,8 +444,8 @@ export default function MCPServerDetail({
 					)}
 
 					<div className="mb-1.5 mt-[30px]">
-						<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-subtle dark:text-panel-dim">
-							CONFIGURATION
+						<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
+							Configuration
 						</span>
 					</div>
 
@@ -455,13 +455,13 @@ export default function MCPServerDetail({
 								<span className="text-[13.5px] text-foreground">{server.name}</span>
 							</ConfigRow>
 							<ConfigRow label="Remote server address">
-								<span className="break-all font-mono text-[12px] text-foreground">
+								<span className="break-all tabular-nums text-[13px] text-foreground">
 									{server.url}
 								</span>
 							</ConfigRow>
 							<ConfigRow label="Icon URL">
 								{server.iconUrl ? (
-									<span className="break-all font-mono text-[12px] text-foreground">
+									<span className="break-all tabular-nums text-[13px] text-foreground">
 										{server.iconUrl}
 									</span>
 								) : (
@@ -697,7 +697,7 @@ export default function MCPServerDetail({
 									onClick={() => {
 										void handleDelete();
 									}}
-									className="cursor-pointer rounded-[7px] px-3.5 py-[7px] text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-rose-950"
+									className="cursor-pointer rounded-full px-3.5 py-[7px] text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-rose-950"
 								>
 									Delete server
 								</button>
@@ -709,7 +709,7 @@ export default function MCPServerDetail({
 										onClick={() => {
 											void handleReset();
 										}}
-										className="cursor-pointer rounded-[7px] px-3.5 py-[7px] text-[12.5px] font-semibold text-subtle transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-panel-body dark:hover:bg-white/10"
+										className="cursor-pointer rounded-full px-3.5 py-[7px] text-[12.5px] font-semibold text-subtle transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-panel-body dark:hover:bg-white/10"
 									>
 										{isResetting ? "Resetting…" : "Reset connections"}
 									</button>

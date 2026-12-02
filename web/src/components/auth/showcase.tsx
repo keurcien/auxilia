@@ -80,7 +80,7 @@ export function ProductShowcase() {
 				<div
 					className={`flex items-center gap-2 py-1 font-mono text-[10.5px] text-panel-dim ${vis(1)}`}
 				>
-					<span className="flex size-5 items-center justify-center rounded-[5px] bg-pastel-mint text-[11px]">
+					<span className="flex size-5 items-center justify-center rounded-full bg-pastel-mint text-[11px]">
 						📊
 					</span>
 					data-analyst is working…

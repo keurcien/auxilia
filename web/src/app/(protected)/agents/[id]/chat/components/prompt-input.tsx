@@ -38,13 +38,13 @@ import {
 } from "@/components/ui/dialog";
 import { SearchBar } from "@/components/ui/search-bar";
 
-// Petrol Mono composer pills: 34px tall, 999px radius, on the hover tint.
+// Glass composer pills: 44px tall, fully round, on the track.
 const composerPillClass = cn(
-	"h-[34px] px-3 gap-2 rounded-full",
-	"text-[13px] font-medium text-foreground",
-	"bg-hover dark:bg-white/5",
-	"hover:bg-petrol-tint dark:hover:bg-white/10",
-	"data-[state=open]:bg-petrol-tint dark:data-[state=open]:bg-white/10",
+	"h-11 px-4 gap-1.5 rounded-full",
+	"text-[13.5px] font-medium text-foreground",
+	"bg-track",
+	"hover:bg-track hover:brightness-95 dark:hover:brightness-125",
+	"data-[state=open]:bg-track",
 	"disabled:opacity-60 disabled:cursor-not-allowed",
 	"transition-colors",
 );
@@ -234,15 +234,15 @@ const ChatPromptInput = ({
 				onSubmit={handleSubmit}
 				className={cn(
 					"min-h-[116px] transition-all duration-200",
-					// Petrol Mono composer (design kit 09): 16px radius, 2px #DCE4E4
-					// border → petrol on focus, depth from the composer shadow.
-					"[&>[data-slot=input-group]]:rounded-2xl",
-					"[&>[data-slot=input-group]]:border-2",
-					"[&>[data-slot=input-group]]:border-input",
-					"[&>[data-slot=input-group]]:bg-card",
-					"[&>[data-slot=input-group]]:shadow-composer",
-					"[&>[data-slot=input-group]]:transition-colors",
-					"[&>[data-slot=input-group]:focus-within]:border-petrol",
+					// Glass composer: a borderless white card, 26px radius, depth from
+				// the card shadow; focus shows as a soft petrol ring.
+				"[&>[data-slot=input-group]]:rounded-[26px]",
+				"[&>[data-slot=input-group]]:border-0",
+				"[&>[data-slot=input-group]]:bg-card",
+				"dark:[&>[data-slot=input-group]]:bg-white/[0.06]",
+				"[&>[data-slot=input-group]]:shadow-composer",
+				"[&>[data-slot=input-group]]:transition-shadow",
+				"[&>[data-slot=input-group]:focus-within]:shadow-[0_0_0_3px_rgba(30,92,102,0.16),var(--shadow-card-value)]",
 					// Remove default focus ring
 					"[&>[data-slot=input-group]]:has-[[data-slot=input-group-control]:focus-visible]:ring-0",
 					className,
@@ -257,22 +257,22 @@ const ChatPromptInput = ({
 						disabled={agentReady === false}
 						placeholder={agentName ? `Reply to ${agentName}…` : "Ask anything…"}
 						className={cn(
-							"text-[15px] font-medium leading-relaxed",
+							"text-[15.5px] leading-[23px]",
 							"text-foreground",
-							"placeholder:text-meta dark:placeholder:text-panel-dim",
-							"px-[18px] pt-4 pb-2",
+							"placeholder:text-muted-foreground",
+							"px-5 pt-4 pb-1.5",
 						)}
 					/>
 				</PromptInputBody>
-				<PromptInputFooter className="px-3 pt-0 pb-3">
-					<PromptInputTools className="gap-1.5">
+				<PromptInputFooter className="px-2.5 pt-0 pb-2.5">
+					<PromptInputTools className="gap-2">
 						{noAttachments ? (
 							<Tooltip>
 								<TooltipTrigger asChild>
 									<span>
 										<PromptInputAddAttachmentButton
 											disabled
-											className={cn(composerPillClass, "w-[34px] px-0")}
+											className={cn(composerPillClass, "w-11 px-0")}
 										/>
 									</span>
 								</TooltipTrigger>
@@ -285,7 +285,7 @@ const ChatPromptInput = ({
 								disabled={agentReady === false}
 								className={cn(
 									composerPillClass,
-									"w-[34px] px-0 text-subtle dark:text-panel-body",
+									"w-11 px-0",
 								)}
 							/>
 						)}
@@ -348,7 +348,7 @@ const ChatPromptInput = ({
 											Object.entries(groupedModels).map(
 												([chefName, chefModels]) => (
 													<div key={chefName} className="px-2 pt-2">
-														<div className="px-3 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.09em] text-meta dark:text-panel-dim">
+														<div className="px-3 pb-1.5 text-[12.5px] font-medium text-meta dark:text-panel-dim">
 															{chefName}
 														</div>
 														<div className="flex flex-col gap-0.5">
@@ -500,10 +500,10 @@ const SubmitButton = ({
 				}
 			}}
 			className={cn(
-				"flex size-[38px] items-center justify-center rounded-full transition-all",
+				"flex size-[46px] items-center justify-center rounded-full transition-all",
 				isDisabled
-					? "cursor-not-allowed bg-hover text-ghost dark:bg-white/5 dark:text-panel-dim"
-					: "cursor-pointer bg-petrol text-white shadow-submit hover:opacity-90",
+					? "cursor-not-allowed bg-track text-ghost dark:text-panel-dim"
+					: "accent-gloss cursor-pointer hover:brightness-110 active:scale-95",
 			)}
 		>
 			{isStreaming ? (
@@ -537,10 +537,8 @@ const ConnectButton = ({ onClick }: { onClick: () => void }) => {
 			type="button"
 			onClick={onClick}
 			className={cn(
-				"flex h-[38px] cursor-pointer items-center gap-2 rounded-full px-4 transition-all",
-				"text-[14px] font-semibold",
-				"bg-petrol text-white hover:opacity-90",
-				"shadow-submit",
+				"accent-gloss flex h-[46px] cursor-pointer items-center gap-2 rounded-full px-5 transition-all",
+				"text-sm font-medium hover:brightness-110",
 			)}
 		>
 			<PlugIcon size={16} />

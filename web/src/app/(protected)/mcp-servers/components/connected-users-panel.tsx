@@ -16,7 +16,7 @@ function StatusBadge({ status }: { status: MCPServerConnection["status"] }) {
 					? undefined
 					: "Token expired — runs using this connection will fail until the user re-authenticates."
 			}
-			className={`inline-flex shrink-0 items-center gap-1.5 rounded-[4px] px-2 py-[3px] font-mono text-[9.5px] font-semibold tracking-[0.05em] ${
+			className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-[3px] text-xs font-medium ${
 				active
 					? "bg-success-bg text-success dark:bg-emerald-950 dark:text-emerald-300"
 					: "bg-warning-bg text-warning dark:bg-amber-950 dark:text-amber-300"
@@ -34,8 +34,8 @@ function StatusBadge({ status }: { status: MCPServerConnection["status"] }) {
 function CredentialNote({ authType }: { authType: Exclude<MCPAuthType, "oauth2"> }) {
 	const isApiKey = authType === "api_key";
 	return (
-		<div className="flex items-start gap-3.5 rounded-[10px] border border-border bg-card p-[18px]">
-			<span className="flex size-[34px] shrink-0 items-center justify-center rounded-[9px] bg-petrol-tint text-petrol">
+		<div className="flex items-start gap-3.5 rounded-[18px] bg-card shadow-card p-[18px]">
+			<span className="flex size-[34px] shrink-0 items-center justify-center rounded-[14px] bg-petrol-tint text-petrol">
 				{isApiKey ? <KeyRound className="size-4" /> : <Unplug className="size-4" />}
 			</span>
 			<div className="min-w-0">
@@ -99,7 +99,7 @@ export function ConnectedUsersPanel({
 
 	if (!isAdmin) {
 		return (
-			<div className="rounded-[10px] border border-dashed border-input px-5 py-8 text-center text-[13px] font-medium text-meta dark:border-white/15 dark:text-panel-dim">
+			<div className="rounded-[18px] border border-dashed border-input px-5 py-8 text-center text-[13px] font-medium text-meta dark:border-white/15 dark:text-panel-dim">
 				Only workspace admins can view and manage user connections.
 			</div>
 		);
@@ -136,10 +136,10 @@ export function ConnectedUsersPanel({
 	return (
 		<div className="flex min-h-0 flex-1 flex-col">
 			<div className="mb-3 flex flex-none items-baseline gap-2.5">
-				<span className="font-mono text-[10.5px] font-semibold tracking-[0.09em] text-subtle dark:text-panel-dim">
-					CONNECTED USERS
+				<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
+					Connected users
 				</span>
-				<span className="font-mono text-[10.5px] text-meta dark:text-panel-dim">
+				<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 					{isLoading ? "…" : error && connections.length === 0 ? "—" : connections.length}
 				</span>
 				<span className="flex-1" />
@@ -158,14 +158,14 @@ export function ConnectedUsersPanel({
 			</div>
 
 			{error && (
-				<div className="mb-3 flex-none rounded-[10px] bg-destructive/10 px-4 py-2.5 text-[12.5px] font-medium text-destructive">
+				<div className="mb-3 flex-none rounded-[18px] bg-destructive/10 px-4 py-2.5 text-[12.5px] font-medium text-destructive">
 					{error}
 				</div>
 			)}
 
 			{/* Hugs its rows; caps at the panel height (flex shrink) and then
 			    scrolls internally. */}
-			<div className="min-h-0 overflow-y-auto rounded-[10px] border border-border bg-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+			<div className="min-h-0 overflow-y-auto rounded-[18px] bg-card shadow-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				{isLoading ? (
 					<div className="px-4 py-8 text-center text-[13px] font-medium text-meta dark:text-panel-dim">
 						Loading connections…
@@ -203,7 +203,7 @@ export function ConnectedUsersPanel({
 								<span className="block truncate text-[13.5px] font-semibold text-foreground">
 									{connection.name || "Unknown user"}
 								</span>
-								<span className="mt-px block truncate font-mono text-[10.5px] text-meta dark:text-panel-dim">
+								<span className="mt-px block truncate tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 									{connection.email || connection.userId}
 								</span>
 							</span>
@@ -214,7 +214,7 @@ export function ConnectedUsersPanel({
 								onClick={() => {
 									void handleRevoke(connection);
 								}}
-								className="cursor-pointer rounded-[7px] border border-border px-3 py-[5px] text-[12px] font-medium text-[#B04A3A] transition-colors hover:border-[#F0D5D0] hover:bg-[#FBEFED] disabled:cursor-default disabled:opacity-50 dark:hover:bg-rose-950"
+								className="cursor-pointer rounded-full border border-border px-3 py-[5px] text-[12px] font-medium text-[#B04A3A] transition-colors hover:border-[#F0D5D0] hover:bg-[#FBEFED] disabled:cursor-default disabled:opacity-50 dark:hover:bg-rose-950"
 							>
 								{revokingId === connection.userId ? "Revoking…" : "Revoke"}
 							</button>

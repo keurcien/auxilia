@@ -37,26 +37,23 @@ function EmptyState({
 	action?: { label: string; icon: React.ReactNode; onClick: () => void };
 }) {
 	return (
-		<div className="flex flex-col items-center justify-center py-16 px-8 animate-in fade-in slide-in-from-bottom-2 duration-400">
-			{/* Icon bubble */}
-			<div className="w-[72px] h-[72px] rounded-full bg-[#F5F8F6] dark:bg-white/5 flex items-center justify-center mb-5">
-				<div className="w-12 h-12 rounded-full bg-[#EDF4F0] dark:bg-white/10 flex items-center justify-center">
-					{icon}
-				</div>
+		<div className="flex flex-col items-center justify-center px-8 py-16 animate-in fade-in slide-in-from-bottom-2 duration-400">
+			<div className="mb-5 flex size-14 items-center justify-center rounded-full bg-raised text-foreground shadow-pill [&_svg]:size-5 [&_svg]:text-current">
+				{icon}
 			</div>
 
-			<div className="font-[family-name:var(--font-jakarta-sans)] text-[17px] font-bold text-[#1E2D28] dark:text-foreground tracking-[-0.01em] mb-1.5">
+			<div className="mb-1.5 text-lg font-semibold tracking-[-0.01em] text-foreground">
 				{title}
 			</div>
 
-			<div className="font-[family-name:var(--font-dm-sans)] text-[14px] text-[#8FA89E] dark:text-muted-foreground font-medium text-center max-w-[320px] leading-relaxed mb-6">
+			<div className="mb-6 max-w-[340px] text-center text-sm leading-relaxed text-muted-foreground text-pretty">
 				{subtitle}
 			</div>
 
 			{action && (
 				<button
 					onClick={action.onClick}
-					className="flex items-center gap-1.5 px-5.5 py-2.5 rounded-full border-[1.5px] border-[#E0E8E4] dark:border-white/10 bg-white dark:bg-transparent font-[family-name:var(--font-dm-sans)] text-[13.5px] font-semibold text-[#1E2D28] dark:text-foreground cursor-pointer transition-all hover:bg-[#F8FAF9] dark:hover:bg-white/5 hover:-translate-y-0.5"
+					className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-raised px-5 text-sm font-medium text-foreground shadow-pill transition-transform active:scale-[0.98] [&_svg]:size-[15px] [&_svg]:text-current"
 				>
 					{action.icon}
 					{action.label}
@@ -107,19 +104,18 @@ function AgentSection({
 	const shown = expanded ? agents : agents.slice(0, SECTION_CAP);
 
 	return (
-		<section className="mb-10 last:mb-0 animate-in fade-in duration-300">
-			<div className="flex items-center gap-3 mb-5">
-				<h2 className="font-[family-name:var(--font-jakarta-sans)] text-[15px] font-bold tracking-[-0.01em] text-[#1E2D28] dark:text-foreground whitespace-nowrap">
+		<section className="mb-8 last:mb-0 animate-in fade-in duration-300">
+			<div className="mb-3 flex items-center gap-2.5 px-1">
+				<h2 className="whitespace-nowrap text-lg font-semibold leading-6 tracking-[-0.01em] text-foreground">
 					{label}
 				</h2>
-				<span className="font-[family-name:var(--font-dm-sans)] text-[13px] font-medium text-[#B8C8C0] dark:text-muted-foreground">
+				<span className="rounded-full bg-ink/80 px-[9px] py-[3px] text-xs font-medium text-white dark:bg-white/15">
 					{agents.length}
 				</span>
-				<div className="flex-1 h-px bg-[#E8EFE9] dark:bg-white/10" />
 				{hasMore && expanded && (
 					<button
 						onClick={toggle}
-						className="flex items-center gap-1 font-[family-name:var(--font-dm-sans)] text-[13px] font-medium text-[#8FA89E] dark:text-muted-foreground whitespace-nowrap cursor-pointer transition-colors hover:text-[#1E2D28] dark:hover:text-foreground"
+						className="ml-auto flex cursor-pointer items-center gap-1 whitespace-nowrap text-sm font-medium text-petrol transition-opacity hover:opacity-80 dark:text-panel-terminal"
 					>
 						Show less
 						<ArrowRight className="size-3.5 -rotate-90" />
@@ -140,13 +136,13 @@ function AgentSection({
 				{hasMore && !expanded && (
 					<button
 						onClick={toggle}
-						className="group flex h-full min-h-[120px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-[#cfe0d8] dark:border-white/15 bg-transparent text-[#8FA89E] dark:text-muted-foreground transition-colors duration-[130ms] ease-out cursor-pointer hover:border-[#4CA882] hover:text-[#1E2D28] dark:hover:border-[#4CA882] dark:hover:text-foreground"
+						className="group flex h-full min-h-[120px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-3xl border border-dashed border-foreground/25 bg-white/35 text-foreground transition-colors duration-150 hover:bg-white/60 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
 					>
-						<span className="flex items-center gap-1 font-[family-name:var(--font-jakarta-sans)] text-[14px] font-bold tracking-[-0.01em]">
+						<span className="flex items-center gap-1 text-[15px] font-semibold">
 							See all
 							<ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
 						</span>
-						<span className="font-[family-name:var(--font-dm-sans)] text-[12.5px] font-medium">
+						<span className="text-[13px] text-muted-foreground">
 							+{agents.length - SECTION_CAP} more
 						</span>
 					</button>

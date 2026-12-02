@@ -46,7 +46,7 @@ function CatalogCard({
 							className="px-[7px] py-[2px] text-[9px]"
 						/>
 					</div>
-					<div className="mt-0.5 truncate font-mono text-[10px] text-meta dark:text-panel-dim">
+					<div className="mt-0.5 truncate tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 						{server.url}
 					</div>
 				</div>
@@ -58,7 +58,7 @@ function CatalogCard({
 			</p>
 			<div className="flex items-center justify-end">
 				{isAdded ? (
-					<span className="inline-flex items-center gap-1.5 rounded-[7px] bg-hover px-[13px] py-1.5 text-[12.5px] font-semibold text-meta dark:bg-white/10 dark:text-panel-dim">
+					<span className="inline-flex items-center gap-1.5 rounded-full bg-hover px-[13px] py-1.5 text-[12.5px] font-semibold text-meta dark:bg-white/10 dark:text-panel-dim">
 						✓ Added
 					</span>
 				) : (
@@ -66,7 +66,7 @@ function CatalogCard({
 						type="button"
 						disabled={disabled}
 						onClick={onAdd}
-						className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] bg-petrol px-[15px] py-1.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-60"
+						className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-petrol px-[15px] py-1.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-60"
 					>
 						{isPending && <Loader2 className="size-3 animate-spin" />}
 						{isPending ? "Adding…" : "Add"}
@@ -160,7 +160,7 @@ export default function AddMCPServerPage() {
 	};
 
 	return (
-		<div className="flex h-svh min-w-0 flex-1 flex-col bg-background animate-in fade-in duration-300">
+		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
 				trail={[
 					{ label: "workspace" },
@@ -240,7 +240,7 @@ export default function AddMCPServerPage() {
 						href="/mcp-servers/add/custom"
 						className="group mt-[26px] flex items-center gap-3.5 rounded-[14px] border border-dashed border-input px-5 py-[18px] transition-colors hover:border-petrol hover:bg-sidebar dark:border-white/15 dark:hover:bg-white/5"
 					>
-						<span className="flex size-[38px] shrink-0 items-center justify-center rounded-[10px] bg-petrol-tint text-petrol">
+						<span className="flex size-[38px] shrink-0 items-center justify-center rounded-[18px] bg-petrol-tint text-petrol">
 							<Plus className="size-[17px]" />
 						</span>
 						<span className="min-w-0 flex-1">

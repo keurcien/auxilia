@@ -143,7 +143,7 @@ export const ChainOfThought = ({
 					</span>
 				)}
 				{counts && (
-					<span className="font-mono text-[10.5px] text-meta dark:text-panel-dim">
+					<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
 						{counts}
 					</span>
 				)}
@@ -227,7 +227,7 @@ export const ChainStepIcon = ({
 	icon?: string | null;
 	name: string;
 }) => (
-	<span className="relative z-[1] flex size-[22px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-card">
+	<span className="relative z-[1] flex size-[22px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card">
 		{icon ? (
 			<Image
 				unoptimized
@@ -362,7 +362,7 @@ export const StepSection = ({
 	<div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
 		<div
 			className={cn(
-				"font-mono text-[9.5px] font-semibold tracking-[0.09em]",
+				"text-xs font-medium",
 				error ? "text-destructive" : "text-meta dark:text-panel-dim",
 			)}
 		>
@@ -378,7 +378,7 @@ export const StepCode = ({ value }: { value: unknown }) => {
 
 	if (typeof value === "string") {
 		return (
-			<div className="max-h-80 min-w-0 overflow-y-auto whitespace-pre-wrap rounded-[6px] border border-border bg-card px-3 py-2.5 font-mono text-[11.5px] leading-[1.7] text-body dark:text-panel-body">
+			<div className="max-h-80 min-w-0 overflow-y-auto whitespace-pre-wrap rounded-[14px] border border-border bg-card px-3 py-2.5 font-mono text-[11.5px] leading-[1.7] text-body dark:text-panel-body">
 				{value.replace(/\\n/g, "\n")}
 			</div>
 		);
@@ -387,13 +387,13 @@ export const StepCode = ({ value }: { value: unknown }) => {
 	const code = JSON.stringify(value, null, 2).replace(/\\n/g, "\n");
 	if (code.length > SHIKI_MAX_CHARS) {
 		return (
-			<div className="max-h-80 min-w-0 overflow-y-auto whitespace-pre-wrap rounded-[6px] border border-border bg-card px-3 py-2.5 font-mono text-[11.5px] leading-[1.7] text-body dark:text-panel-body">
+			<div className="max-h-80 min-w-0 overflow-y-auto whitespace-pre-wrap rounded-[14px] border border-border bg-card px-3 py-2.5 font-mono text-[11.5px] leading-[1.7] text-body dark:text-panel-body">
 				{code}
 			</div>
 		);
 	}
 	return (
-		<div className="max-h-80 min-w-0 overflow-y-auto rounded-[6px] border border-border bg-card">
+		<div className="max-h-80 min-w-0 overflow-y-auto rounded-[14px] border border-border bg-card">
 			<CodeBlock code={code} language="json" />
 		</div>
 	);
@@ -415,11 +415,11 @@ export const ChainBand = ({
 }) => (
 	<div
 		className={cn(
-			"flex min-w-0 flex-col rounded-[10px] bg-hover/70 px-[18px] pb-4 pt-3.5 dark:bg-panel-card",
+			"flex min-w-0 flex-col rounded-[18px] bg-hover/70 px-[18px] pb-4 pt-3.5 dark:bg-panel-card",
 			className,
 		)}
 	>
-		<div className="font-mono text-[10px] font-semibold tracking-[0.09em] text-meta dark:text-panel-dim">
+		<div className="text-[12.5px] font-medium text-meta dark:text-panel-dim">
 			{"// "}
 			{label}
 		</div>
@@ -443,7 +443,7 @@ export const ChainLineNode = ({
 }) => (
 	<span
 		className={cn(
-			"relative z-[1] flex size-[22px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-card text-[11px]",
+			"relative z-[1] flex size-[22px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card text-[11px]",
 			className,
 		)}
 	>
@@ -504,7 +504,7 @@ export const ChainReasoningLine = ({
 
 /** Amber approval badge for steps waiting on a human. */
 export const NeedsApprovalBadge = ({ label = "NEEDS APPROVAL" }: { label?: string }) => (
-	<span className="rounded-[4px] bg-warning-bg px-2 py-0.5 font-mono text-[9.5px] font-semibold tracking-[0.05em] text-warning">
+	<span className="rounded-full bg-warning-bg px-2 py-0.5 text-xs font-medium text-warning">
 		{label}
 	</span>
 );
@@ -520,7 +520,7 @@ export const ChainReasoningStep = ({
 }) => (
 	<ChainStep
 		node={
-			<span className="relative z-[1] flex size-[22px] shrink-0 items-center justify-center rounded-[6px] border border-border bg-card text-[11px] text-petrol">
+			<span className="relative z-[1] flex size-[22px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card text-[11px] text-petrol">
 				✦
 			</span>
 		}

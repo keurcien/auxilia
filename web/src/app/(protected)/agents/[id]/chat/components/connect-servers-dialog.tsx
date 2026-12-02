@@ -151,7 +151,7 @@ export function ConnectServersDialog({
 						return (
 							<div
 								key={server.id}
-								className={`flex items-center gap-3 rounded-[10px] border p-3 transition-colors ${
+								className={`flex items-center gap-3 rounded-[18px] border p-3 transition-colors ${
 									isCurrent
 										? "border-sparkline bg-[#F2F8F8] dark:border-petrol/40 dark:bg-petrol/10"
 										: isConnected
@@ -178,8 +178,8 @@ export function ConnectServersDialog({
 								{isConnected ? (
 									<CheckCircle2Icon className="size-5 text-success" />
 								) : isCurrent ? (
-									<span className="font-mono text-[10.5px] font-semibold tracking-[0.05em] text-petrol dark:text-panel-terminal">
-										CURRENT
+									<span className="text-xs font-medium text-petrol dark:text-panel-terminal">
+										Current
 									</span>
 								) : null}
 							</div>

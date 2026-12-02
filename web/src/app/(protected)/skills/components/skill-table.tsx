@@ -32,7 +32,7 @@ interface SkillTableProps {
  */
 function UsedByAvatars({ agents }: { agents: BoundAgent[] }) {
 	if (agents.length === 0) {
-		return <span className="font-mono text-[11px] text-ghost dark:text-panel-dim">—</span>;
+		return <span className="tabular-nums text-xs text-ghost dark:text-panel-dim">—</span>;
 	}
 	const shown = agents.slice(0, 4);
 	const rest = agents.length - shown.length;
@@ -41,13 +41,13 @@ function UsedByAvatars({ agents }: { agents: BoundAgent[] }) {
 			{shown.map((agent) => (
 				<span
 					key={agent.id}
-					className="-ml-1.5 rounded-[5px] ring-2 ring-card first:ml-0 dark:ring-[#12191C]"
+					className="-ml-1.5 rounded-full ring-2 ring-card first:ml-0 dark:ring-[#12191C]"
 				>
-					<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" shape="tile" />
+					<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
 				</span>
 			))}
 			{rest > 0 && (
-				<span className="ml-1.5 font-mono text-[11px] text-meta dark:text-panel-dim">
+				<span className="ml-1.5 tabular-nums text-xs text-meta dark:text-panel-dim">
 					+{rest}
 				</span>
 			)}
@@ -68,7 +68,7 @@ function SourceCell({ skill }: { skill: SkillSummary }) {
 		return (
 			<span className="flex min-w-0 items-center gap-1.5" title="Written in auxilia — edit it here">
 				<PencilLine className="size-3.5 shrink-0 text-meta dark:text-panel-dim" />
-				<span className="truncate font-mono text-[11px] text-meta dark:text-panel-dim">in-app</span>
+				<span className="truncate tabular-nums text-xs text-meta dark:text-panel-dim">in-app</span>
 			</span>
 		);
 	}
@@ -89,7 +89,7 @@ function SourceCell({ skill }: { skill: SkillSummary }) {
 			>
 				<Unplug className="size-3.5 shrink-0 text-meta dark:text-panel-dim" />
 				<span className="min-w-0">
-					<span className="block truncate font-mono text-[11px] text-meta dark:text-panel-dim">
+					<span className="block truncate tabular-nums text-xs text-meta dark:text-panel-dim">
 						{repo || "disconnected"}
 					</span>
 					<span className="block truncate font-mono text-[10px] text-meta dark:text-panel-dim">
@@ -108,7 +108,7 @@ function SourceCell({ skill }: { skill: SkillSummary }) {
 		>
 			<SourceHostTile kind={skill.sourceKind ?? "github"} size={20} />
 			<span className="min-w-0">
-				<span className="block truncate font-mono text-[11px] text-foreground">
+				<span className="block truncate tabular-nums text-xs text-foreground">
 					{skill.sourceName ?? "repository"}
 				</span>
 				{skill.sourceRevision && (
@@ -138,15 +138,15 @@ export default function SkillTable({
 			cell: (skill) => (
 				<div className="min-w-0">
 					<div className="flex min-w-0 items-center gap-2">
-						<span className="truncate font-mono text-[12.5px] font-semibold text-petrol">
+						<span className="truncate text-sm font-semibold text-foreground">
 							{skill.name}
 						</span>
 						{skill.missingUpstream && (
 							<span
 								title="The last sync no longer found this skill in its repository. It keeps working as pinned."
-								className="shrink-0 rounded-[4px] bg-neutral-bg px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.05em] text-subtle dark:bg-white/10"
+								className="shrink-0 rounded-full bg-neutral-bg px-1.5 py-px text-xs font-medium text-subtle dark:bg-white/10"
 							>
-								GONE UPSTREAM
+								Gone upstream
 							</span>
 						)}
 					</div>
@@ -179,7 +179,7 @@ export default function SkillTable({
 				) : (
 					<span
 						title="Instructions only — this skill runs on any agent."
-						className="font-mono text-[11px] text-ghost dark:text-panel-dim"
+						className="tabular-nums text-xs text-ghost dark:text-panel-dim"
 					>
 						—
 					</span>
@@ -198,7 +198,7 @@ export default function SkillTable({
 			width: "100px",
 			hideBelowMd: true,
 			cell: (skill) => (
-				<span className="font-mono text-[11px] text-meta dark:text-panel-dim">
+				<span className="tabular-nums text-xs text-meta dark:text-panel-dim">
 					{relativeTime(skill.updatedAt)}
 				</span>
 			),

@@ -13,7 +13,7 @@ import {
 	Loader2,
 	Server,
 	ScrollText,
-	SquarePen,
+	Plus,
 	MoreVertical,
 	Pencil,
 	Trash2,
@@ -184,8 +184,8 @@ export function AppSidebar() {
 	};
 	return (
 		<>
-			<Sidebar collapsible="icon">
-				<SidebarHeader>
+			<Sidebar collapsible="icon" variant="floating">
+				<SidebarHeader className="pt-3.5">
 					<div className="flex h-9 items-center gap-2 pl-2 pr-1">
 						<button
 							onClick={toggleSidebar}
@@ -216,7 +216,7 @@ export function AppSidebar() {
 							</span>
 						</button>
 						<span
-							className="font-display text-[15.5px] font-bold tracking-[-0.02em] text-sidebar-foreground group-data-[collapsible=icon]:hidden animate-in fade-in duration-200"
+							className="font-[family-name:var(--font-rubik)] text-[20px] leading-none font-bold tracking-[-0.03em] text-sidebar-foreground group-data-[collapsible=icon]:hidden animate-in fade-in duration-200"
 							style={{ animationDelay: "100ms", animationFillMode: "both" }}
 						>
 							auxilia
@@ -238,11 +238,9 @@ export function AppSidebar() {
 							}}
 							disabled={agents.length === 0}
 							title="New thread"
-							className="flex h-9 w-full cursor-pointer items-center gap-[9px] rounded-lg border border-input bg-card pl-2 pr-2.5 text-[13.5px] font-semibold text-sidebar-foreground shadow-raised transition-colors hover:border-border-hover disabled:cursor-not-allowed disabled:opacity-50 group-data-[collapsible=icon]:w-[38px] group-data-[collapsible=icon]:px-1.75"
+							className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-raised px-2 text-sm font-medium text-sidebar-foreground shadow-pill transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 group-data-[collapsible=icon]:size-[38px] group-data-[collapsible=icon]:px-0"
 						>
-							<IconSlot>
-								<SquarePen className="size-4" />
-							</IconSlot>
+							<Plus className="size-[15px] shrink-0" strokeWidth={2.2} />
 							<span className="group-data-[collapsible=icon]:hidden">
 								New thread
 							</span>
@@ -253,11 +251,11 @@ export function AppSidebar() {
 						{/* mt-0 cancels shadcn's collapsed -mt-8 and nowrap keeps the
 						    (invisible) label the same height in the narrow rail, so the
 						    thread rows below don't move when collapsing */}
-						<SidebarGroupLabel className="h-auto overflow-hidden whitespace-nowrap px-2 pt-2 pb-1.5 font-mono text-[10px] font-semibold tracking-[0.09em] text-sidebar-muted-highlight group-data-[collapsible=icon]:mt-0">
-							RECENT THREADS
+						<SidebarGroupLabel className="h-auto overflow-hidden whitespace-nowrap px-2.5 pt-3 pb-1.5 text-[12.5px] font-medium text-sidebar-muted group-data-[collapsible=icon]:mt-0">
+							Recent threads
 						</SidebarGroupLabel>
 						<SidebarGroupContent className="overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-							<SidebarMenu className="gap-px">
+							<SidebarMenu className="gap-0.5">
 								{threads.map((thread, i) => {
 									const isActive =
 										pathname === `/agents/${thread.agentId}/chat/${thread.id}`;
@@ -265,17 +263,22 @@ export function AppSidebar() {
 									// Trigger threads are titled by firing time; the trigger
 									// name (stored as first_message_content) becomes the
 									// subtitle in place of the agent name.
-									const title = isTriggerThread
+									const firedAt = isTriggerThread
 										? formatRunAt(
 												thread.createdAt,
 												Intl.DateTimeFormat().resolvedOptions().timeZone,
 											)
-										: (thread.firstMessageContent ?? "Untitled conversation");
+										: null;
+									// Rows are one line: a trigger thread leads with the
+									// trigger name (stored as first_message_content). The
+									// agent — or the firing time — moves to the hover title.
+									const title =
+										thread.firstMessageContent ??
+										firedAt ??
+										"Untitled conversation";
 									const subtitle = thread.agentArchived
 										? "Archived agent"
-										: isTriggerThread
-											? thread.firstMessageContent
-											: thread.agentName;
+										: (firedAt ?? thread.agentName);
 									return (
 										<SidebarMenuItem
 											key={thread.id}
@@ -289,7 +292,7 @@ export function AppSidebar() {
 												asChild
 												isActive={isActive}
 												tooltip={title}
-												className="h-12 rounded-[7px] hover:bg-sidebar-hover data-[active=true]:bg-sidebar-accent group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:w-[38px]! group-data-[collapsible=icon]:p-[5px]! group-data-[collapsible=icon]:data-[active=true]:bg-transparent"
+												className="h-11 rounded-[14px] hover:bg-sidebar-hover data-[active=true]:bg-sidebar-accent group-data-[collapsible=icon]:h-11! group-data-[collapsible=icon]:w-[38px]! group-data-[collapsible=icon]:p-[5px]! group-data-[collapsible=icon]:data-[active=true]:bg-transparent"
 											>
 												<Link
 													href={`/agents/${thread.agentId}/chat/${thread.id}`}
@@ -297,13 +300,14 @@ export function AppSidebar() {
 													// prefetches on page load — dozens of requests for
 													// threads the user rarely opens.
 													prefetch={false}
-													className="flex items-center gap-1.5 px-[5px]"
+													title={subtitle ?? undefined}
+													className="flex items-center gap-2.5 px-2.5"
 												>
 													<span className="flex w-7 shrink-0 items-center justify-center">
 														{isTriggerThread ? (
 															<span
 																title="Started by a trigger"
-																className={`flex size-7 items-center justify-center rounded-[7px] border border-input bg-sidebar-accent ${
+																className={`flex size-7 items-center justify-center rounded-full bg-track ${
 																	isActive
 																		? "group-data-[collapsible=icon]:ring-2 group-data-[collapsible=icon]:ring-sidebar-ring"
 																		: ""
@@ -324,49 +328,43 @@ export function AppSidebar() {
 															/>
 														)}
 													</span>
-													<div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
-														<div className="flex items-center gap-2">
-															<span
-																className={`truncate text-[13px] leading-[1.45] text-sidebar-foreground ${isActive ? "font-semibold" : "font-medium"}`}
-															>
-																{title}
-															</span>
-															<span className="ml-auto shrink-0 font-mono text-[10px] text-sidebar-section-label">
-																{shortTimeAgo(thread.createdAt)}
-															</span>
-														</div>
-														<div className="flex items-center gap-1.5">
-															<span className="truncate font-mono text-[10.5px] text-sidebar-muted-highlight">
-																{subtitle}
-															</span>
-															{activeRunThreadIds.has(thread.id) ? (
-																<Loader2
-																	aria-label="Running"
-																	className="ml-auto size-3 shrink-0 animate-spin text-sidebar-active-icon"
-																/>
-															) : (
-																(thread.lastRunStatus === "error" ||
-																	thread.lastRunStatus === "timeout") && (
-																	<AlertCircle
-																		aria-label="Last run failed"
-																		className="ml-auto size-3 shrink-0 text-destructive"
-																	>
-																		<title>Last run failed</title>
-																	</AlertCircle>
-																)
-															)}
-															{thread.source === "slack" && (
-																<Image
-																	src="https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/slack.png"
-																	alt="Slack"
-																	height={12}
-																	width={12}
-																	className={`size-3 shrink-0 ${activeRunThreadIds.has(thread.id) ? "" : "ml-auto"}`}
-																	title="Thread initiated in Slack"
-																/>
-															)}
-														</div>
-													</div>
+													<span
+														className={`min-w-0 flex-1 truncate text-[13.5px] text-sidebar-foreground group-data-[collapsible=icon]:hidden ${isActive ? "font-semibold" : "font-medium"}`}
+													>
+														{title}
+													</span>
+													<span className="flex shrink-0 items-center gap-1.5 group-data-[collapsible=icon]:hidden">
+														{activeRunThreadIds.has(thread.id) ? (
+															<Loader2
+																aria-label="Running"
+																className="size-3 animate-spin text-sidebar-active-icon"
+															/>
+														) : (
+															(thread.lastRunStatus === "error" ||
+																thread.lastRunStatus === "timeout") && (
+																<AlertCircle
+																	aria-label="Last run failed"
+																	className="size-3 text-destructive"
+																>
+																	<title>Last run failed</title>
+																</AlertCircle>
+															)
+														)}
+														{thread.source === "slack" && (
+															<Image
+																src="https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/slack.png"
+																alt="Slack"
+																height={12}
+																width={12}
+																className="size-3"
+																title="Thread initiated in Slack"
+															/>
+														)}
+														{/* Fades out while the row's menu button is showing. */}
+														<span className="tabular-nums text-xs text-sidebar-muted group-focus-within/menu-item:opacity-0 group-hover/menu-item:opacity-0">
+															{shortTimeAgo(thread.createdAt)}
+														</span>
+													</span>
 												</Link>
 											</SidebarMenuButton>
 											<DropdownMenu
@@ -410,14 +408,14 @@ export function AppSidebar() {
 											onClick={() => {
 												void loadMoreThreads();
 											}}
-											className="mt-1 flex h-8 w-full cursor-pointer items-center justify-center gap-2 rounded-[7px] font-mono text-[10.5px] text-sidebar-muted-highlight transition-colors hover:bg-sidebar-hover hover:text-sidebar-foreground disabled:cursor-default disabled:opacity-60"
+											className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-[14px] px-2.5 text-[13.5px] font-medium text-petrol transition-colors hover:bg-sidebar-hover disabled:cursor-default disabled:opacity-60 dark:text-panel-terminal"
 										>
 											{isLoadingMore ? (
 												<Loader2 className="size-3.5 animate-spin" />
 											) : (
 												<ChevronDown className="size-3.5" />
 											)}
-											{isLoadingMore ? "loading…" : "show more"}
+											{isLoadingMore ? "Loading…" : "Show more threads"}
 										</button>
 									</SidebarMenuItem>
 								)}
@@ -426,11 +424,11 @@ export function AppSidebar() {
 					</SidebarGroup>
 
 					<SidebarGroup className="mt-auto">
-						<SidebarGroupLabel className="h-auto overflow-hidden whitespace-nowrap px-2 pt-2 pb-1.5 font-mono text-[10px] font-semibold tracking-[0.09em] text-sidebar-muted-highlight group-data-[collapsible=icon]:mt-0">
-							WORKSPACE
+						<SidebarGroupLabel className="h-auto overflow-hidden whitespace-nowrap px-2.5 pt-3 pb-1.5 text-[12.5px] font-medium text-sidebar-muted group-data-[collapsible=icon]:mt-0">
+							Workspace
 						</SidebarGroupLabel>
 						<SidebarGroupContent>
-							<SidebarMenu className="gap-px">
+							<SidebarMenu className="gap-0.5">
 								{navItems.map((item) => {
 									const isNavActive =
 										item.match === "prefix"
@@ -443,30 +441,31 @@ export function AppSidebar() {
 												asChild
 												isActive={isNavActive}
 												tooltip={item.title}
-												className="rounded-[7px] px-2 hover:bg-sidebar-hover data-[active=true]:bg-sidebar-accent group-data-[collapsible=icon]:w-[38px]! group-data-[collapsible=icon]:p-2!"
+												className="h-11 rounded-full px-3.5 hover:bg-sidebar-hover data-[active=true]:bg-sidebar-accent data-[active=true]:shadow-thumb group-data-[collapsible=icon]:size-[38px]! group-data-[collapsible=icon]:p-2!"
 											>
 												<Link
 													href={item.href}
-													className="flex items-center gap-[9px]"
+													className="flex items-center gap-2.5"
 												>
 													<IconSlot>
 														<item.icon
 															className={
 																isNavActive
-																	? "text-sidebar-active-icon"
+																	? "text-sidebar-foreground"
 																	: "text-sidebar-muted"
 															}
-															size={16}
+															size={17}
+															strokeWidth={1.8}
 														/>
 													</IconSlot>
 													<span
-														className={`truncate text-[13.5px] group-data-[collapsible=icon]:hidden ${isNavActive ? "font-semibold text-sidebar-foreground" : "font-medium text-sidebar-muted"}`}
+														className={`truncate text-sm font-medium group-data-[collapsible=icon]:hidden ${isNavActive ? "text-sidebar-foreground" : "text-sidebar-muted"}`}
 													>
 														{item.title}
 													</span>
 													{count !== undefined && (
 														<span
-															className={`ml-auto font-mono text-[10.5px] group-data-[collapsible=icon]:hidden ${isNavActive ? "text-sidebar-active-icon" : "text-sidebar-muted-highlight"}`}
+															className={`ml-auto tabular-nums text-xs group-data-[collapsible=icon]:hidden ${isNavActive ? "text-sidebar-foreground" : "text-sidebar-muted"}`}
 														>
 															{count}
 														</span>
@@ -481,7 +480,7 @@ export function AppSidebar() {
 					</SidebarGroup>
 				</SidebarContent>
 
-				<SidebarFooter className="border-t border-sidebar-border">
+				<SidebarFooter className="p-3 group-data-[collapsible=icon]:px-2">
 					<SidebarMenu>
 						<SidebarMenuItem>
 							<DropdownMenu
@@ -495,23 +494,23 @@ export function AppSidebar() {
 										// aria-describedby, and the initials chip disappears
 										// the moment the profile picture loads).
 										aria-label={user?.name || "User"}
-										className="h-11 cursor-pointer rounded-lg pl-[5px] pr-2 hover:bg-sidebar-hover data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground group-data-[collapsible=icon]:h-11! group-data-[collapsible=icon]:w-[38px]! group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:pl-[5px]!"
+										className="h-[50px] cursor-pointer gap-2.5 rounded-[18px] bg-raised p-2 shadow-card hover:bg-raised data-[state=open]:bg-raised group-data-[collapsible=icon]:size-[38px]! group-data-[collapsible=icon]:rounded-full! group-data-[collapsible=icon]:p-0.5!"
 									>
 										<UserAvatar
 											name={user?.name}
 											pictureUrl={user?.pictureUrl}
-											className="size-7 shrink-0"
-											fallbackClassName="bg-primary text-[10px] text-primary-foreground dark:bg-primary"
+											className="size-[34px] shrink-0"
+											fallbackClassName="bg-primary text-[13px] font-semibold text-primary-foreground dark:bg-primary"
 										/>
 										<div className="grid flex-1 text-left leading-tight min-w-0 group-data-[collapsible=icon]:hidden">
-											<span className="truncate text-[12.5px] font-semibold text-sidebar-foreground">
+											<span className="truncate text-sm font-semibold leading-[18px] text-sidebar-foreground">
 												{user?.name || "User"}
 											</span>
-											<span className="truncate font-mono text-[10px] text-sidebar-muted-highlight">
+											<span className="truncate text-xs leading-4 text-sidebar-muted">
 												{user?.role || ""}
 											</span>
 										</div>
-										<MoreVertical className="ml-auto size-4 shrink-0 text-sidebar-muted-highlight group-data-[collapsible=icon]:hidden" />
+										<MoreVertical className="ml-auto mr-1.5 size-[18px] shrink-0 rotate-90 text-sidebar-muted group-data-[collapsible=icon]:hidden" />
 									</SidebarMenuButton>
 								}
 								side="top"
