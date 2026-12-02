@@ -22,7 +22,11 @@ export type ToolCallView = {
   /** The call's own id, when it has one — the HITL resume is keyed by it. */
   callId: string | undefined;
   name: string;
+  /** The call's arguments, minus the model-written `summary`. */
   args: Record<string, unknown> | undefined;
+  /** Plain-language "what this step does", written by the model with the
+   *  call (backend `ToolSummaryMiddleware`). Partial while it streams. */
+  summary?: string;
   /** Id of the AI message that made the call (chains group by it). */
   messageId: string | undefined;
   /** The `tools`-channel vocabulary: running → finished | error. */
@@ -94,11 +98,13 @@ function toView(
   const truncated = (
     result?.additional_kwargs as { truncated?: { chars?: unknown } } | undefined
   )?.truncated;
+  const { summary, args } = splitSummary(id, call, message);
   return {
     id,
     callId: call.id || undefined,
     name: call.name,
-    args: call.args as Record<string, unknown> | undefined,
+    args,
+    summary,
     messageId: message.id,
     status,
     output:
@@ -120,6 +126,43 @@ function toView(
     truncatedChars:
       typeof truncated?.chars === "number" ? truncated.chars : undefined,
   };
+}
+
+const SUMMARY_ARG = "summary";
+const PARTIAL_SUMMARY = /"summary"\s*:\s*"((?:[^"\\]|\\.)*)/;
+
+/**
+ * Take the model's `summary` out of a call's args. Mid-stream the parsed args
+ * may not have it yet while the raw chunk text already does, so fall back to
+ * reading the (possibly unterminated) string out of the matching chunk.
+ */
+function splitSummary(
+  id: string,
+  call: ToolCall,
+  message: AIMessage,
+): { summary: string | undefined; args: Record<string, unknown> | undefined } {
+  const raw = call.args as Record<string, unknown> | undefined;
+  let args = raw;
+  let summary: string | undefined;
+  if (raw && SUMMARY_ARG in raw) {
+    const { [SUMMARY_ARG]: value, ...rest } = raw;
+    args = rest;
+    if (typeof value === "string" && value.trim()) summary = value;
+  }
+  if (summary === undefined) {
+    const chunks = (message as { tool_call_chunks?: { id?: string; args?: string }[] })
+      .tool_call_chunks;
+    const text = chunks?.find((ch) => ch.id === id)?.args;
+    const match = typeof text === "string" ? PARTIAL_SUMMARY.exec(text) : null;
+    if (match?.[1]) {
+      try {
+        summary = JSON.parse(`"${match[1]}"`) as string;
+      } catch {
+        summary = match[1].replace(/\\$/, "");
+      }
+    }
+  }
+  return { summary, args };
 }
 
 export type ToolStepState =

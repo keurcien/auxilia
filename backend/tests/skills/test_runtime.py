@@ -244,7 +244,7 @@ async def test_plain_agent_lists_and_reads_its_skills_from_memory(in_memory_runt
     files_line = next(line for line in system.split("\n") if "-> Files:" in line)
     assert "SKILL.md" not in files_line  # the document has its own Read line
     assert "-> Files:" not in system.split("**triage**")[1]  # triage has no files
-    assert {t.name for t in model.bound_tools} == {"ls", "read_file"}
+    assert model.bound_tool_names == {"ls", "read_file"}
     # The tool result the model saw on its second call is the document.
     tool_message = next(m for m in model.calls[1] if m.type == "tool")
     assert "Do it." in tool_message.content
@@ -290,9 +290,7 @@ async def test_sandbox_agent_gets_skills_uploaded_and_listed(in_memory_runtime):
     assert "run a script by that path" in system
     assert f"  -> Files: `{SKILLS_ROOT}/report/assets/logo.png`" in system
     # The sandbox agent keeps the whole harness toolset, not the read-only pair.
-    assert {"execute", "write_file", "read_file", "ls"} <= {
-        t.name for t in model.bound_tools
-    }
+    assert {"execute", "write_file", "read_file", "ls"} <= model.bound_tool_names
 
 
 def test_index_caps_the_files_it_names():

@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { Hanken_Grotesk, IBM_Plex_Mono, Space_Grotesk } from "next/font/google";
+import {
+	Hanken_Grotesk,
+	IBM_Plex_Mono,
+	Google_Sans_Flex,
+	Space_Grotesk,
+} from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -24,6 +29,15 @@ const ibmPlexMono = IBM_Plex_Mono({
 	weight: ["400", "500", "600"],
 });
 
+// The conversation (messages, chain header), behind the `font-chat` token in
+// globals.css. Not preloaded: it is only downloaded once a chat renders.
+const googleSansFlex = Google_Sans_Flex({
+	variable: "--font-google-sans-flex",
+	subsets: ["latin"],
+	weight: "variable",
+	preload: false,
+});
+
 export const metadata: Metadata = {
 	title: "auxilia",
 	description: "Platform for building AI-powered assistants",
@@ -37,7 +51,7 @@ export default function RootLayout({
 	return (
 		<html lang="en" className="h-full" suppressHydrationWarning>
 			<body
-				className={`${spaceGrotesk.variable} ${hankenGrotesk.variable} ${ibmPlexMono.variable} antialiased h-full`}
+				className={`${spaceGrotesk.variable} ${hankenGrotesk.variable} ${ibmPlexMono.variable} ${googleSansFlex.variable} antialiased h-full`}
 			>
 				<ThemeProvider
 					attribute="class"

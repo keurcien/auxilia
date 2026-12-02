@@ -21,6 +21,7 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { getThreadCost } from "@/lib/api/resources/thread-costs";
 import { ConversationBody, QueuedTurns } from "./conversation-body";
 import { isElicitation } from "@/lib/transcript";
+import { afterRevealsSettle } from "@/hooks/use-word-reveal";
 
 /**
  * The chat page renders one thread session. Run state, HITL, hydration and
@@ -39,8 +40,12 @@ const ChatPage = () => {
       window.location.reload();
     },
     onCompleted: () => {
-      const audio = new Audio("/success.mp3");
-      audio.play().catch(() => {});
+      // Chime when the answer has finished appearing, not when the stream
+      // ends — the word reveal runs a little behind it.
+      afterRevealsSettle(() => {
+        const audio = new Audio("/success.mp3");
+        audio.play().catch(() => {});
+      });
     },
   });
   const thread = meta.thread;
