@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Plus } from "lucide-react";
+import { CAPABILITY_LIST, CapabilityEmpty, CapabilitySection } from "./capability-section";
 import { MCPServer } from "@/types/mcp-servers";
 import { ToolStatus } from "@/types/agents";
 import { Sandbox } from "@/types/sandboxes";
@@ -171,26 +171,22 @@ export default function AgentToolList({
 	const hasTools = enabledSandboxes.length > 0 || enabledServers.length > 0;
 
 	return (
-		<div className="flex min-h-0 flex-col">
-			<div className="mb-3 flex min-h-[24px] shrink-0 items-center justify-between">
-				<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
-					Tools{" "}
-					<span className="tracking-normal text-meta dark:text-panel-dim">
-						{enabledServers.length + enabledSandboxes.length}
-					</span>
-				</span>
-				{!readOnly && (
-					<button
-						className="flex cursor-pointer items-center gap-1 text-[12.5px] font-semibold text-petrol transition-opacity hover:opacity-80"
-						onClick={() => { setDialogOpen(true); }}
-					>
-						<Plus className="size-3" />
-						Add tool
-					</button>
-				)}
-			</div>
+		<CapabilitySection
+			id="tools"
+			title="Tools"
+			action={
+				readOnly
+					? undefined
+					: {
+							label: "Add tool",
+							onClick: () => {
+								setDialogOpen(true);
+							},
+						}
+			}
+		>
 			{hasTools ? (
-				<div className="flex flex-col gap-2.5">
+				<div className={CAPABILITY_LIST}>
 					{enabledSandboxes.map((sandbox) => (
 						<AgentSandbox
 							key={sandbox.id}
@@ -225,9 +221,7 @@ export default function AgentToolList({
 					))}
 				</div>
 			) : (
-				<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
-					No tools enabled
-				</div>
+				<CapabilityEmpty>No tools enabled</CapabilityEmpty>
 			)}
 
 			<ConfirmDialog
@@ -266,6 +260,6 @@ export default function AgentToolList({
 					onAddSandbox={handleAddSandbox}
 				/>
 			)}
-		</div>
+		</CapabilitySection>
 	);
 }

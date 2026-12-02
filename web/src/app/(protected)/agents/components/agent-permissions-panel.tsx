@@ -217,7 +217,7 @@ export default function AgentPermissionsPanel({
 						)}
 					</div>
 
-					<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
+					<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:bg-white/[0.06]">
 						{owner && (
 							<div className="flex items-center gap-3 border-b border-hover px-4 py-3 last:border-b-0 dark:border-white/5">
 								<UserAvatar
@@ -298,7 +298,7 @@ export default function AgentPermissionsPanel({
 					</p>
 
 					{allTeams.length === 0 ? (
-						<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+						<div className="text-[13px] text-muted-foreground">
 							No teams yet. Create one from the Users page.
 						</div>
 					) : (

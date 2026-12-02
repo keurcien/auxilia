@@ -1,17 +1,26 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import Image from "next/image";
 import {
 	MCPServer,
 	MCPServerTool,
 } from "@/types/mcp-servers";
 import { ToolStatus } from "@/types/agents";
-import { ChevronRight } from "lucide-react";
+import {
+	TOOL_SOURCE_DANGER,
+	TOOL_SOURCE_LINK,
+	ToolLine,
+	ToolSourceActions,
+	ToolSourceBody,
+	ToolSourceHeader,
+} from "./tool-source";
 import AgentMCPTool from "./agent-mcp-tool";
 import MCPToolsDialog from "./mcp-tools-dialog";
 import { AgentMCPServerForm } from "../../lib/agent-form";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
+
+const DEFAULT_MCP_ICON =
+	"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png";
 
 interface AgentMCPServerProps {
 	/** Saved agent id — undefined in create mode. */
@@ -49,8 +58,8 @@ export default function AgentMCPServer({
 	onToolsPersisted,
 	onRemove,
 }: AgentMCPServerProps) {
-	// Collapsed on page open; not-connected servers auto-expand (effect
-	// below) so the Connect action stays visible.
+	// Collapsed on page open; a not-connected server shows Connect in its
+	// row, so nothing needs to open on its own.
 	const [isExpanded, setIsExpanded] = useState(false);
 	const [tools, setTools] = useState<MCPServerTool[]>([]);
 	const [isLoading, setIsLoading] = useState(false);
@@ -58,13 +67,6 @@ export default function AgentMCPServer({
 	const [isConnected, setIsConnected] = useState(false);
 	const [isCheckingConnection, setIsCheckingConnection] = useState(true);
 	const [detailsOpen, setDetailsOpen] = useState(false);
-
-	// Auto-expand when not connected
-	useEffect(() => {
-		if (!isCheckingConnection && !isConnected) {
-			setIsExpanded(true);
-		}
-	}, [isCheckingConnection, isConnected]);
 
 	const handleToggleExpand = () => {
 		setIsExpanded(!isExpanded);
@@ -284,75 +286,83 @@ export default function AgentMCPServer({
 	const hasTools =
 		isConnected && !isLoading && !isCheckingConnection && tools.length > 0;
 
+	// Reading, a disabled tool is not something the agent has: only the
+	// tools it can call are listed and counted. Editing shows them all.
+	const enabledTools = tools.filter((t) => statusFor(t.name) !== "disabled");
+	const shownTools = readOnly ? enabledTools : tools;
+
+	// The line under the name: what this server gives the agent, so the
+	// list reads without opening anything.
+	const needsApproval = tools.filter((t) => statusFor(t.name) === "needs_approval").length;
+	const disabled = tools.length - enabledTools.length;
+	const notConnected = !isCheckingConnection && !isConnected;
+	const summary = isCheckingConnection
+		? "Checking connection…"
+		: notConnected
+			? "Not connected"
+			: isLoading || !toolsFetched
+				? "Loading tools…"
+				: tools.length === 0
+					? "No tools"
+					: readOnly
+						? enabledTools.length === 0
+							? "No tools enabled"
+							: [
+									`${enabledTools.length} tool${enabledTools.length === 1 ? "" : "s"}`,
+									needsApproval > 0 && `${needsApproval} need approval`,
+								]
+									.filter(Boolean)
+									.join(" · ")
+						: [
+							`${tools.length} tool${tools.length === 1 ? "" : "s"}`,
+							needsApproval > 0 && `${needsApproval} need approval`,
+							disabled === tools.length
+								? "all disabled"
+								: disabled > 0 && `${disabled} disabled`,
+						]
+							.filter(Boolean)
+							.join(" · ");
+
 	return (
-		<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
-			<div className="flex items-center gap-2.5 bg-card px-4 py-3">
-				<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card">
-					<Image
-						unoptimized
-						width={14}
-						height={14}
-						src={
-							server.iconUrl ??
-							"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png"
-						}
-						alt={server.name}
-						className="rounded-[2px] object-contain"
-					/>
-				</span>
-				<span className="truncate text-[13.5px] font-semibold text-foreground">
-					{server.name}
-				</span>
-				{!isCheckingConnection &&
-					(isConnected ? (
-						<span className="rounded-full bg-success-bg px-2 py-0.5 text-xs font-medium text-success">
-							Connected
-						</span>
-					) : (
-						<span className="rounded-full bg-[#FBEFED] px-2 py-0.5 text-xs font-medium text-[#B04A3A]">
-							Not connected
-						</span>
-					))}
-				<button
-					onClick={handleToggleExpand}
-					aria-label={isExpanded ? "Collapse" : "Expand"}
-					className="ml-auto cursor-pointer p-1 text-meta transition-colors hover:text-foreground dark:text-panel-dim"
-				>
-					<ChevronRight
-						className={`size-4 transition-transform ${
-							isExpanded ? "rotate-90" : ""
-						}`}
-					/>
-				</button>
-			</div>
+		<div>
+			<ToolSourceHeader
+				iconUrl={server.iconUrl ?? DEFAULT_MCP_ICON}
+				name={server.name}
+				summary={summary}
+				alert={notConnected}
+				expanded={isExpanded}
+				onToggle={handleToggleExpand}
+				trailing={
+					notConnected ? (
+						<button
+							type="button"
+							className="shrink-0 cursor-pointer rounded-full bg-petrol px-3.5 py-1.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 focus-visible:ring-offset-2"
+							onClick={() => {
+								void handleConnect();
+							}}
+						>
+							Connect
+						</button>
+					) : undefined
+				}
+			/>
 
 			{isExpanded && (
-				<div className="border-t border-hover dark:border-white/5">
-					{!isConnected && !isCheckingConnection ? (
-						<div className="p-6 text-center">
-							<p className="mb-1 text-[13.5px] font-semibold text-foreground">
-								Connect your account
-							</p>
-							<p className="mb-4 text-xs text-muted-foreground">
-								This server requires authentication.
-							</p>
-							<button
-								className="cursor-pointer rounded-full bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-								onClick={() => {
-									void handleConnect();
-								}}
-							>
-								Connect
-							</button>
-						</div>
+				<ToolSourceBody>
+					{notConnected ? (
+						<ToolLine
+							name="Connect your account to use these tools"
+							description="This server signs in with your own account."
+							muted
+						/>
 					) : isLoading || isCheckingConnection ? (
-						<div className="px-4 py-3 text-[13px] text-muted-foreground">
-							Loading tools…
-						</div>
-					) : tools && tools.length > 0 ? (
-						// Show ~5-6 tool rows; longer lists scroll within the card.
-						<div className="max-h-80 overflow-y-auto [scrollbar-width:thin]">
-							{tools.map((tool) => (
+						<ToolLine name="Loading tools…" muted />
+					) : hasTools && shownTools.length === 0 ? (
+						<ToolLine name="No tools enabled" muted />
+					) : hasTools ? (
+						// Long lists scroll inside the open source.
+						<div className="max-h-96 overflow-y-auto [scrollbar-width:thin]">
+							{shownTools.map((tool) => (
 								<AgentMCPTool
 									key={tool.name}
 									toolName={tool.name}
@@ -366,19 +376,14 @@ export default function AgentMCPServer({
 							))}
 						</div>
 					) : (
-						<div className="px-4 py-3 text-[13px] text-muted-foreground">
-							No tools available
-						</div>
+						<ToolLine name="No tools available" muted />
 					)}
-					{(hasTools || !readOnly) && (
-						<div
-							className={`flex items-center border-t border-hover px-4 py-2 dark:border-white/5 ${
-								hasTools ? "justify-between" : "justify-center"
-							}`}
-						>
-							{hasTools && (
+					{(shownTools.length > 0 || !readOnly) && (
+						<ToolSourceActions>
+							{shownTools.length > 0 && (
 								<button
-									className="cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-petrol transition-opacity hover:opacity-80"
+									type="button"
+									className={TOOL_SOURCE_LINK}
 									onClick={() => {
 										setDetailsOpen(true);
 									}}
@@ -388,7 +393,8 @@ export default function AgentMCPServer({
 							)}
 							{!readOnly && (
 								<button
-									className="cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:hover:bg-[#B04A3A]/10"
+									type="button"
+									className={TOOL_SOURCE_DANGER}
 									onClick={() => {
 										onRemove?.();
 									}}
@@ -396,9 +402,9 @@ export default function AgentMCPServer({
 									Disable {server.name}
 								</button>
 							)}
-						</div>
+						</ToolSourceActions>
 					)}
-				</div>
+				</ToolSourceBody>
 			)}
 
 			{hasTools && (
@@ -406,7 +412,7 @@ export default function AgentMCPServer({
 					open={detailsOpen}
 					onOpenChange={setDetailsOpen}
 					server={server}
-					tools={tools}
+					tools={shownTools}
 					statusFor={statusFor}
 				/>
 			)}

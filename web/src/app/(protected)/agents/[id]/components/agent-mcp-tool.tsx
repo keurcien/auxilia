@@ -3,7 +3,7 @@
 import { ToolStatus } from "@/types/agents";
 import { ThreeStateToggle } from "@/components/ui/three-state-toggle";
 import { humanizeToolName } from "@/components/ai-elements/chain-of-thought";
-import { cn } from "@/lib/utils";
+import { ToolLine } from "./tool-source";
 
 interface AgentMCPToolProps {
 	toolName: string;
@@ -13,6 +13,13 @@ interface AgentMCPToolProps {
 	onStatusChange?: (status: ToolStatus) => void;
 }
 
+/** How a tool's rule reads when nobody can change it here. */
+const STATUS_LABEL: Record<ToolStatus, string> = {
+	always_allow: "Always allow",
+	needs_approval: "Needs approval",
+	disabled: "Disabled",
+};
+
 export default function AgentMCPTool({
 	toolName,
 	toolDescription,
@@ -20,45 +27,26 @@ export default function AgentMCPTool({
 	readOnly,
 	onStatusChange,
 }: AgentMCPToolProps) {
-	const isDisabled = status === "disabled";
-
 	return (
-		<div className="flex items-center gap-2.5 border-b border-hover px-4 py-2.5 last:border-b-0 dark:border-white/5">
-			<span className="min-w-0 flex-1">
-				<span
-					className={cn(
-						"block truncate text-[13.5px] font-semibold",
-						isDisabled ? "text-meta dark:text-panel-dim" : "text-foreground",
-					)}
-				>
-					{humanizeToolName(toolName)}
-				</span>
-				{toolDescription && (
-					<span
-						className={cn(
-							"mt-px line-clamp-2 text-xs",
-							isDisabled
-								? "text-faint dark:text-panel-dim"
-								: "text-muted-foreground",
-						)}
-					>
-						{toolDescription}
+		<ToolLine
+			name={humanizeToolName(toolName)}
+			description={toolDescription}
+			muted={status === "disabled"}
+			trailing={
+				readOnly ? (
+					// Reading: the rule as a word, not a control nobody can use.
+					<span className="text-[12.5px] text-muted-foreground">
+						{STATUS_LABEL[status]}
 					</span>
-				)}
-			</span>
-
-			<div
-				className={`flex shrink-0 items-center ${
-					readOnly ? "pointer-events-none opacity-60" : ""
-				}`}
-			>
-				<ThreeStateToggle
-					value={status}
-					onChange={(value) => {
-						if (!readOnly) onStatusChange?.(value);
-					}}
-				/>
-			</div>
-		</div>
+				) : (
+					<ThreeStateToggle
+						value={status}
+						onChange={(value) => {
+							onStatusChange?.(value);
+						}}
+					/>
+				)
+			}
+		/>
 	);
 }

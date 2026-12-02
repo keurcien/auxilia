@@ -122,7 +122,9 @@ function mockApi({
 }
 
 async function expandServerCard() {
-	const expand = await screen.findByRole("button", { name: "Expand" });
+	// The whole server row opens it; its accessible name starts with the
+	// server's name.
+	const expand = await screen.findByRole("button", { name: /^Notion/ });
 	fireEvent.click(expand);
 }
 
@@ -234,7 +236,7 @@ describe("agent tool map persistence", () => {
 			/>,
 		);
 
-		// Not-connected cards auto-expand; Connect stays available in read mode.
+		// A not-connected server offers Connect in its row, in read mode too.
 		const connect = await vi.waitFor(() => {
 			const button = screen.queryByRole("button", { name: "Connect" });
 			if (!button) throw new Error("Connect not rendered yet");
@@ -356,7 +358,35 @@ describe("agent tool map persistence", () => {
 		expect(mcpServersApi.syncAgentMcpServerTools).not.toHaveBeenCalled();
 	});
 
-	it("shows a CONNECTED pill on connected servers and NOT CONNECTED otherwise", async () => {
+	it("read mode lists only the tools the agent can call", async () => {
+		mockApi({
+			connected: true,
+			tools: [{ name: "search" }, { name: "fetch" }, { name: "create_page" }],
+		});
+		render(
+			<Harness
+				readOnly
+				initialServers={[
+					{
+						mcpServerId: SERVER.id,
+						tools: {
+							search: "always_allow",
+							fetch: "needs_approval",
+							create_page: "disabled",
+						},
+					},
+				]}
+			/>,
+		);
+
+		expect(await screen.findByText("2 tools · 1 need approval")).toBeInTheDocument();
+		await expandServerCard();
+		await screen.findByText("search");
+		expect(screen.getByText("fetch")).toBeInTheDocument();
+		expect(screen.queryByText("create_page")).not.toBeInTheDocument();
+	});
+
+	it("summarises a connected server's tools, and says when it is not connected", async () => {
 		mockApi({ connected: true, tools: [{ name: "search" }] });
 		const { unmount } = render(
 			<Harness
@@ -364,8 +394,10 @@ describe("agent tool map persistence", () => {
 				initialServers={[{ mcpServerId: SERVER.id, tools: null }]}
 			/>,
 		);
-		// The single rendered card holds the pill — no scoping needed.
-		expect(await screen.findByText("Connected")).toBeInTheDocument();
+		// The single rendered row holds the summary — no scoping needed.
+		await waitFor(() => {
+			expect(screen.getByText("No tools enabled")).toBeInTheDocument();
+		});
 		unmount();
 
 		mockApi({ connected: false, tools: [] });

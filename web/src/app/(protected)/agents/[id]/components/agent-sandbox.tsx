@@ -1,14 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
-import { ChevronRight } from "lucide-react";
 import { humanizeToolName } from "@/components/ai-elements/chain-of-thought";
 import {
 	SANDBOX_PROVIDER_ICONS,
 	SANDBOX_PROVIDER_LABELS,
 } from "@/lib/sandbox-providers";
 import type { Sandbox } from "@/types/sandboxes";
+import {
+	TOOL_SOURCE_DANGER,
+	ToolLine,
+	ToolSourceActions,
+	ToolSourceBody,
+	ToolSourceHeader,
+} from "./tool-source";
 
 // The filesystem tools deepagents gives a sandboxed agent. The sandbox
 // itself is opened by the runtime before every run — there is no tool for it.
@@ -38,70 +43,42 @@ export default function AgentSandbox({
 	const [isExpanded, setIsExpanded] = useState(false);
 
 	return (
-		<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
-			<div className="flex items-center gap-2.5 bg-card px-4 py-3">
-				<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card">
-					<Image
-						unoptimized
-						width={14}
-						height={14}
-						src={SANDBOX_PROVIDER_ICONS[sandbox.provider]}
-						alt={SANDBOX_PROVIDER_LABELS[sandbox.provider]}
-						className="rounded-[2px] object-contain"
-					/>
-				</span>
-				<span className="truncate text-[13.5px] font-semibold text-foreground">
-					{sandbox.name}
-				</span>
-				<span className="shrink-0 rounded-full bg-hover px-2 py-0.5 text-xs font-medium text-subtle capitalize dark:bg-white/10 dark:text-panel-dim">
-					{SANDBOX_PROVIDER_LABELS[sandbox.provider]}
-				</span>
-				<button
-					onClick={() => {
-						setIsExpanded(!isExpanded);
-					}}
-					aria-label={isExpanded ? "Collapse" : "Expand"}
-					aria-expanded={isExpanded}
-					className="ml-auto cursor-pointer p-1 text-meta transition-colors hover:text-foreground dark:text-panel-dim"
-				>
-					<ChevronRight
-						className={`size-4 transition-transform ${
-							isExpanded ? "rotate-90" : ""
-						}`}
-					/>
-				</button>
-			</div>
+		<div>
+			<ToolSourceHeader
+				iconUrl={SANDBOX_PROVIDER_ICONS[sandbox.provider]}
+				name={sandbox.name}
+				summary={`Code execution · ${SANDBOX_TOOLS.length} tools · ${SANDBOX_PROVIDER_LABELS[sandbox.provider]}`}
+				expanded={isExpanded}
+				onToggle={() => {
+					setIsExpanded(!isExpanded);
+				}}
+			/>
 
 			{isExpanded && (
-				<div className="border-t border-hover dark:border-white/5">
-					<div className="max-h-80 overflow-y-auto [scrollbar-width:thin]">
+				<ToolSourceBody>
+					<div className="max-h-96 overflow-y-auto [scrollbar-width:thin]">
 						{SANDBOX_TOOLS.map((tool) => (
-							<div
+							<ToolLine
 								key={tool.name}
-								className="border-b border-hover px-4 py-2.5 last:border-b-0 dark:border-white/5"
-							>
-								<span className="block truncate text-[13.5px] font-semibold text-foreground">
-									{humanizeToolName(tool.name)}
-								</span>
-								<span className="mt-px block text-xs text-muted-foreground">
-									{tool.description}
-								</span>
-							</div>
+								name={humanizeToolName(tool.name)}
+								description={tool.description}
+							/>
 						))}
 					</div>
 					{!readOnly && (
-						<div className="flex justify-center border-t border-hover px-4 py-2 dark:border-white/5">
+						<ToolSourceActions>
 							<button
-								className="cursor-pointer rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:hover:bg-[#B04A3A]/10"
+								type="button"
+								className={TOOL_SOURCE_DANGER}
 								onClick={() => {
 									onRemove?.();
 								}}
 							>
 								Disable {sandbox.name}
 							</button>
-						</div>
+						</ToolSourceActions>
 					)}
-				</div>
+				</ToolSourceBody>
 			)}
 		</div>
 	);

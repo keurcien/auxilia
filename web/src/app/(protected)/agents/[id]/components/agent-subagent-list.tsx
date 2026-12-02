@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, X, Info, ArrowUpRight } from "lucide-react";
+import { X, Info, ArrowUpRight } from "lucide-react";
 import { SubagentInfo } from "@/types/agents";
 import { useAgentsStore } from "@/stores/agents-store";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
@@ -11,6 +11,7 @@ import {
 	useOpenAgentEditor,
 } from "@/hooks/use-open-agent-editor";
 import AddAgentSubagentDialog from "./add-agent-subagent-dialog";
+import { CAPABILITY_LIST, CapabilityEmpty, CapabilitySection } from "./capability-section";
 
 interface AgentSubagentListProps {
 	agentId: string;
@@ -78,53 +79,46 @@ export default function AgentSubagentList({
 
 	if (isSubagent) {
 		return (
-			<div className="mt-7 flex flex-col">
-				<span className="mb-3 text-[12.5px] font-medium text-label dark:text-muted-foreground">
-					Subagents
-				</span>
-				<div className="flex items-start gap-2.5 rounded-[18px] bg-card shadow-card px-4 py-3.5">
-					<Info className="mt-0.5 size-4 shrink-0 text-meta dark:text-panel-dim" />
-					<p className="text-[12.5px] text-muted-foreground">
+			<CapabilitySection id="subagents" title="Subagents">
+				<div className="flex items-start gap-2.5">
+					<Info className="mt-px size-4 shrink-0 text-muted-foreground" />
+					<p className="text-[13px] text-muted-foreground">
 						This agent is already used as a subagent, it cannot have subagents.
 					</p>
 				</div>
-			</div>
+			</CapabilitySection>
 		);
 	}
 
 	return (
-		<div className="mt-7 flex flex-col">
-			<div className="mb-3 flex min-h-[24px] shrink-0 items-center justify-between">
-				<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
-					Subagents{" "}
-					<span className="tracking-normal text-meta dark:text-panel-dim">
-						{subagents.length}
-					</span>
-				</span>
-				{!readOnly && (
-					<button
-						className="flex cursor-pointer items-center gap-1 text-[12.5px] font-semibold text-petrol transition-opacity hover:opacity-80"
-						onClick={() => { setDialogOpen(true); }}
-					>
-						<Plus className="size-3" />
-						Add subagent
-					</button>
-				)}
-			</div>
+		<CapabilitySection
+			id="subagents"
+			title="Subagents"
+			action={
+				readOnly
+					? undefined
+					: {
+							label: "Add subagent",
+							onClick: () => {
+								setDialogOpen(true);
+							},
+						}
+			}
+		>
 			{subagents.length > 0 ? (
-				<div className="flex flex-col gap-2.5">
+				<div className={CAPABILITY_LIST}>
 					{subagents.map((sub) => (
 						// The row itself is inert; the link and the remove control
 						// are siblings so neither nests inside the other. The link
-						// carries the card's padding so its hit area is the whole
-						// card minus the remove control, matching the hover.
+						// fills the row, so its hit area is the whole row minus
+						// the remove control.
 						<div
 							key={sub.id}
-							className="group flex items-center rounded-[18px] bg-card shadow-card transition-colors hover:border-border-hover hover:bg-hover dark:hover:bg-white/5"
+							className="group flex items-center"
 						>
 							<button
 								type="button"
-								className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[18px] px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
+								className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-petrol/40"
 								onClick={() => {
 									handleOpen(sub.id);
 								}}
@@ -155,7 +149,7 @@ export default function AgentSubagentList({
 								<button
 									type="button"
 									aria-label={`Remove ${sub.name}`}
-									className="mr-2.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-hover hover:text-foreground dark:text-panel-dim dark:hover:bg-white/10"
+									className="-mr-1.5 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-hover hover:text-foreground dark:text-panel-dim dark:hover:bg-white/10"
 									onClick={() => {
 										handleRemove(sub.id);
 									}}
@@ -167,9 +161,7 @@ export default function AgentSubagentList({
 					))}
 				</div>
 			) : (
-				<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
-					No subagents configured
-				</div>
+				<CapabilityEmpty>No subagents configured</CapabilityEmpty>
 			)}
 
 			{!readOnly && (
@@ -188,6 +180,6 @@ export default function AgentSubagentList({
 				title="No access"
 				message={AGENT_EDITOR_FORBIDDEN_MESSAGE}
 			/>
-		</div>
+		</CapabilitySection>
 	);
 }

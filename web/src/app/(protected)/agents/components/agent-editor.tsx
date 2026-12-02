@@ -4,7 +4,16 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
-import { ArchiveIcon, History, MoreHorizontal, Pencil, Play } from "lucide-react";
+import {
+	ArchiveIcon,
+	ChevronDown,
+	History,
+	MoreHorizontal,
+	Pencil,
+	Play,
+	Tag,
+	Users,
+} from "lucide-react";
 import { AGENT_COLORS } from "@/lib/colors";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { useTheme } from "next-themes";
@@ -15,6 +24,7 @@ import AgentSkillList from "../[id]/components/agent-skill-list";
 import AgentTagsPanel from "./agent-tags-panel";
 import AgentPermissionsPanel from "./agent-permissions-panel";
 import AgentLangfusePanel from "./agent-langfuse-panel";
+import { AgentSectionNav, type EditorSection } from "./agent-section-nav";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import * as langfuseApi from "@/lib/api/resources/langfuse";
@@ -24,7 +34,13 @@ import { useThreadsStore } from "@/stores/threads-store";
 import { useSkillsStore } from "@/stores/skills-store";
 import { useUserStore } from "@/stores/user-store";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
 	AgentFormState,
@@ -33,8 +49,6 @@ import {
 	isFormDirty,
 	toPayload,
 } from "../lib/agent-form";
-
-export type EditorTab = "instructions" | "tags" | "permissions" | "langfuse";
 
 // Header actions: white pills on the glass, one petrol primary.
 const PILL_BUTTON =
@@ -55,10 +69,14 @@ interface AgentEditorProps {
 	onSaved: (agent: Agent) => void;
 	/** Discard/Cancel: back to read mode (detail) or leave the page (create). */
 	onCancel: () => void;
-	/** Tab to open on — lets the page keep it across read/edit remounts. */
-	initialTab?: EditorTab;
-	onTabChange?: (tab: EditorTab) => void;
 }
+
+const EDITOR_SECTIONS: EditorSection[] = [
+	{ id: "instructions", label: "Instructions" },
+	{ id: "tools", label: "Tools" },
+	{ id: "skills", label: "Skills" },
+	{ id: "subagents", label: "Subagents" },
+];
 
 export default function AgentEditor({
 	agent,
@@ -66,8 +84,6 @@ export default function AgentEditor({
 	onEdit,
 	onSaved,
 	onCancel,
-	initialTab = "instructions",
-	onTabChange,
 }: AgentEditorProps) {
 	const router = useRouter();
 	const { resolvedTheme } = useTheme();
@@ -114,7 +130,12 @@ export default function AgentEditor({
 				.map((s) => s.name),
 		[form.skillIds, librarySkills, agent?.skills],
 	);
-	const [tab, setTab] = useState<EditorTab>(initialTab);
+	// The page body is the agent's config draft (instructions, tools, skills,
+	// subagents — saved together). What applies instantly and sits outside
+	// the draft opens from the header: sharing, the gallery tag, versions.
+	const [shareOpen, setShareOpen] = useState(false);
+	const [tagOpen, setTagOpen] = useState(false);
+	const [versionsOpen, setVersionsOpen] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -166,31 +187,11 @@ export default function AgentEditor({
 	// Read by callbacks that fire after an await (the subagent gate waits for
 	// the agents store), so they see the draft as it is then, not at click.
 	const isDirtyRef = useRef(isDirty);
+	const scrollRef = useRef<HTMLDivElement>(null);
 	isDirtyRef.current = isDirty;
 	const canSave = Boolean(form.name.trim() && form.instructions.trim());
 
-	const tabs: { key: EditorTab; label: string; alert?: string }[] = [
-		{ key: "instructions", label: "Instructions" },
-		// Tags/permissions act on the saved agent — they appear once it exists.
-		...(agent ? [{ key: "tags" as const, label: "Tags" }] : []),
-		...(agent && canManageAgent
-			? [{ key: "permissions" as const, label: "Permissions" }]
-			: []),
-		...(agent && canEditAgent && langfuseEnabled
-			? [
-					{
-						key: "langfuse" as const,
-						label: "Versions",
-						alert: showLangfuseHint
-							? "Instructions differ from the Langfuse production version"
-							: undefined,
-					},
-				]
-			: []),
-	];
-	// The kept tab may not exist here (another agent, other permissions, or
-	// Versions before the Langfuse probe answers): show Instructions instead.
-	const activeTab = tabs.some((t) => t.key === tab) ? tab : "instructions";
+	const showVersions = Boolean(agent && canEditAgent && langfuseEnabled);
 
 	useEffect(() => {
 		const handleClickOutside = (event: MouseEvent) => {
@@ -299,7 +300,9 @@ export default function AgentEditor({
 		"w-full rounded-full border border-(--glass-border) bg-glass-field px-4 outline-none transition-shadow placeholder:text-muted-foreground focus:ring-[3px] focus:ring-ring/25 disabled:cursor-default";
 
 	return (
-		<div className="flex h-full min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-9 animate-in fade-in duration-300 sm:px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+		<div
+			ref={scrollRef}
+			className="@container flex h-full min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-9 animate-in fade-in duration-300 sm:px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 			{/* Header bar */}
 			<header className="flex shrink-0 flex-wrap items-center gap-3 pl-12 md:pl-0">
 				<span className="min-w-0 truncate tabular-nums text-[13px] text-muted-foreground">
@@ -347,6 +350,18 @@ export default function AgentEditor({
 								},
 							]}
 						/>
+					)}
+					{agent && canManageAgent && (
+						<button
+							type="button"
+							onClick={() => {
+								setShareOpen(true);
+							}}
+							className={PILL_BUTTON}
+						>
+							<Users className="size-4" />
+							Share
+						</button>
 					)}
 					{readOnly && onEdit && (
 						<button type="button" onClick={onEdit} className={PILL_BUTTON}>
@@ -398,13 +413,15 @@ export default function AgentEditor({
 			</header>
 
 			{error && (
-				<div className="shrink-0 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13.5px] text-destructive">
+				<div className="mx-auto w-full max-w-3xl shrink-0 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13.5px] text-destructive">
 					{error}
 				</div>
 			)}
 
-			{/* Identity: the agent's figure beside its description and name */}
-			<div className="flex shrink-0 flex-wrap items-center gap-6">
+			{/* Identity: the agent's figure beside its description and name.
+			    Identity and configuration share one centred column, a page you
+			    read top to bottom; the action bar above stays full width. */}
+			<div className="mx-auto flex w-full max-w-3xl shrink-0 flex-wrap items-center gap-6">
 				<div className="relative shrink-0">
 					<button
 						type="button"
@@ -470,6 +487,27 @@ export default function AgentEditor({
 						<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground text-balance">
 							{form.name}
 						</h1>
+						{agent && (agent.tag || canEditAgent) && (
+							<button
+								type="button"
+								disabled={!canEditAgent}
+								onClick={() => {
+									setTagOpen(true);
+								}}
+								title="The gallery section this agent appears under"
+								className="inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full bg-track px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-default disabled:hover:bg-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
+							>
+								<Tag className="size-3.5 text-muted-foreground" />
+								{agent.tag ? (
+									agent.tag.name
+								) : (
+									<span className="text-muted-foreground">Add tag</span>
+								)}
+								{canEditAgent && (
+									<ChevronDown className="size-3.5 text-muted-foreground" />
+								)}
+							</button>
+						)}
 					</div>
 				) : (
 					<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
@@ -498,91 +536,103 @@ export default function AgentEditor({
 								"h-14 font-display text-[26px] font-medium tracking-[-0.03em] text-foreground",
 							)}
 						/>
+						{agent && (agent.tag || canEditAgent) && (
+							<button
+								type="button"
+								disabled={!canEditAgent}
+								onClick={() => {
+									setTagOpen(true);
+								}}
+								title="The gallery section this agent appears under"
+								className="inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full bg-track px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-default disabled:hover:bg-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
+							>
+								<Tag className="size-3.5 text-muted-foreground" />
+								{agent.tag ? (
+									agent.tag.name
+								) : (
+									<span className="text-muted-foreground">Add tag</span>
+								)}
+								{canEditAgent && (
+									<ChevronDown className="size-3.5 text-muted-foreground" />
+								)}
+							</button>
+						)}
 					</div>
 				)}
 			</div>
 
-			<UnderlineTabs
-				tabs={tabs}
-				value={activeTab}
-				onChange={(key) => {
-					setTab(key);
-					onTabChange?.(key);
-				}}
-				className="shrink-0 self-start"
-			/>
-
-			{/* Two columns: the open tab on a white card, capabilities beside it */}
-			<div className="flex shrink-0 flex-wrap items-start gap-4">
-				<main className="flex min-w-0 flex-[3_1_420px] flex-col gap-4 rounded-3xl bg-card p-[22px] shadow-card dark:bg-white/[0.06]">
-					{activeTab === "instructions" &&
-						(readOnly ? (
-							form.instructions ? (
-								<MessageResponse className="text-[15px] leading-[1.65] text-foreground">
-									{form.instructions}
-								</MessageResponse>
-							) : (
-								<p className="text-[13.5px] text-muted-foreground">
-									No instructions yet.
-								</p>
-							)
-						) : (
-							<textarea
-								value={form.instructions}
-								onChange={(e) => {
-									setField("instructions", e.target.value);
-								}}
-								aria-label="Instructions"
-								placeholder="Enter instructions for your agent…"
-								className="min-h-[420px] w-full flex-1 resize-y rounded-[18px] bg-track p-4 tabular-nums text-[13px] leading-[1.7] text-foreground outline-none transition-shadow placeholder:text-muted-foreground focus:ring-[3px] focus:ring-ring/25 [scrollbar-width:thin]"
-							/>
-						))}
-					{activeTab === "instructions" && showLangfuseHint && (
-						<p className="text-[13px] text-muted-foreground">
-							These instructions have diverged from the Langfuse production
-							version. See the{" "}
+			{/* The agent's configuration — everything Edit and Save act on —
+			    as one vertical flow: instructions, then what it can use. */}
+			<div className="relative mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-10">
+				{/* Long instructions push the rest out of view: a table of
+				    contents in the left margin, when there is room for one. */}
+				<div className="absolute inset-y-0 right-full mr-12 hidden w-32 @6xl:block">
+					<AgentSectionNav sections={EDITOR_SECTIONS} scrollRef={scrollRef} />
+				</div>
+				<main id="instructions" className="flex min-w-0 scroll-mt-6 flex-col gap-2.5">
+					<div className="flex min-h-8 items-center justify-between gap-3">
+						<h2 className="text-sm font-semibold text-foreground">Instructions</h2>
+						{showVersions && (
 							<button
 								type="button"
 								onClick={() => {
-									setTab("langfuse");
-									onTabChange?.("langfuse");
+									setVersionsOpen(true);
+								}}
+								className="-mr-2 flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold text-petrol transition-colors hover:bg-petrol-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 dark:text-panel-terminal dark:hover:bg-white/10"
+							>
+								<History className="size-3.5" />
+								Versions
+								{showLangfuseHint && (
+									<span
+										role="img"
+										aria-label="Instructions differ from the Langfuse production version"
+										className="size-1.5 rounded-full bg-warning"
+									/>
+								)}
+							</button>
+						)}
+					</div>
+					{readOnly ? (
+						form.instructions ? (
+							<MessageResponse className="text-[15px] leading-[1.65] text-foreground">
+								{form.instructions}
+							</MessageResponse>
+						) : (
+							<p className="text-[13px] text-muted-foreground">No instructions yet.</p>
+						)
+					) : (
+						<textarea
+							value={form.instructions}
+							onChange={(e) => {
+								setField("instructions", e.target.value);
+							}}
+							aria-label="Instructions"
+							placeholder="Enter instructions for your agent…"
+							// Grows with the text, so the sections below stay close.
+							className="field-sizing-content min-h-[200px] w-full resize-y rounded-3xl bg-card px-5 py-4 text-[15px] leading-[1.65] text-foreground shadow-card outline-none transition-shadow placeholder:text-muted-foreground focus:ring-[3px] focus:ring-ring/25 dark:bg-white/[0.06] [scrollbar-width:thin]"
+						/>
+					)}
+					{showLangfuseHint && (
+						<p className="text-[13px] text-muted-foreground">
+							These instructions have diverged from the Langfuse production
+							version.{" "}
+							<button
+								type="button"
+								onClick={() => {
+									setVersionsOpen(true);
 								}}
 								className="cursor-pointer font-semibold text-petrol hover:underline dark:text-panel-terminal"
 							>
-								Versions
-							</button>{" "}
-							tab.
+								See versions
+							</button>
 						</p>
-					)}
-					{activeTab === "tags" && agent && (
-						<AgentTagsPanel agent={agent} canAssign={canEditAgent} />
-					)}
-					{activeTab === "permissions" && agent && canManageAgent && (
-						<AgentPermissionsPanel agentId={agent.id} ownerId={agent.ownerId} />
-					)}
-					{activeTab === "langfuse" && agent && (
-						<AgentLangfusePanel
-							agentId={agent.id}
-							agentName={agent.name}
-							readOnly={readOnly}
-							isWorkspaceAdmin={isWorkspaceAdmin}
-							pickedVersion={langfuseVersion?.version ?? null}
-							hasUnsavedEdits={
-								form.instructions !==
-								(langfuseVersion?.text ?? initialForm.instructions)
-							}
-							onPick={(version) => {
-								setLangfuseVersion(version);
-								setField("instructions", version.text);
-							}}
-						/>
 					)}
 				</main>
 
-				{/* Right: capabilities */}
+				{/* What the agent can use. */}
 				<aside
 					aria-label="Capabilities"
-					className="flex min-w-0 flex-[2_1_300px] flex-col"
+					className="flex min-w-0 flex-col gap-10"
 				>
 					<AgentToolList
 						agentId={agent?.id}
@@ -651,6 +701,54 @@ export default function AgentEditor({
 					/>
 				</aside>
 			</div>
+			{agent && canManageAgent && (
+				<Dialog open={shareOpen} onOpenChange={setShareOpen}>
+					<DialogContent className="sm:max-w-[560px]">
+						<DialogHeader>
+							<DialogTitle>Share {agent.name}</DialogTitle>
+							<DialogDescription>
+								Who can use this agent, and who can change it.
+							</DialogDescription>
+						</DialogHeader>
+						<AgentPermissionsPanel agentId={agent.id} ownerId={agent.ownerId} />
+					</DialogContent>
+				</Dialog>
+			)}
+			{agent && (
+				<Dialog open={tagOpen} onOpenChange={setTagOpen}>
+					<DialogContent>
+						<DialogHeader>
+							<DialogTitle>Tag</DialogTitle>
+						</DialogHeader>
+						<AgentTagsPanel agent={agent} canAssign={canEditAgent} />
+					</DialogContent>
+				</Dialog>
+			)}
+			{agent && showVersions && (
+				<Dialog open={versionsOpen} onOpenChange={setVersionsOpen}>
+					<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[760px]">
+						<DialogHeader>
+							<DialogTitle>Instruction versions</DialogTitle>
+						</DialogHeader>
+						<AgentLangfusePanel
+							agentId={agent.id}
+							agentName={agent.name}
+							readOnly={readOnly}
+							isWorkspaceAdmin={isWorkspaceAdmin}
+							pickedVersion={langfuseVersion?.version ?? null}
+							hasUnsavedEdits={
+								form.instructions !==
+								(langfuseVersion?.text ?? initialForm.instructions)
+							}
+							onPick={(version) => {
+								setLangfuseVersion(version);
+								setField("instructions", version.text);
+								setVersionsOpen(false);
+							}}
+						/>
+					</DialogContent>
+				</Dialog>
+			)}
 		</div>
 	);
 }

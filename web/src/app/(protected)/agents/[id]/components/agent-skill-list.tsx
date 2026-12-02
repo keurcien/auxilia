@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { FileText, Plus, X } from "lucide-react";
+import { CAPABILITY_LIST, CapabilityEmpty, CapabilitySection } from "./capability-section";
 import {
 	Dialog,
 	DialogContent,
@@ -79,36 +80,29 @@ export default function AgentSkillList({
 	}, [skills, skillIds, search]);
 
 	return (
-		<div className="mt-8 flex min-h-0 flex-col">
-			<div className="mb-3 flex min-h-[24px] shrink-0 items-center justify-between">
-				<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
-					Skills{" "}
-					<span className="tracking-normal text-meta dark:text-panel-dim">
-						{enabled.length}
-					</span>
-				</span>
-				{!readOnly && (
-					<button
-						type="button"
-						className="flex cursor-pointer items-center gap-1 text-[12.5px] font-semibold text-petrol transition-opacity hover:opacity-80"
-						onClick={() => {
-							setDialogOpen(true);
-						}}
-					>
-						<Plus className="size-3" />
-						Add skill
-					</button>
-				)}
-			</div>
+		<CapabilitySection
+			id="skills"
+			title="Skills"
+			action={
+				readOnly
+					? undefined
+					: {
+							label: "Add skill",
+							onClick: () => {
+								setDialogOpen(true);
+							},
+						}
+			}
+		>
 
 			{enabled.length > 0 ? (
-				<div className="flex flex-col gap-2.5">
+				<div className={CAPABILITY_LIST}>
 					{enabled.map((skill) => {
 						const scriptsInactive = skill.scriptCount > 0 && !runsCode;
 						return (
 							<div
 								key={skill.id}
-								className="rounded-[18px] bg-card shadow-card px-4 py-3"
+								className="py-3"
 							>
 								<div className="flex items-center gap-3">
 									<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-input bg-petrol-tint text-petrol dark:border-white/10 dark:bg-white/10">
@@ -174,9 +168,7 @@ export default function AgentSkillList({
 					})}
 				</div>
 			) : (
-				<div className="rounded-[18px] border border-dashed border-input px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
-					No skills enabled
-				</div>
+				<CapabilityEmpty>No skills enabled</CapabilityEmpty>
 			)}
 
 			{!readOnly && (
@@ -252,6 +244,6 @@ export default function AgentSkillList({
 					</DialogContent>
 				</Dialog>
 			)}
-		</div>
+		</CapabilitySection>
 	);
 }
