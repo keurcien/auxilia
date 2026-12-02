@@ -60,3 +60,22 @@ export function groupChains(
   }
   return chains;
 }
+
+/**
+ * The chain the run is still adding to: the latest one, as long as no answer
+ * text and no human turn came after its last step. `null` when the latest
+ * chain is closed. Callers gate it on the run being in flight.
+ */
+export function findOpenChain(
+  messages: readonly BaseMessage[],
+  chains: ReadonlyMap<string, ChainStepData[]>,
+): string | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (isHumanMessage(m)) return null;
+    if (!isAIMessage(m)) continue;
+    if (m.text.trim().length > 0) return null;
+    if (m.id && chains.has(m.id)) return m.id;
+  }
+  return null;
+}

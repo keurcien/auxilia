@@ -46,6 +46,19 @@ class ScriptedChatModel(BaseChatModel):
         self.bound_tools = list(tools)
         return self.bind(tools=list(tools), **kwargs)
 
+    @property
+    def bound_tool_names(self) -> set[str]:
+        """Names of the bound tools, whether bound as `BaseTool`s or as the
+        OpenAI-format dicts `ToolSummaryMiddleware` rewrites them into."""
+        return {
+            t["function"]["name"]
+            if isinstance(t, dict) and "function" in t
+            else t["name"]
+            if isinstance(t, dict)
+            else t.name
+            for t in self.bound_tools
+        }
+
     def _next(self) -> AIMessage:
         if self.index >= len(self.script):
             msg = (

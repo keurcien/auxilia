@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, memo, useCallback, useMemo } from "react";
+import { Fragment, memo, useCallback, useMemo, useState } from "react";
 import Image from "next/image";
 import type { BaseMessage } from "@langchain/core/messages";
 import {
@@ -24,6 +24,8 @@ import {
   MessageContent,
   MessageResponse,
 } from "@/components/ai-elements/message";
+import { REVEAL_REHYPE_PLUGINS } from "@/components/ai-elements/reveal-words";
+import { useWordReveal } from "@/hooks/use-word-reveal";
 import {
   ChainOfThought,
   ChainReasoningStep,
@@ -68,6 +70,7 @@ import {
   getStructuredContent,
   getToolStepState,
   groupChains,
+  findOpenChain,
   sanitizeToolIdentifier,
   claimsInterrupt,
   type ElicitationResponse,
@@ -174,12 +177,19 @@ export const ConversationBody = memo(function ConversationBody({
     !toolCalls.some((tc) => tc.messageId === last.id);
   const reasoningStreamingId =
     preamble && getReasoning(last) ? (last.id ?? null) : null;
-  // "Thinking…" until anything at all arrives.
+  const lastVisibleIndex = messages.findLastIndex((m) => !isToolMessage(m));
+  // The chain the run is still working in: its header stays "in progress"
+  // between steps instead of flashing "Worked" until the answer starts.
+  const openChainId =
+    isLoading && !isInterrupted ? findOpenChain(messages, chains) : null;
+  // "Thinking…" until anything at all arrives. Not between steps: a new
+  // model turn after a tool result is empty at first too, but the open
+  // chain's header already says what the agent is doing.
   const showThinking =
     isLoading &&
     last != null &&
+    openChainId == null &&
     (isHumanMessage(last) || (preamble && reasoningStreamingId == null));
-  const lastVisibleIndex = messages.findLastIndex((m) => !isToolMessage(m));
 
   return (
     <>
@@ -224,13 +234,17 @@ export const ConversationBody = memo(function ConversationBody({
                 resumeInFlight={isLoading}
                 modelUnavailable={modelUnavailable}
                 coordinatorStreaming={assistantStreaming && isLast}
+                inProgress={message.id === openChainId}
               />
             )}
             {text && (
               <>
                 <Message from="assistant">
                   <MessageContent>
-                    <MessageResponse>{text}</MessageResponse>
+                    <AssistantText
+                      text={text}
+                      streaming={assistantStreaming && isLast}
+                    />
                   </MessageContent>
                 </Message>
                 {!isLoading && isLast && (
@@ -325,6 +339,28 @@ export const QueuedTurns = ({ queue }: { queue: ThreadSession["queue"] }) =>
       </div>
     </div>
   ));
+
+/** An answer. One that is streaming when it mounts is revealed word by word
+ *  at a steady pace (`useWordReveal`), each word fading in where it sits
+ *  (`rehypeRevealWords`), and only once its markdown can no longer turn into
+ *  another block; history renders as is. */
+const AssistantText = ({
+  text,
+  streaming,
+}: {
+  text: string;
+  streaming: boolean;
+}) => {
+  const [reveal] = useState(streaming);
+  const shown = useWordReveal(text, streaming);
+  return (
+    <MessageResponse
+      rehypePlugins={reveal ? REVEAL_REHYPE_PLUGINS : undefined}
+    >
+      {shown}
+    </MessageResponse>
+  );
+};
 
 const UserTurn = ({ message }: { message: BaseMessage }) => {
   const text = message.text;
@@ -431,6 +467,8 @@ type ChainProps = {
   resumeInFlight: boolean;
   modelUnavailable: boolean;
   coordinatorStreaming: boolean;
+  /** The run is still adding to this chain, even with no step running. */
+  inProgress: boolean;
 };
 
 type SubAgentCardAgent = NonNullable<
@@ -466,6 +504,7 @@ const Chain = ({
   resumeInFlight,
   modelUnavailable,
   coordinatorStreaming,
+  inProgress,
 }: ChainProps) => {
   const rows: ChainRow[] = steps.map((step) =>
     step.kind === "reasoning"
@@ -497,17 +536,22 @@ const Chain = ({
       nestedInterrupts.some((i) => claimsInterrupt(i, s)),
   );
 
+  const isActive = (r: ToolRow) =>
+    r.sub
+      ? r.sub.status === "running" && !pausedSubagents.includes(r.sub)
+      : r.state === "running";
+  // The latest running step's model-written summary, else the last one
+  // written: it holds between steps and stays once the chain is done.
+  const label = (
+    tools.findLast((r) => isActive(r) && r.tc.summary) ??
+    tools.findLast((r) => r.tc.summary)
+  )?.tc.summary;
+
   return (
     <div className="w-full space-y-2">
       <ChainOfThought
-        active={
-          reasoningStreaming ||
-          tools.some((r) =>
-            r.sub
-              ? r.sub.status === "running" && !pausedSubagents.includes(r.sub)
-              : r.state === "running",
-          )
-        }
+        active={inProgress || reasoningStreaming || tools.some(isActive)}
+        label={label}
         lockOpen={
           pausedSubagents.length > 0 ||
           tools.some(
@@ -517,8 +561,6 @@ const Chain = ({
                 (r.state === "awaiting-approval" && !decisions[r.tc.id])),
           )
         }
-        toolCount={tools.length - chainSubagents.length}
-        subagentCount={chainSubagents.length}
       >
         {rows.map((row) => {
           if (row.kind === "reasoning") {

@@ -11,6 +11,7 @@ import {
   getReasoning,
   getToolStepState,
   groupChains,
+  findOpenChain,
   pairToolCalls,
   splitInterrupts,
 } from ".";
@@ -301,5 +302,82 @@ describe("elicitationChoices", () => {
   it("is null for a free field", () => {
     expect(elicitationChoices({ type: "string" })).toBeNull();
     expect(elicitationChoices({ type: "array" })).toBeNull();
+  });
+});
+
+describe("pairToolCalls — model-written summary", () => {
+  it("takes `summary` out of the args", () => {
+    const [tc] = pairToolCalls([
+      ai("m1", [
+        { id: "c1", name: "execute_sql", args: { summary: "Counting orders", query: "select 1" } },
+      ]),
+    ]);
+    expect(tc.summary).toBe("Counting orders");
+    expect(tc.args).toEqual({ query: "select 1" });
+  });
+
+  it("reads a still-streaming summary from the raw chunk", () => {
+    const msg = ai("m1", [{ id: "c1", name: "execute_sql", args: {} }]);
+    (msg as unknown as { tool_call_chunks: unknown[] }).tool_call_chunks = [
+      { id: "c1", name: "execute_sql", args: '{"summary": "Counting \\"all\\" ord' },
+    ];
+    const [tc] = pairToolCalls([msg]);
+    expect(tc.summary).toBe('Counting "all" ord');
+  });
+
+  it("has no summary when the model sent none", () => {
+    const [tc] = pairToolCalls([ai("m1", [{ id: "c1", name: "search", args: { q: "x" } }])]);
+    expect(tc.summary).toBeUndefined();
+    expect(tc.args).toEqual({ q: "x" });
+  });
+});
+
+describe("findOpenChain", () => {
+  const open = (messages: (AIMessage | HumanMessage | ToolMessage)[]) =>
+    findOpenChain(messages, groupChains(messages, pairToolCalls(messages)));
+
+  it("keeps the chain open between steps", () => {
+    expect(
+      open([
+        new HumanMessage({ id: "h", content: "q" }),
+        ai("m1", [{ id: "c1", name: "search" }]),
+        new ToolMessage({ id: "t1", content: "r", tool_call_id: "c1" }),
+        ai("m2", []), // next model turn, nothing streamed yet
+      ]),
+    ).toBe("m1");
+  });
+
+  it("closes once answer text arrives", () => {
+    expect(
+      open([
+        new HumanMessage({ id: "h", content: "q" }),
+        ai("m1", [{ id: "c1", name: "search" }]),
+        new ToolMessage({ id: "t1", content: "r", tool_call_id: "c1" }),
+        ai("m2", [], "Here it is"),
+      ]),
+    ).toBeNull();
+  });
+
+  it("has nothing open on a new turn", () => {
+    expect(
+      open([
+        ai("m1", [{ id: "c1", name: "search" }]),
+        new HumanMessage({ id: "h2", content: "again" }),
+      ]),
+    ).toBeNull();
+  });
+});
+
+describe("findOpenChain — the next model turn has started", () => {
+  it("is still open while the new turn is empty (no Thinking needed)", () => {
+    const messages = [
+      new HumanMessage({ id: "h", content: "q" }),
+      ai("m1", [{ id: "c1", name: "search" }]),
+      new ToolMessage({ id: "t1", content: "r", tool_call_id: "c1" }),
+      new AIMessage({ id: "m2", content: "" }), // streaming, nothing yet
+    ];
+    expect(findOpenChain(messages, groupChains(messages, pairToolCalls(messages)))).toBe(
+      "m1",
+    );
   });
 });

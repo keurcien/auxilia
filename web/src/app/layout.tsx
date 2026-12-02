@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Figtree, IBM_Plex_Mono, Rubik } from "next/font/google";
+import { Figtree, Google_Sans_Flex, IBM_Plex_Mono, Rubik } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { AgentAvatarDefs } from "@/components/ui/agent-avatar";
@@ -26,6 +26,15 @@ const ibmPlexMono = IBM_Plex_Mono({
 	weight: ["400", "500", "600"],
 });
 
+// The conversation (messages, chain header), behind the `font-chat` token in
+// globals.css. Not preloaded: it is only downloaded once a chat renders.
+const googleSansFlex = Google_Sans_Flex({
+	variable: "--font-google-sans-flex",
+	subsets: ["latin"],
+	weight: "variable",
+	preload: false,
+});
+
 export const metadata: Metadata = {
 	title: "auxilia",
 	description: "Platform for building AI-powered assistants",
@@ -39,7 +48,7 @@ export default function RootLayout({
 	return (
 		<html lang="en" className="h-full" suppressHydrationWarning>
 			<body
-				className={`${figtree.variable} ${ibmPlexMono.variable} ${rubik.variable} antialiased h-full`}
+				className={`${figtree.variable} ${ibmPlexMono.variable} ${rubik.variable} ${googleSansFlex.variable} antialiased h-full`}
 			>
 				<ThemeProvider
 					attribute="class"

@@ -91,13 +91,23 @@ export function summarizeToolArgs(args: unknown): string {
 // ChainOfThought — collapsible container with the rail
 // ---------------------------------------------------------------------------
 
+/** One shimmer sweep across the chain header — slow, so it reads as calm
+ *  progress rather than a loading flash. */
+const SHIMMER_SECONDS = 3.5;
+
+/** The header's shimmer: the chat type, with a softened sweep — the bright
+ *  band is the background at half strength, so it glides rather than flashes. */
+const HEADER_SHIMMER =
+	"font-chat text-[15px] font-normal leading-6 tracking-[0.01em] [--shimmer-highlight:color-mix(in_oklab,var(--color-background)_50%,transparent)]";
+
 export type ChainOfThoughtProps = {
 	/** A step is still running — the chain stays open while active. */
 	active?: boolean;
 	/** Force open (e.g. an undecided approval). */
 	lockOpen?: boolean;
-	toolCount?: number;
-	subagentCount?: number;
+	/** The step's model-written summary — what the agent is doing (while
+	 *  active) or last did. Falls back to "Working" / "Worked". */
+	label?: string;
 	className?: string;
 	children: ReactNode;
 };
@@ -105,26 +115,16 @@ export type ChainOfThoughtProps = {
 export const ChainOfThought = ({
 	active = false,
 	lockOpen = false,
-	toolCount = 0,
-	subagentCount = 0,
+	label,
 	className,
 	children,
 }: ChainOfThoughtProps) => {
 	const [userOpenPreference, setUserOpenPreference] = useState<boolean | null>(
 		null,
 	);
-	// Open by default and stays open when the run finishes — collapsing is
-	// the user's call (except an undecided approval, which forces open).
-	const isOpen = lockOpen ? true : (userOpenPreference ?? true);
-
-	const counts = [
-		toolCount > 0 &&
-			`${toolCount} tool call${toolCount === 1 ? "" : "s"}`,
-		subagentCount > 0 &&
-			`${subagentCount} subagent${subagentCount === 1 ? "" : "s"}`,
-	]
-		.filter(Boolean)
-		.join(" · ");
+	// Collapsed by default: the header says what the agent is doing, and the
+	// steps open on click. An undecided approval or input form forces it open.
+	const isOpen = lockOpen ? true : (userOpenPreference ?? false);
 
 	return (
 		<Collapsible
@@ -132,22 +132,21 @@ export const ChainOfThought = ({
 			onOpenChange={setUserOpenPreference}
 			className={cn("not-prose group/cot w-full min-w-0", className)}
 		>
-			<CollapsibleTrigger className="flex w-full cursor-pointer items-center gap-2.5 py-0.5 text-left">
+			<CollapsibleTrigger className="flex w-full cursor-pointer items-center gap-2 py-1.5 text-left">
 				{active ? (
-					<DotsLabel className="text-[13px] font-semibold text-body dark:text-panel-body">
-						Working
-					</DotsLabel>
+					<Shimmer
+						key={label}
+						duration={SHIMMER_SECONDS}
+						className={cn("min-w-0 max-w-full truncate", HEADER_SHIMMER)}
+					>
+						{`${label?.trim() || "Working"}…`}
+					</Shimmer>
 				) : (
-					<span className="text-[13px] font-semibold text-body dark:text-panel-body">
-						Worked
+					<span className="min-w-0 truncate font-chat text-[15px] font-normal leading-6 tracking-[0.01em] text-body dark:text-panel-body">
+						{label?.trim() || "Worked"}
 					</span>
 				)}
-				{counts && (
-					<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-						{counts}
-					</span>
-				)}
-				<ChevronDownIcon className="size-3 shrink-0 text-meta transition-transform duration-200 -rotate-90 group-data-[state=open]/cot:rotate-0" />
+				<ChevronDownIcon className="size-3.5 shrink-0 text-meta transition-transform duration-200 -rotate-90 group-data-[state=open]/cot:rotate-0" />
 			</CollapsibleTrigger>
 			<CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden">
 				<ChainRail className="pt-1.5">{children}</ChainRail>
@@ -156,36 +155,13 @@ export const ChainOfThought = ({
 	);
 };
 
-/** A word followed by three dots pulsing in sequence — the header's
- *  in-progress state. */
-const DotsLabel = ({
-	children,
-	className,
-}: {
-	children: string;
-	className?: string;
-}) => (
-	<span className={className}>
-		{children}
-		{[0, 1, 2].map((i) => (
-			<span
-				key={i}
-				className="inline-block animate-[dot-pulse_1.4s_ease-in-out_infinite]"
-				style={{ animationDelay: `${i * 0.2}s` }}
-			>
-				.
-			</span>
-		))}
-	</span>
-);
-
 /** The chain header before anything has arrived — same slot, type and
  *  padding as the `ChainOfThought` trigger, so "Thinking…" becomes
  *  "Working…" in place once the first step lands. Muted and shimmering on
  *  purpose: the task has not started yet. */
 export const ChainThinking = ({ className }: { className?: string }) => (
-	<div className={cn("flex w-full items-center gap-2.5 py-0.5", className)}>
-		<Shimmer className="text-[13px] font-semibold">
+	<div className={cn("flex w-full items-center gap-2 py-1.5", className)}>
+		<Shimmer duration={SHIMMER_SECONDS} className={HEADER_SHIMMER}>
 			Thinking…
 		</Shimmer>
 	</div>

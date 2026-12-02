@@ -63,6 +63,7 @@ from app.runtime.middleware.tool_errors import (
     RepairInvalidToolCallsMiddleware,
     ToolErrorMiddleware,
 )
+from app.runtime.middleware.tool_summary import ToolSummaryMiddleware
 from app.runtime.protocol.emit import ProtocolEmitter
 from app.runtime.settings import agent_settings
 from app.runtime.toolset import (
@@ -391,6 +392,10 @@ def build_agent_middleware(
             else []
         ),
         CurrentDateMiddleware(created_at),
+        # Innermost on the model side, so it sees every tool the outer
+        # middleware added (filesystem, task, skills) and advertises
+        # `summary` on each; strips it again before any tool runs.
+        ToolSummaryMiddleware(),
     ]
 
 
