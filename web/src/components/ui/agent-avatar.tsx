@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { agentTint } from "@/lib/colors";
@@ -218,11 +221,10 @@ interface AgentAvatarProps {
 }
 
 /**
- * Agent avatar (design/auxilia-avatars): a soft tinted figure, round or
- * square, with a derived set of accessories (glasses, mustache, headset). The tint comes from the agent's
- * colour; the accessories from its emoji + colour, see `lookFor`.
+ * Flat SVG avatar (design/auxilia-avatars). Shown only where WebGL is
+ * unavailable, so an agent keeps the same face either way.
  */
-export function AgentAvatar({
+function AgentAvatar2D({
 	color,
 	emoji,
 	size = "md",
@@ -426,6 +428,99 @@ export function AgentAvatar({
 					</div>
 				</div>
 			</div>
+		</div>
+	);
+}
+
+/**
+ * Agent avatar, in 3D (three.js): a fuzzy tinted head, round or square, with
+ * a derived set of features (glasses, mustache, headset). The tint
+ * comes from the agent's colour; the features from its emoji + colour, see
+ * `lookFor`.
+ *
+ * Still avatars are pictures rendered once by a shared offscreen renderer
+ * and cached, so a long list costs one WebGL context. `motion` mounts a live
+ * scene that follows the pointer — keep it to one or two per view. Without
+ * WebGL the flat SVG avatar is shown instead.
+ */
+export function AgentAvatar(props: AgentAvatarProps) {
+	const { color, emoji, size = "md", motion = false, className } = props;
+	const width = typeof size === "number" ? size : SIZE_PX[size];
+	const height = Math.round(width * 1.1);
+	const tint = agentTint(color);
+	const { shape, glasses, mustache, headset } = lookFor(`${emoji ?? ""}|${color ?? ""}`);
+	const look = useMemo(
+		() => ({ tint, shape, glasses, mustache, headset }),
+		[tint, shape, glasses, mustache, headset],
+	);
+	const [src, setSrc] = useState<string | null>(null);
+	const [failed, setFailed] = useState(false);
+	const liveRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		if (motion) return;
+		let cancelled = false;
+		// Supersample 2× past the screen's pixels: drawn 1:1 the hairs alias
+		// into sparkle, and a 2:1 downscale is one the browser averages cleanly.
+		const dpr = Math.min(window.devicePixelRatio || 1, 3);
+		const w = Math.min(1024, Math.round(width * dpr * 2));
+		const h = Math.round(w * 1.1);
+		void import("./agent-avatar-3d")
+			.then((m) => m.renderStill(look, w, h))
+			.then((url) => {
+				if (cancelled) return;
+				if (url) setSrc(url);
+				else setFailed(true);
+			})
+			.catch(() => {
+				if (!cancelled) setFailed(true);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [motion, look, width]);
+
+	useEffect(() => {
+		if (!motion) return;
+		let cancelled = false;
+		let cleanup: (() => void) | null = null;
+		void import("./agent-avatar-3d")
+			.then((m) => {
+				const host = liveRef.current;
+				if (cancelled || !host) return;
+				cleanup = m.mountLive(host, look, width, height);
+				if (!cleanup) setFailed(true);
+			})
+			.catch(() => {
+				if (!cancelled) setFailed(true);
+			});
+		return () => {
+			cancelled = true;
+			cleanup?.();
+		};
+	}, [motion, look, width, height]);
+
+	if (failed) return <AgentAvatar2D {...props} />;
+
+	return (
+		<div
+			aria-hidden="true"
+			className={cn("relative shrink-0", className)}
+			style={{ width, height }}
+		>
+			{motion ? (
+				<div ref={liveRef} className="size-full" />
+			) : (
+				src && (
+					// eslint-disable-next-line @next/next/no-img-element -- a blob: URL rendered client-side
+					<img
+						src={src}
+						alt=""
+						draggable={false}
+						className="block size-full object-contain animate-in fade-in duration-200"
+					/>
+				)
+			)}
 		</div>
 	);
 }
