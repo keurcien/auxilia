@@ -1,250 +1,111 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Agent, AgentPermission } from "@/types/agents";
+import { ChevronRight, Lock } from "lucide-react";
+import { Agent } from "@/types/agents";
 import { useMcpServersStore } from "@/stores/mcp-servers-store";
+import { useUserStore } from "@/stores/user-store";
 import ArchivedAgentDialog from "@/app/(protected)/agents/components/archived-agent-dialog";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
-import { ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
-const MAX_INLINE_AVATARS = 3;
-const MAX_INLINE_CHIPS = 3;
+const MAX_SERVER_ICONS = 3;
+const MAX_SUBAGENTS = 3;
 
-// Agents with no tag are collected under this trailing pseudo-group
-// (mirrors the card grid's tag sections).
-const NO_TAG_ID = "__none__";
+const DEFAULT_MCP_ICON =
+	"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png";
 
-const ROLE_LABELS: Record<AgentPermission, string> = {
-	owner: "Owner",
-	admin: "Admin",
-	editor: "Editor",
-	member: "Member",
-};
+// Shared with the agent editor's lists: rows straight on the page, split by
+// hairlines, no card.
+const GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_104px_104px_80px_128px_16px]";
+
+/** The column labels: quiet, no box, on the rows' own grid. Kept outside
+ * the table so they stay put while the filters leave no rows. */
+export function AgentTableHeader() {
+	return (
+		<div
+			aria-hidden
+			className={cn(GRID, "pb-2.5 text-[12.5px] text-muted-foreground")}
+		>
+			{/* Indented past the avatar (40) and its gap (14), over the names. */}
+			<span className="pl-[54px]">Agent</span>
+			<span className="hidden md:block">Tag</span>
+			<span className="hidden md:block">MCP servers</span>
+			<span className="hidden md:block">Subagents</span>
+			<span className="hidden md:block">Owner</span>
+			<span />
+		</div>
+	);
+}
 
 interface AgentTableProps {
 	agents: Agent[];
-	archived?: boolean;
 	onRemoved?: (agentId: string) => void;
 }
 
-/** Glass agents list on the shared DataTable: one white card per agent
- * (avatar, name, description), the servers it is connected to as chips,
- * overlapping subagent avatars, owner and access; tag-grouped headings. The
- * body caps at the page height and scrolls internally. */
-export default function AgentTable({
-	agents,
-	archived = false,
-	onRemoved,
-}: AgentTableProps) {
+/** The agents list, in the agent editor's language: each agent a hairline
+ * row (figure, name, description), what it connects to as server icons and
+ * subagent figures, then whose it is. */
+export default function AgentTable({ agents, onRemoved }: AgentTableProps) {
 	const router = useRouter();
 	const mcpServers = useMcpServersStore((state) => state.mcpServers);
+	const currentUserId = useUserStore((state) => state.user?.id);
 	const [archivedAgent, setArchivedAgent] = useState<Agent | null>(null);
 	const [forbiddenOpen, setForbiddenOpen] = useState(false);
 
-	// Group by tag like the card grid: tags alphabetically, untagged agents
-	// under a trailing "Others" group. Rows are flattened in group order so
-	// the table's subheaders line up with pagination slices.
-	const { orderedAgents, groupMeta } = useMemo(() => {
-		const byTag = new Map<string, { label: string; items: Agent[] }>();
-		const untagged: Agent[] = [];
-		for (const agent of agents) {
-			if (!agent.tag) {
-				untagged.push(agent);
-				continue;
-			}
-			const existing = byTag.get(agent.tag.id);
-			if (existing) existing.items.push(agent);
-			else byTag.set(agent.tag.id, { label: agent.tag.name, items: [agent] });
-		}
-		const ordered = [...byTag.entries()].sort(([, a], [, b]) =>
-			a.label.localeCompare(b.label),
-		);
-		if (untagged.length > 0) {
-			ordered.push([NO_TAG_ID, { label: "Others", items: untagged }]);
-		}
-		return {
-			orderedAgents: ordered.flatMap(([, group]) => group.items),
-			groupMeta: new Map(
-				ordered.map(([id, group]) => [
-					id,
-					{ label: group.label, count: group.items.length },
-				]),
-			),
-		};
-	}, [agents]);
+	const servers = (agent: Agent) =>
+		(agent.mcpServers ?? []).map((binding) => {
+			const server = mcpServers.find((m) => m.id === binding.mcpServerId);
+			return {
+				id: binding.mcpServerId,
+				name: server?.name ?? binding.mcpServerId,
+				iconUrl: server?.iconUrl || DEFAULT_MCP_ICON,
+			};
+		});
 
-	// A lone "Others" group means tags aren't in use — headers would be noise.
-	const showGroups = !(groupMeta.size === 1 && groupMeta.has(NO_TAG_ID));
-
-	const serverName = (serverId: string) =>
-		mcpServers.find((m) => m.id === serverId)?.name ?? serverId;
-
-	const handleRowClick = (agent: Agent) => {
-		const canManage =
+	const canOpen = (agent: Agent) => {
+		if (!agent.isArchived) return !!agent.currentUserPermission;
+		return (
 			agent.currentUserPermission === "owner" ||
-			agent.currentUserPermission === "admin";
-		const hasAccess = archived ? canManage : !!agent.currentUserPermission;
-		if (!hasAccess) {
+			agent.currentUserPermission === "admin"
+		);
+	};
+
+	const handleOpen = (agent: Agent) => {
+		if (!canOpen(agent)) {
 			setForbiddenOpen(true);
 			return;
 		}
-		if (archived) {
+		if (agent.isArchived) {
 			setArchivedAgent(agent);
 			return;
 		}
 		router.push(`/agents/${agent.id}`);
 	};
 
-	const columns: DataTableColumn<Agent>[] = [
-		{
-			key: "agent",
-			header: "Agent",
-			width: "minmax(0, 2.6fr)",
-			cell: (agent) => (
-				<span className="flex min-w-0 items-center gap-3.5">
-					<AgentAvatar color={agent.color} emoji={agent.emoji} size="lg" />
-					<span className="flex min-w-0 flex-col">
-						<span className="truncate text-base font-semibold leading-[22px] tracking-[-0.01em] text-foreground">
-							{agent.name}
-						</span>
-						<span className="truncate text-sm text-muted-foreground">
-							{agent.description || "No description provided."}
-						</span>
-					</span>
-				</span>
-			),
-		},
-		{
-			key: "mcpServers",
-			header: "Connected to",
-			width: "minmax(0, 1.5fr)",
-			hideBelowMd: true,
-			cell: (agent) => {
-				const names = (agent.mcpServers ?? []).map((s) =>
-					serverName(s.mcpServerId),
-				);
-				return (
-					<span className="flex flex-wrap gap-1">
-						{names.slice(0, MAX_INLINE_CHIPS).map((name, i) => (
-							<span
-								key={`${name}-${i}`}
-								className="max-w-full truncate rounded-full bg-track px-2.5 py-[3px] text-[12.5px] font-medium text-foreground"
-							>
-								{name}
-							</span>
-						))}
-						{names.length > MAX_INLINE_CHIPS && (
-							<span
-								title={names.slice(MAX_INLINE_CHIPS).join(", ")}
-								className="rounded-full bg-track px-2.5 py-[3px] tabular-nums text-xs text-muted-foreground"
-							>
-								+{names.length - MAX_INLINE_CHIPS}
-							</span>
-						)}
-					</span>
-				);
-			},
-		},
-		{
-			key: "subagents",
-			header: "Subagents",
-			width: "110px",
-			hideBelowMd: true,
-			cell: (agent) => {
-				const subagents = agent.subagents ?? [];
-				if (subagents.length === 0) return null;
-				return (
-					<span
-						role="img"
-						aria-label={`Subagents: ${subagents.map((s) => s.name).join(", ")}`}
-						title={subagents.map((s) => s.name).join(", ")}
-						className="flex items-center"
-					>
-						{subagents.slice(0, MAX_INLINE_AVATARS).map((sub, i) => (
-							<span key={sub.id} className={i > 0 ? "-ml-[9px] flex" : "flex"}>
-								<AgentAvatar color={sub.color} emoji={sub.emoji} size="xs" />
-							</span>
-						))}
-						{subagents.length > MAX_INLINE_AVATARS && (
-							<span className="ml-1.5 tabular-nums text-xs text-muted-foreground">
-								+{subagents.length - MAX_INLINE_AVATARS}
-							</span>
-						)}
-					</span>
-				);
-			},
-		},
-		{
-			key: "owner",
-			header: "Owner",
-			width: "minmax(0, 1fr)",
-			hideBelowMd: true,
-			cell: (agent) => (
-				<span className="block truncate text-[13.5px] text-foreground">
-					{agent.owner?.name || agent.owner?.email || "Unknown"}
-				</span>
-			),
-		},
-		{
-			key: "access",
-			header: "Access",
-			width: "70px",
-			mobileWidth: "auto",
-			cell: (agent) => (
-				<span className="whitespace-nowrap text-[13px] text-muted-foreground">
-					{agent.currentUserPermission
-						? ROLE_LABELS[agent.currentUserPermission]
-						: "No access"}
-				</span>
-			),
-		},
-		{
-			key: "chevron",
-			header: "",
-			width: "16px",
-			mobileWidth: "auto",
-			align: "right",
-			cell: () => (
-				<ChevronRight className="size-[15px] text-muted-foreground" />
-			),
-		},
-	];
-
 	return (
 		<>
-			<DataTable
-				columns={columns}
-				rows={orderedAgents}
-				rowKey={(agent) => agent.id}
-				onRowClick={handleRowClick}
-				emptyMessage="No agents here."
-				scrollBody
-				groupBy={
-					showGroups
-						? {
-								key: (agent) => agent.tag?.id ?? NO_TAG_ID,
-								header: (key) => {
-									const group = groupMeta.get(key);
-									return (
-										<>
-											<h2 className="text-lg font-semibold leading-6 tracking-[-0.01em] text-foreground">
-												{group?.label}
-											</h2>
-											<span className="rounded-full bg-ink/80 px-[9px] py-[3px] text-xs font-medium text-white dark:bg-white/15">
-												{group?.count}
-											</span>
-										</>
-									);
-								},
-							}
-						: undefined
-				}
-			/>
+			<ul className="mb-4 flex flex-col divide-y divide-hover border-y border-hover dark:divide-white/5 dark:border-white/5">
+				{agents.map((agent) => (
+					<li key={agent.id}>
+						<AgentRow
+							agent={agent}
+							servers={servers(agent)}
+							locked={!canOpen(agent)}
+							isMine={agent.ownerId === currentUserId}
+							onOpen={() => {
+								handleOpen(agent);
+							}}
+						/>
+					</li>
+				))}
+			</ul>
 
-			{archivedAgent && archived && (
+			{archivedAgent && (
 				<ArchivedAgentDialog
 					agent={archivedAgent}
 					onClose={() => {
@@ -261,5 +122,136 @@ export default function AgentTable({
 				message="You don't have permission to view this agent. Ask the agent's owner or a workspace admin to grant you access."
 			/>
 		</>
+	);
+}
+
+function AgentRow({
+	agent,
+	servers,
+	locked,
+	isMine,
+	onOpen,
+}: {
+	agent: Agent;
+	servers: { id: string; name: string; iconUrl: string }[];
+	locked: boolean;
+	isMine: boolean;
+	onOpen: () => void;
+}) {
+	const subagents = agent.subagents ?? [];
+	const ownerName = isMine
+		? "You"
+		: agent.owner?.name || agent.owner?.email || "Unknown";
+
+	return (
+		<button
+			type="button"
+			onClick={onOpen}
+			className={cn(
+				GRID,
+				"group w-full cursor-pointer py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-petrol/40",
+			)}
+		>
+			{/* Who it is */}
+			<span className="flex min-w-0 items-center gap-3.5">
+				<AgentAvatar color={agent.color} emoji={agent.emoji} size={40} />
+				<span className="min-w-0">
+					<span
+						className={cn(
+							"block truncate text-[15px] font-semibold tracking-[-0.01em] transition-colors",
+							locked || agent.isArchived
+								? "text-muted-foreground"
+								: "text-foreground group-hover:text-petrol dark:group-hover:text-panel-terminal",
+						)}
+					>
+						{agent.name}
+						{agent.isArchived && (
+							<span className="ml-2 text-[12.5px] font-normal tracking-normal text-muted-foreground">
+								Archived
+							</span>
+						)}
+					</span>
+					{agent.description && (
+						<span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+							{agent.description}
+						</span>
+					)}
+				</span>
+			</span>
+
+			{/* Its gallery section */}
+			<span className="hidden truncate text-[13.5px] text-muted-foreground md:block">
+				{agent.tag?.name}
+			</span>
+
+			{/* The MCP servers it connects to */}
+			<span className="hidden min-w-0 items-center md:flex">
+				{servers.length > 0 && (
+					<span
+						role="img"
+						aria-label={`MCP servers: ${servers.map((s) => s.name).join(", ")}`}
+						title={servers.map((s) => s.name).join(", ")}
+						className="flex items-center gap-2.5"
+					>
+						{servers.slice(0, MAX_SERVER_ICONS).map((server) => (
+							<Image
+								key={server.id}
+								unoptimized
+								width={18}
+								height={18}
+								src={server.iconUrl}
+								alt=""
+								className="size-[18px] shrink-0 object-contain"
+							/>
+						))}
+						{servers.length > MAX_SERVER_ICONS && (
+							<span className="tabular-nums text-[12.5px] text-muted-foreground">
+								+{servers.length - MAX_SERVER_ICONS}
+							</span>
+						)}
+					</span>
+				)}
+			</span>
+
+			{/* The agents it hands work to */}
+			<span className="hidden min-w-0 items-center md:flex">
+				{subagents.length > 0 && (
+					<span
+						role="img"
+						aria-label={`Subagents: ${subagents.map((s) => s.name).join(", ")}`}
+						title={subagents.map((s) => s.name).join(", ")}
+						className="flex items-center"
+					>
+						{subagents.slice(0, MAX_SUBAGENTS).map((sub, i) => (
+							<span key={sub.id} className={i > 0 ? "-ml-2 flex" : "flex"}>
+								<AgentAvatar color={sub.color} emoji={sub.emoji} size="xs" />
+							</span>
+						))}
+						{subagents.length > MAX_SUBAGENTS && (
+							<span className="ml-1 tabular-nums text-[12.5px] text-muted-foreground">
+								+{subagents.length - MAX_SUBAGENTS}
+							</span>
+						)}
+					</span>
+				)}
+			</span>
+
+			{/* Whose it is (a lock at the end says when you can't open it) */}
+			<span className="hidden truncate text-[13.5px] text-muted-foreground md:block">
+				{ownerName}
+			</span>
+
+			{locked ? (
+				<Lock
+					aria-label="No access"
+					className="size-3.5 justify-self-end text-meta dark:text-panel-dim"
+				/>
+			) : (
+				<ChevronRight
+					aria-hidden
+					className="size-4 justify-self-end text-meta transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-foreground dark:text-panel-dim"
+				/>
+			)}
+		</button>
 	);
 }

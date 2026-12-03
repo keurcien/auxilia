@@ -15,7 +15,8 @@ interface WorkspacePageProps {
 	 * stay addressable by slug. */
 	slug?: string;
 	title: string;
-	intro: string;
+	/** Quiet line above the title; omit for none. */
+	intro?: string;
 	search?: WorkspaceSearch;
 	/** Primary action(s) beside the search — use WorkspaceTopBarButton */
 	actions?: React.ReactNode;
@@ -25,12 +26,15 @@ interface WorkspacePageProps {
 	/** Pin the page (no page scroll) and give children the remaining height —
 	 * for content that scrolls internally (e.g. a capped table body). */
 	fillHeight?: boolean;
+	/** Hold the page to one centred reading column, like the agent editor,
+	 * instead of the full panel width. */
+	column?: boolean;
 	children: React.ReactNode;
 }
 
 /**
  * Shared chrome for workspace pages (Agents, MCP servers, Users, Triggers):
- * the glass page header — a quiet intro line over the large title, with
+ * the glass page header — an optional quiet intro line over the large title, with
  * search and the primary action on the right — then a toolbar row (tabs,
  * view toggles) and the scrollable content.
  */
@@ -41,6 +45,7 @@ export function WorkspacePage({
 	actions,
 	headerRight,
 	fillHeight = false,
+	column = false,
 	children,
 }: WorkspacePageProps) {
 	return (
@@ -54,15 +59,18 @@ export function WorkspacePage({
 			<PageContainer
 				className={cn(
 					"px-4 pt-7 pb-8 sm:px-7",
+					column && "max-w-[960px] pt-12 @min-screen-xl/layout:max-w-[960px]",
 					fillHeight && "flex min-h-0 flex-1 flex-col",
 				)}
 			>
 				{/* pl-12 below md leaves room for the floating sidebar trigger */}
 				<header className="flex shrink-0 flex-wrap items-end gap-4 pl-12 md:pl-0">
 					<div className="flex min-w-0 flex-[1_1_380px] flex-col gap-2.5">
-						<p className="max-w-[640px] text-lg leading-6 text-muted-foreground text-pretty">
-							{intro}
-						</p>
+						{intro && (
+							<p className="max-w-[640px] text-lg leading-6 text-muted-foreground text-pretty">
+								{intro}
+							</p>
+						)}
 						<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground">
 							{title}
 						</h1>
@@ -86,11 +94,11 @@ export function WorkspacePage({
 					</div>
 				)}
 				<div
-					className={
-						fillHeight
-							? "mt-[22px] flex min-h-0 flex-1 flex-col"
-							: "mt-[22px]"
-					}
+					className={cn(
+						// The reading column breathes more below its title.
+						column ? "mt-12" : "mt-[22px]",
+						fillHeight && "flex min-h-0 flex-1 flex-col",
+					)}
 				>
 					{children}
 				</div>

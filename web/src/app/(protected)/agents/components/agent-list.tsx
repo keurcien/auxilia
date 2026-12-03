@@ -1,28 +1,85 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
-import { Archive, ArrowRight, Plus, Search, Users, Zap } from "lucide-react";
-import { Agent } from "@/types/agents";
-import AgentCard from "@/app/(protected)/agents/components/agent-card";
-import AgentTable from "@/app/(protected)/agents/components/agent-table";
-import type { ViewMode } from "@/components/ui/view-toggle";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
+import Image from "next/image";
+import { ListFilter, Plus, Search, X, Zap } from "lucide-react";
+import { Agent, AgentPermission } from "@/types/agents";
+import AgentTable, {
+	AgentTableHeader,
+} from "@/app/(protected)/agents/components/agent-table";
+import {
+	AgentFilterMenu,
+	type FilterFacet,
+	type FilterOption,
+} from "@/app/(protected)/agents/components/agent-filter-menu";
+import { useQueryParamState } from "@/hooks/use-query-param-state";
 import * as agentsApi from "@/lib/api/resources/agents";
 import { useAgentsStore } from "@/stores/agents-store";
+import { useMcpServersStore } from "@/stores/mcp-servers-store";
+import { useUserStore } from "@/stores/user-store";
 
-type View = "available" | "all" | "archived";
+// The filter menus, in toolbar order. Each reads one or more values off an
+// agent; a menu keeps the agents carrying any of its selected values.
+type FacetKey = "tools" | "tag" | "owner" | "access" | "archived";
+const FACETS: { key: FacetKey; label: string }[] = [
+	{ key: "tools", label: "MCP server" },
+	{ key: "tag", label: "Tag" },
+	{ key: "owner", label: "Owner" },
+	{ key: "access", label: "Access" },
+	{ key: "archived", label: "Archived" },
+];
 
-// Agents with no tag are collected under this trailing pseudo-group.
-const NO_TAG_ID = "__none__";
+// Archived agents stay out of the list until the Archived filter asks for
+// them: with nothing picked, that filter behaves as if "No" were.
+const ARCHIVED_DEFAULT = ["no"];
 
-// How many cards a section shows before "See all" reveals the rest. The 8th
-// grid cell holds an inline "See all" tile, so a collapsed section fills two
-// clean rows on the 4-column grid.
-const SECTION_CAP = 7;
+// Stands for "no tag" / "no access" in the URL and the menus.
+const NONE = "none";
 
-interface AgentGroup {
-	id: string;
-	label: string;
-	items: Agent[];
+const ACCESS_ORDER: (AgentPermission | typeof NONE)[] = [
+	"owner",
+	"admin",
+	"editor",
+	"member",
+	NONE,
+];
+const ACCESS_LABELS: Record<AgentPermission | typeof NONE, string> = {
+	owner: "Owner",
+	admin: "Admin",
+	editor: "Can edit",
+	member: "Can use",
+	none: "No access",
+};
+
+const DEFAULT_MCP_ICON =
+	"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png";
+
+function facetValues(agent: Agent, facet: FacetKey): string[] {
+	switch (facet) {
+		case "tools":
+			return (agent.mcpServers ?? []).map((s) => s.mcpServerId);
+		case "tag":
+			return [agent.tag?.id ?? NONE];
+		case "owner":
+			return [agent.ownerId];
+		case "access":
+			return [agent.currentUserPermission ?? NONE];
+		case "archived":
+			return [agent.isArchived ? "yes" : "no"];
+	}
+}
+
+/** Comma-separated values in one query param, so a filtered list can be
+ * shared as a link. */
+function useListParam(key: string): [string[], (values: string[]) => void] {
+	const [raw, setRaw] = useQueryParamState(key);
+	const values = useMemo(() => (raw ? raw.split(",") : []), [raw]);
+	return [
+		values,
+		(next) => {
+			setRaw(next.join(","));
+		},
+	];
 }
 
 function EmptyState({
@@ -63,130 +120,31 @@ function EmptyState({
 	);
 }
 
-function AgentSection({
-	label,
-	agents,
-	archived,
-	onRemoved,
-	storageKey,
-}: {
-	label: string;
-	agents: Agent[];
-	archived?: boolean;
-	onRemoved?: (agentId: string) => void;
-	storageKey: string;
-}) {
-	// Sections only mount client-side, after AgentList's fetch resolves (it
-	// renders null while loading), so reading localStorage in the initializer is
-	// safe — there's no server render to mismatch against.
-	const [expanded, setExpanded] = useState(() => {
-		try {
-			return localStorage.getItem(storageKey) === "1";
-		} catch {
-			// localStorage unavailable (e.g. private mode) — default to collapsed.
-			return false;
-		}
-	});
-
-	const toggle = () => {
-		setExpanded((v) => {
-			const next = !v;
-			try {
-				localStorage.setItem(storageKey, next ? "1" : "0");
-			} catch {
-				// Ignore persistence failures; the toggle still works in-session.
-			}
-			return next;
-		});
-	};
-
-	const hasMore = agents.length > SECTION_CAP;
-	const shown = expanded ? agents : agents.slice(0, SECTION_CAP);
-
-	return (
-		<section className="mb-8 last:mb-0 animate-in fade-in duration-300">
-			<div className="mb-3 flex items-center gap-2.5 px-1">
-				<h2 className="whitespace-nowrap text-lg font-semibold leading-6 tracking-[-0.01em] text-foreground">
-					{label}
-				</h2>
-				<span className="rounded-full bg-ink/80 px-[9px] py-[3px] text-xs font-medium text-white dark:bg-white/15">
-					{agents.length}
-				</span>
-				{hasMore && expanded && (
-					<button
-						onClick={toggle}
-						className="ml-auto flex cursor-pointer items-center gap-1 whitespace-nowrap text-sm font-medium text-petrol transition-opacity hover:opacity-80 dark:text-panel-terminal"
-					>
-						Show less
-						<ArrowRight className="size-3.5 -rotate-90" />
-					</button>
-				)}
-			</div>
-
-			<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-				{shown.map((agent, i) => (
-					<div
-						key={agent.id}
-						className="h-full animate-in fade-in slide-in-from-bottom-3 duration-400"
-						style={{ animationDelay: `${i * 40}ms`, animationFillMode: "both" }}
-					>
-						<AgentCard agent={agent} archived={archived} onRemoved={onRemoved} />
-					</div>
-				))}
-				{hasMore && !expanded && (
-					<button
-						onClick={toggle}
-						className="group flex h-full min-h-[120px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-3xl border border-dashed border-foreground/25 bg-white/35 text-foreground transition-colors duration-150 hover:bg-white/60 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]"
-					>
-						<span className="flex items-center gap-1 text-[15px] font-semibold">
-							See all
-							<ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-						</span>
-						<span className="text-[13px] text-muted-foreground">
-							+{agents.length - SECTION_CAP} more
-						</span>
-					</button>
-				)}
-			</div>
-		</section>
-	);
-}
-
 interface AgentListProps {
-	view: View;
-	/** Table (design 7a) or the tag-grouped card grid. */
-	mode: ViewMode;
 	search: string;
+	onSearchChange: (value: string) => void;
 	onClearSearch?: () => void;
 	onCreateAgent?: () => void;
 }
 
 export default function AgentList({
-	view,
-	mode,
 	search,
+	onSearchChange,
 	onClearSearch,
 	onCreateAgent,
 }: AgentListProps) {
-	const archived = view === "archived";
-	// Live views read the shared store (already fetched by the sidebar), so
-	// visiting the page never re-requests the list. Archived agents aren't in
-	// the store; that view keeps its own fetch.
+	// Live agents come from the shared store (already fetched by the
+	// sidebar); archived ones aren't in it, so the page fetches them once,
+	// for the Archived filter to bring in.
 	const storeAgents = useAgentsStore((state) => state.agents);
 	const storeReady = useAgentsStore((state) => state.isInitialized);
 	const fetchAgents = useAgentsStore((state) => state.fetchAgents);
 	const removeAgent = useAgentsStore((state) => state.removeAgent);
 	const [archivedAgents, setArchivedAgents] = useState<Agent[]>([]);
-	// The parent keys AgentList by active/archived, so entering the Archived
-	// view mounts a fresh instance: this starts true and flips false once the
-	// fetch resolves (the pre-store behavior, unchanged).
 	const [archivedLoading, setArchivedLoading] = useState(true);
 
 	useEffect(() => {
-		if (!archived) {
-			fetchAgents().catch(console.error);
-			return;
-		}
+		fetchAgents().catch(console.error);
 		agentsApi
 			.listArchivedAgents()
 			.then((agents) => {
@@ -196,166 +154,354 @@ export default function AgentList({
 			.finally(() => {
 				setArchivedLoading(false);
 			});
-	}, [archived, fetchAgents]);
+	}, [fetchAgents]);
 
-	const agents = archived ? archivedAgents : storeAgents;
-	const isLoading = archived ? archivedLoading : !storeReady;
+	const agents = useMemo(
+		() => [...storeAgents, ...archivedAgents],
+		[storeAgents, archivedAgents],
+	);
+	const isLoading = !storeReady || archivedLoading;
 
 	const handleRemoved = (agentId: string) => {
-		if (archived) {
-			// The store action (restore / permanent delete) already reconciled the
-			// live list; only this page-local archived list needs the row gone.
+		if (archivedAgents.some((a) => a.id === agentId)) {
+			// Restore / permanent delete already reconciled the store's live
+			// list; only the page-local archived list needs the row gone.
 			setArchivedAgents((prev) => prev.filter((a) => a.id !== agentId));
 			return;
 		}
 		removeAgent(agentId);
 	};
 
-	const matches = useMemo(() => {
-		if (!search) return agents;
+	const mcpServers = useMcpServersStore((state) => state.mcpServers);
+	const currentUserId = useUserStore((state) => state.user?.id);
+	const [tools, setTools] = useListParam("tools");
+	const [tags, setTags] = useListParam("tag");
+	const [owners, setOwners] = useListParam("owner");
+	const [access, setAccess] = useListParam("access");
+	const [archived, setArchived] = useListParam("archived");
+	const filters: Record<FacetKey, [string[], (values: string[]) => void]> = {
+		tools: [tools, setTools],
+		tag: [tags, setTags],
+		owner: [owners, setOwners],
+		access: [access, setAccess],
+		archived: [archived, setArchived],
+	};
+	const filtering = FACETS.some(({ key }) => filters[key][0].length > 0);
+	const clearFilters = () => {
+		for (const { key } of FACETS) filters[key][1]([]);
+	};
+
+	// What the search allows, before the filter menus.
+	const scope = useMemo(() => {
 		const query = search.toLowerCase();
+		if (!query) return agents;
 		return agents.filter((agent) => agent.name.toLowerCase().includes(query));
 	}, [agents, search]);
 
-	// "Available to you" narrows to agents the user can actually use; "All" and
-	// "Archived" show everything the fetch returned.
-	const visible = useMemo(
-		() =>
-			view === "available"
-				? matches.filter((a) => a.currentUserPermission)
-				: matches,
-		[matches, view],
-	);
+	const selected: Record<FacetKey, string[]> = {
+		tools,
+		tag: tags,
+		owner: owners,
+		access,
+		archived: archived.length > 0 ? archived : ARCHIVED_DEFAULT,
+	};
+	const passes = (agent: Agent, except?: FacetKey) =>
+		FACETS.every(({ key }) => {
+			if (key === except || selected[key].length === 0) return true;
+			return facetValues(agent, key).some((v) => selected[key].includes(v));
+		});
 
-	// Group by tag (each agent has at most one, so every agent appears exactly
-	// once). Untagged agents fall into the trailing "Others" group. Tags are
-	// sorted alphabetically to match the backend ordering.
-	const groups = useMemo<AgentGroup[]>(() => {
-		const byTag = new Map<string, AgentGroup>();
-		const untagged: Agent[] = [];
-		for (const agent of visible) {
-			const tag = agent.tag;
-			if (!tag) {
-				untagged.push(agent);
-				continue;
-			}
-			const existing = byTag.get(tag.id);
-			if (existing) {
-				existing.items.push(agent);
-			} else {
-				byTag.set(tag.id, {
-					id: tag.id,
-					label: tag.name,
-					items: [agent],
-				});
+	const visible = scope.filter((agent) => passes(agent));
+	// The denominator: the agents the Archived filter lets in.
+	const inView = agents.filter((agent) =>
+		selected.archived.includes(facetValues(agent, "archived")[0]),
+	).length;
+
+	// Each menu lists the values found in scope, counted with the other menus
+	// applied, so a count says what picking it would show.
+	const optionsFor = (facet: FacetKey): FilterOption[] => {
+		const counts = new Map<string, number>();
+		for (const agent of scope) {
+			for (const value of facetValues(agent, facet)) {
+				if (!counts.has(value)) counts.set(value, 0);
 			}
 		}
-		const ordered = [...byTag.values()].sort((a, b) =>
-			a.label.localeCompare(b.label),
+		const always = facet === "archived" ? ["yes", "no"] : [];
+		for (const value of [...always, ...filters[facet][0]]) {
+			if (!counts.has(value)) counts.set(value, 0);
+		}
+		for (const agent of scope) {
+			if (!passes(agent, facet)) continue;
+			for (const value of new Set(facetValues(agent, facet))) {
+				counts.set(value, (counts.get(value) ?? 0) + 1);
+			}
+		}
+		const options = [...counts].map(([value, count]) => ({
+			value,
+			count,
+			...describe(facet, value),
+		}));
+		if (facet === "archived") {
+			return options.sort((a) => (a.value === "yes" ? -1 : 1));
+		}
+		if (facet === "access") {
+			return options.sort(
+				(a, b) =>
+					ACCESS_ORDER.indexOf(a.value as AgentPermission) -
+					ACCESS_ORDER.indexOf(b.value as AgentPermission),
+			);
+		}
+		// "You" and "No tag" lead; the rest alphabetically.
+		const lead =
+			facet === "owner" ? currentUserId : facet === "tag" ? NONE : null;
+		return options.sort((a, b) =>
+			a.value === lead
+				? -1
+				: b.value === lead
+					? 1
+					: a.label.localeCompare(b.label),
 		);
-		if (untagged.length > 0) {
-			ordered.push({
-				id: NO_TAG_ID,
-				label: "Others",
-				items: untagged,
-			});
+	};
+
+	const describe = (
+		facet: FacetKey,
+		value: string,
+	): { label: string; icon?: ReactNode } => {
+		switch (facet) {
+			case "tools": {
+				const server = mcpServers.find((m) => m.id === value);
+				return {
+					label: server?.name ?? "Unknown server",
+					icon: (
+						<span className="flex size-6 shrink-0 items-center justify-center rounded-[7px] bg-white ring-1 ring-black/[0.06] dark:bg-white/90">
+							<Image
+								unoptimized
+								width={13}
+								height={13}
+								src={server?.iconUrl || DEFAULT_MCP_ICON}
+								alt=""
+								className="object-contain"
+							/>
+						</span>
+					),
+				};
+			}
+			case "tag":
+				return {
+					label:
+						value === NONE
+							? "No tag"
+							: (agents.find((a) => a.tag?.id === value)?.tag?.name ??
+								"Unknown tag"),
+				};
+			case "owner": {
+				if (value === currentUserId) return { label: "You" };
+				const owner = agents.find((a) => a.ownerId === value)?.owner;
+				return { label: owner?.name || owner?.email || "Unknown" };
+			}
+			case "access":
+				return {
+					label: ACCESS_LABELS[value as AgentPermission | typeof NONE] ?? value,
+				};
+			case "archived":
+				return { label: value === "yes" ? "Yes" : "No" };
 		}
-		return ordered;
-	}, [visible]);
+	};
 
 	if (isLoading) return null;
 
-	// Empty archived view.
-	if (archived && agents.length === 0) {
-		return (
-			<EmptyState
-				icon={<Archive className="size-[22px] text-[#4CA882]" />}
-				title="No archived agents"
-				subtitle="Agents you archive show up here, where they can be restored or deleted permanently."
-			/>
-		);
-	}
+	const facet = (key: FacetKey): FilterFacet => ({
+		key,
+		label: FACETS.find((f) => f.key === key)?.label ?? key,
+		options: optionsFor(key),
+		selected: filters[key][0],
+		onChange: filters[key][1],
+	});
 
-	// Empty workspace — no agents at all.
-	if (agents.length === 0) {
+	// What a filter in use reads as under the search: MCP servers as their
+	// icons (quicker to scan than names), the rest as names joined.
+	const filterValue = (key: FacetKey): ReactNode => {
+		const values = filters[key][0];
+		if (key !== "tools") {
+			return values.map((value) => describe(key, value).label).join(", ");
+		}
 		return (
-			<EmptyState
-				icon={<Zap className="size-[22px] text-[#4CA882]" />}
-				title="Create your first agent"
-				subtitle="Agents help your team automate tasks and access your data tools."
-				action={
-					onCreateAgent
-						? {
-								label: "Create an agent",
-								icon: <Plus className="size-[15px] text-[#4CA882]" />,
-								onClick: onCreateAgent,
-							}
-						: undefined
-				}
-			/>
+			<span className="flex items-center gap-2">
+				{values.map((value) => {
+					const server = mcpServers.find((m) => m.id === value);
+					return (
+						<Image
+							key={value}
+							unoptimized
+							width={16}
+							height={16}
+							src={server?.iconUrl || DEFAULT_MCP_ICON}
+							alt={server?.name ?? "Unknown server"}
+							title={server?.name}
+							className="size-4 shrink-0 object-contain"
+						/>
+					);
+				})}
+			</span>
 		);
-	}
+	};
 
-	// Search returned nothing the current view can show.
-	if (search && visible.length === 0) {
-		return (
-			<EmptyState
-				icon={<Search className="size-[22px] text-[#4CA882]" />}
-				title="No agents found"
-				subtitle="Try adjusting your search to find what you're looking for."
-				action={
-					onClearSearch
-						? {
-								label: "Clear search",
-								icon: <Search className="size-[15px] text-[#4CA882]" />,
-								onClick: onClearSearch,
-							}
-						: undefined
-				}
-			/>
-		);
-	}
+	// One entry per filter in use; the x clears that filter.
+	const activeFilters = FACETS.filter(
+		({ key }) => filters[key][0].length > 0,
+	).map(({ key, label }) => ({
+		id: key,
+		label,
+		value: filterValue(key),
+		title: filters[key][0]
+			.map((value) => describe(key, value).label)
+			.join(", "),
+		remove: () => {
+			filters[key][1]([]);
+		},
+	}));
 
-	// "Available to you" is empty even though the workspace has agents.
-	if (view === "available" && visible.length === 0) {
-		return (
-			<EmptyState
-				icon={<Users className="size-[22px] text-[#4CA882]" />}
-				title="Nothing shared with you yet"
-				subtitle="Ask a workspace admin or an agent's owner to give you access — or switch to All to browse everything in your workspace."
-			/>
-		);
-	}
+	// No live agents, and nothing asked for archived ones.
+	const workspaceEmpty = inView === 0 && !filtering && !search;
 
-	if (mode === "table") {
-		// min-h-0 flex chain: lets the table body cap at the remaining page
-		// height (WorkspacePage fillHeight) and scroll internally.
-		return (
-			<div className="flex min-h-0 w-full flex-1 flex-col animate-in fade-in duration-300">
-				<AgentTable
-					agents={visible}
-					archived={archived}
-					onRemoved={handleRemoved}
+	const body = () => {
+		if (workspaceEmpty) {
+			return (
+				<EmptyState
+					icon={<Zap className="size-[22px] text-[#4CA882]" />}
+					title="Create your first agent"
+					subtitle="Agents help your team automate tasks and access your data tools."
+					action={
+						onCreateAgent
+							? {
+									label: "Create an agent",
+									icon: <Plus className="size-[15px] text-[#4CA882]" />,
+									onClick: onCreateAgent,
+								}
+							: undefined
+					}
 				/>
+			);
+		}
+
+		// The filter menus leave nothing.
+		if (filtering && visible.length === 0) {
+			return (
+				<EmptyState
+					icon={<ListFilter className="size-[22px] text-[#4CA882]" />}
+					title="No agents match these filters"
+					subtitle="Remove a filter, or clear them all to see every agent again."
+					action={{
+						label: "Clear filters",
+						icon: <ListFilter className="size-[15px] text-[#4CA882]" />,
+						onClick: clearFilters,
+					}}
+				/>
+			);
+		}
+
+		// Search returned nothing the current view can show.
+		if (search && visible.length === 0) {
+			return (
+				<EmptyState
+					icon={<Search className="size-[22px] text-[#4CA882]" />}
+					title="No agents found"
+					subtitle="Try adjusting your search to find what you're looking for."
+					action={
+						onClearSearch
+							? {
+									label: "Clear search",
+									icon: <Search className="size-[15px] text-[#4CA882]" />,
+									onClick: onClearSearch,
+								}
+							: undefined
+					}
+				/>
+			);
+		}
+
+		return (
+			<div className="w-full animate-in fade-in duration-300">
+				<AgentTable agents={visible} onRemoved={handleRemoved} />
 			</div>
 		);
-	}
+	};
+
+	// One underline across the column: the search, with Filter riding on its
+	// right end. Under it, a single line of what the filters keep.
+	const toolbar = (
+		<div className="mb-16 flex flex-col gap-3">
+			<div className="group/search flex items-center gap-5 border-b-[1.5px] border-foreground/15 transition-colors dark:border-white/20 focus-within:border-petrol dark:focus-within:border-panel-terminal">
+				<label className="flex h-12 min-w-0 flex-1 cursor-text items-center gap-3 text-muted-foreground group-focus-within/search:text-petrol dark:group-focus-within/search:text-panel-terminal">
+					<Search className="size-[18px] shrink-0" />
+					<input
+						type="search"
+						aria-label="Search agents"
+						placeholder="Search agents"
+						value={search}
+						onChange={(event) => {
+							onSearchChange(event.target.value);
+						}}
+						className="h-full min-w-0 flex-1 bg-transparent text-lg text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+					/>
+				</label>
+				{!workspaceEmpty && (
+					<AgentFilterMenu facets={FACETS.map(({ key }) => facet(key))} />
+				)}
+			</div>
+			{/* Always laid out at one line's height, empty when nothing narrows
+			    the list, so a filter never moves the table. */}
+			<div className="flex h-[22px] items-center gap-6 text-[13.5px]">
+				{(filtering || search) && (
+					<>
+						<span className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
+							{activeFilters.map((filter, i) => (
+								<span
+									key={filter.id}
+									className="flex min-w-0 items-center gap-3"
+								>
+									{i > 0 && (
+										<span aria-hidden className="text-ring">
+											·
+										</span>
+									)}
+									<span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-muted-foreground">
+										{filter.label}
+										<span
+											title={filter.title}
+											className="flex min-w-0 items-center truncate font-semibold text-petrol dark:text-panel-terminal"
+										>
+											{filter.value}
+										</span>
+										<button
+											type="button"
+											aria-label={`Clear ${filter.label} filter`}
+											onClick={filter.remove}
+											className="flex size-[22px] shrink-0 cursor-pointer items-center justify-center rounded-full text-petrol transition-colors hover:bg-petrol-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 dark:text-panel-terminal dark:hover:bg-white/10"
+										>
+											<X className="size-3.5" />
+										</button>
+									</span>
+								</span>
+							))}
+						</span>
+						<span
+							aria-live="polite"
+							className="shrink-0 tabular-nums text-[13px] text-muted-foreground"
+						>
+							{visible.length} of {inView} agents
+						</span>
+					</>
+				)}
+			</div>
+		</div>
+	);
 
 	return (
-		<div className="w-full animate-in fade-in duration-300">
-			{groups.map((group) => (
-				<AgentSection
-					// Key by view too: the expanded state is read from localStorage in
-					// a useState initializer, so the section must remount when the
-					// view (and thus its storage key) changes.
-					key={`${view}:${group.id}`}
-					label={group.label}
-					agents={group.items}
-					archived={archived}
-					onRemoved={handleRemoved}
-					storageKey={`agents:section:${view}:${group.id}:expanded`}
-				/>
-			))}
+		<div className="w-full">
+			{toolbar}
+			{!workspaceEmpty && <AgentTableHeader />}
+			{body()}
 		</div>
 	);
 }
