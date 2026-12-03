@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Search, X } from "lucide-react";
 import { FilterMenu, type FilterFacet } from "@/components/ui/filter-menu";
+import { WorkspaceTopBarButton } from "@/components/layout/workspace-page";
 import type { ActiveFilter } from "@/hooks/use-faceted-filter";
 
 interface ListToolbarProps {
@@ -98,7 +99,7 @@ export function ListToolbar({
 }
 
 /** A workspace list's empty state: a round figure, a title, a line, and an
- * optional pill action. */
+ * optional action. */
 export function ListEmptyState({
 	icon,
 	title,
@@ -125,13 +126,14 @@ export function ListEmptyState({
 			</div>
 
 			{action && (
-				<button
+				// The page header's own "New …" action: words, no container.
+				<WorkspaceTopBarButton
 					onClick={action.onClick}
-					className="flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-raised px-5 text-sm font-medium text-foreground shadow-pill transition-transform active:scale-[0.98] [&_svg]:size-[15px] [&_svg]:text-current"
+					className="text-base [&_svg]:size-4 [&_svg]:text-current"
 				>
 					{action.icon}
 					{action.label}
-				</button>
+				</WorkspaceTopBarButton>
 			)}
 		</div>
 	);

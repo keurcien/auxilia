@@ -1,12 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Plug, Plus, Search, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
-import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { ListEmptyState, ListToolbar } from "@/components/layout/list-toolbar";
+import {
+	AgentStack,
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowActions,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import ResourceInUseDialog from "@/components/resource-in-use-dialog";
 import { useDeleteMcpServer } from "@/hooks/use-delete-mcp-server";
@@ -20,8 +28,6 @@ import { authTypeLabel } from "./auth-type-badge";
 import { ServerIconTile } from "./server-icon-tile";
 import { useConnectionTest } from "../lib/use-connection-test";
 
-const MAX_AGENTS = 3;
-
 // The agents list's language: rows straight on the page, split by
 // hairlines, no card.
 const GRID =
@@ -32,23 +38,13 @@ function endpointLabel(url: string): string {
 	return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
-/** The column labels: quiet, no box, on the rows' own grid. Kept outside
- * the rows so they stay put while the search leaves none. */
-function MCPServerListHeader() {
-	return (
-		<div
-			aria-hidden
-			className={cn(GRID, "pb-2.5 text-[12.5px] text-muted-foreground")}
-		>
-			{/* Indented past the icon (38) and its gap (14), over the names. */}
-			<span className="pl-[52px]">Server</span>
-			<span className="hidden md:block">Endpoint</span>
-			<span className="hidden md:block">Auth</span>
-			<span className="hidden md:block">Agents</span>
-			<span />
-		</div>
-	);
-}
+const COLUMNS: ListColumn[] = [
+	{ label: "Server" },
+	{ label: "Endpoint", wide: true },
+	{ label: "Auth", wide: true },
+	{ label: "Agents", wide: true },
+	{},
+];
 
 interface MCPServerListProps {
 	search: string;
@@ -213,7 +209,7 @@ export default function MCPServerList({
 		}
 
 		return (
-			<ul className="mb-4 flex w-full flex-col divide-y divide-hover border-y border-hover animate-in fade-in duration-300 dark:divide-white/5 dark:border-white/5">
+			<ListRows>
 				{visible.map((server) => (
 					<li key={server.id}>
 						<MCPServerRow
@@ -228,7 +224,7 @@ export default function MCPServerList({
 						/>
 					</li>
 				))}
-			</ul>
+			</ListRows>
 		);
 	};
 
@@ -262,7 +258,10 @@ export default function MCPServerList({
 					{actionError}
 				</p>
 			)}
-			{!workspaceEmpty && <MCPServerListHeader />}
+			{!workspaceEmpty && (
+				// Indented past the icon (38) and its gap (14), over the names.
+				<ListHeader grid={GRID} columns={COLUMNS} indent={52} />
+			)}
 			{body()}
 		</div>
 	);
@@ -284,69 +283,30 @@ function MCPServerRow({
 	onDelete: () => void;
 }) {
 	const router = useRouter();
-	const agentNames = agents.map((a) => a.name).join(", ");
 
 	return (
-		<div className={cn(GRID, "group relative py-3")}>
-			<Link
-				href={`/mcp-servers/${server.id}`}
-				aria-label={server.name}
-				className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-petrol/40"
+		<ListRow grid={GRID} label={server.name} href={`/mcp-servers/${server.id}`}>
+			<ListRowLead
+				figure={<ServerIconTile iconUrl={server.iconUrl} name="" size={38} />}
+				title={server.name}
+				subtitle={server.description}
 			/>
 
-			{/* Who it is */}
-			<span className="pointer-events-none flex min-w-0 items-center gap-3.5">
-				<ServerIconTile iconUrl={server.iconUrl} name="" size={38} />
-				<span className="min-w-0">
-					<span className="block truncate text-[15px] font-semibold tracking-[-0.01em] text-foreground transition-colors group-hover:text-petrol dark:group-hover:text-panel-terminal">
-						{server.name}
-					</span>
-					{server.description && (
-						<span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-							{server.description}
-						</span>
-					)}
-				</span>
-			</span>
-
 			{/* Where it lives */}
-			<span
-				title={server.url}
-				className="pointer-events-none hidden truncate text-[13px] text-muted-foreground md:block"
-			>
+			<ListCell title={server.url} className="text-[13px]">
 				{endpointLabel(server.url)}
-			</span>
+			</ListCell>
 
 			{/* How it authenticates */}
-			<span className="pointer-events-none hidden truncate text-[13.5px] text-muted-foreground md:block">
-				{authTypeLabel(server.authType)}
-			</span>
+			<ListCell>{authTypeLabel(server.authType)}</ListCell>
 
 			{/* The agents using it */}
-			<span className="pointer-events-none hidden min-w-0 items-center md:flex">
-				{agents.length > 0 && (
-					<span
-						role="img"
-						aria-label={`Agents: ${agentNames}`}
-						title={agentNames}
-						className="flex items-center"
-					>
-						{agents.slice(0, MAX_AGENTS).map((agent, i) => (
-							<span key={agent.id} className={i > 0 ? "-ml-2 flex" : "flex"}>
-								<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
-							</span>
-						))}
-						{agents.length > MAX_AGENTS && (
-							<span className="ml-1 tabular-nums text-[12.5px] text-muted-foreground">
-								+{agents.length - MAX_AGENTS}
-							</span>
-						)}
-					</span>
-				)}
+			<span className="hidden min-w-0 items-center md:flex">
+				<AgentStack agents={agents} label="Agents" />
 			</span>
 
 			{/* What you can do with it */}
-			<span className="relative flex items-center justify-end gap-1">
+			<ListRowActions>
 				<TestButton server={server} />
 				<DropdownMenu
 					items={[
@@ -363,8 +323,8 @@ function MCPServerRow({
 						{ label: "Delete server", destructive: true, onClick: onDelete },
 					]}
 				/>
-			</span>
-		</div>
+			</ListRowActions>
+		</ListRow>
 	);
 }
 

@@ -17,6 +17,8 @@ interface WorkspacePageProps {
 	title: string;
 	/** Quiet line above the title; omit for none. */
 	intro?: string;
+	/** Quiet line under the title, saying what the page is for. */
+	description?: string;
 	search?: WorkspaceSearch;
 	/** Primary action(s) beside the search — use WorkspaceTopBarButton */
 	actions?: React.ReactNode;
@@ -41,6 +43,7 @@ interface WorkspacePageProps {
 export function WorkspacePage({
 	title,
 	intro,
+	description,
 	search,
 	actions,
 	headerRight,
@@ -74,8 +77,19 @@ export function WorkspacePage({
 						<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground">
 							{title}
 						</h1>
+						{description && (
+							<p className="max-w-[640px] text-lg leading-6 text-muted-foreground text-pretty">
+								{description}
+							</p>
+						)}
 					</div>
-					<div className="flex flex-wrap items-center gap-2.5">
+					<div
+						className={cn(
+							"flex flex-wrap items-center gap-2.5",
+							// Sit on the title's line, not between it and the description.
+							description && "min-h-12 self-start",
+						)}
+					>
 						{search && (
 							<SearchBar
 								placeholder={search.placeholder}

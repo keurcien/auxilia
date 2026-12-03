@@ -10,10 +10,17 @@ import { useUserStore } from "@/stores/user-store";
 import ArchivedAgentDialog from "@/app/(protected)/agents/components/archived-agent-dialog";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
-import { cn } from "@/lib/utils";
+import {
+	AgentStack,
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
 
 const MAX_SERVER_ICONS = 3;
-const MAX_SUBAGENTS = 3;
 
 const DEFAULT_MCP_ICON =
 	"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png";
@@ -23,23 +30,18 @@ const DEFAULT_MCP_ICON =
 const GRID =
 	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_104px_104px_80px_128px_16px]";
 
-/** The column labels: quiet, no box, on the rows' own grid. Kept outside
- * the table so they stay put while the filters leave no rows. */
+const COLUMNS: ListColumn[] = [
+	{ label: "Agent" },
+	{ label: "Tag", wide: true },
+	{ label: "MCP servers", wide: true },
+	{ label: "Subagents", wide: true },
+	{ label: "Owner", wide: true },
+	{},
+];
+
+/** The column labels, indented past the avatar (40) and its gap (14). */
 export function AgentTableHeader() {
-	return (
-		<div
-			aria-hidden
-			className={cn(GRID, "pb-2.5 text-[12.5px] text-muted-foreground")}
-		>
-			{/* Indented past the avatar (40) and its gap (14), over the names. */}
-			<span className="pl-[54px]">Agent</span>
-			<span className="hidden md:block">Tag</span>
-			<span className="hidden md:block">MCP servers</span>
-			<span className="hidden md:block">Subagents</span>
-			<span className="hidden md:block">Owner</span>
-			<span />
-		</div>
-	);
+	return <ListHeader grid={GRID} columns={COLUMNS} indent={54} />;
 }
 
 interface AgentTableProps {
@@ -89,7 +91,7 @@ export default function AgentTable({ agents, onRemoved }: AgentTableProps) {
 
 	return (
 		<>
-			<ul className="mb-4 flex flex-col divide-y divide-hover border-y border-hover dark:divide-white/5 dark:border-white/5">
+			<ListRows>
 				{agents.map((agent) => (
 					<li key={agent.id}>
 						<AgentRow
@@ -103,7 +105,7 @@ export default function AgentTable({ agents, onRemoved }: AgentTableProps) {
 						/>
 					</li>
 				))}
-			</ul>
+			</ListRows>
 
 			{archivedAgent && (
 				<ArchivedAgentDialog
@@ -138,51 +140,22 @@ function AgentRow({
 	isMine: boolean;
 	onOpen: () => void;
 }) {
-	const subagents = agent.subagents ?? [];
 	const ownerName = isMine
 		? "You"
 		: agent.owner?.name || agent.owner?.email || "Unknown";
 
 	return (
-		<button
-			type="button"
-			onClick={onOpen}
-			className={cn(
-				GRID,
-				"group w-full cursor-pointer py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-petrol/40",
-			)}
-		>
-			{/* Who it is */}
-			<span className="flex min-w-0 items-center gap-3.5">
-				<AgentAvatar color={agent.color} emoji={agent.emoji} size={40} />
-				<span className="min-w-0">
-					<span
-						className={cn(
-							"block truncate text-[15px] font-semibold tracking-[-0.01em] transition-colors",
-							locked || agent.isArchived
-								? "text-muted-foreground"
-								: "text-foreground group-hover:text-petrol dark:group-hover:text-panel-terminal",
-						)}
-					>
-						{agent.name}
-						{agent.isArchived && (
-							<span className="ml-2 text-[12.5px] font-normal tracking-normal text-muted-foreground">
-								Archived
-							</span>
-						)}
-					</span>
-					{agent.description && (
-						<span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
-							{agent.description}
-						</span>
-					)}
-				</span>
-			</span>
+		<ListRow grid={GRID} label={agent.name} onOpen={onOpen}>
+			<ListRowLead
+				figure={<AgentAvatar color={agent.color} emoji={agent.emoji} size={40} />}
+				title={agent.name}
+				meta={agent.isArchived ? "Archived" : undefined}
+				subtitle={agent.description}
+				muted={locked || agent.isArchived}
+			/>
 
 			{/* Its gallery section */}
-			<span className="hidden truncate text-[13.5px] text-muted-foreground md:block">
-				{agent.tag?.name}
-			</span>
+			<ListCell>{agent.tag?.name}</ListCell>
 
 			{/* The MCP servers it connects to */}
 			<span className="hidden min-w-0 items-center md:flex">
@@ -215,31 +188,11 @@ function AgentRow({
 
 			{/* The agents it hands work to */}
 			<span className="hidden min-w-0 items-center md:flex">
-				{subagents.length > 0 && (
-					<span
-						role="img"
-						aria-label={`Subagents: ${subagents.map((s) => s.name).join(", ")}`}
-						title={subagents.map((s) => s.name).join(", ")}
-						className="flex items-center"
-					>
-						{subagents.slice(0, MAX_SUBAGENTS).map((sub, i) => (
-							<span key={sub.id} className={i > 0 ? "-ml-2 flex" : "flex"}>
-								<AgentAvatar color={sub.color} emoji={sub.emoji} size="xs" />
-							</span>
-						))}
-						{subagents.length > MAX_SUBAGENTS && (
-							<span className="ml-1 tabular-nums text-[12.5px] text-muted-foreground">
-								+{subagents.length - MAX_SUBAGENTS}
-							</span>
-						)}
-					</span>
-				)}
+				<AgentStack agents={agent.subagents ?? []} label="Subagents" />
 			</span>
 
 			{/* Whose it is (a lock at the end says when you can't open it) */}
-			<span className="hidden truncate text-[13.5px] text-muted-foreground md:block">
-				{ownerName}
-			</span>
+			<ListCell>{ownerName}</ListCell>
 
 			{locked ? (
 				<Lock
@@ -252,6 +205,6 @@ function AgentRow({
 					className="size-4 justify-self-end text-meta transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-foreground dark:text-panel-dim"
 				/>
 			)}
-		</button>
+		</ListRow>
 	);
 }

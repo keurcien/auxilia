@@ -92,7 +92,7 @@ function pageItems(pageCount: number, current: number): (number | null)[] {
 
 /** Footer under the rows: range count left, numbered pager right (the
  * active page is a raised white thumb on the track). */
-function PaginationFooter({
+export function PaginationFooter({
 	total,
 	limit,
 	offset,

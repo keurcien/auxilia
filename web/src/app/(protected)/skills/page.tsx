@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
@@ -12,8 +12,8 @@ import { useSkillsStore } from "@/stores/skills-store";
 import { useUserStore } from "@/stores/user-store";
 import { SkillDeleteDescription } from "./components/skill-delete-description";
 import SkillInUseDialog from "./components/skill-in-use-dialog";
-import SkillSourceTable from "./components/skill-source-table";
-import SkillTable from "./components/skill-table";
+import SkillList from "./components/skill-list";
+import SkillSourceList from "./components/skill-source-list";
 import { useDeleteSkill } from "./lib/use-delete-skill";
 
 type View = "library" | "sources";
@@ -45,17 +45,12 @@ export default function SkillsPage() {
 		});
 	}, [fetchSkills, fetchSources]);
 
-	const visible = useMemo(() => {
-		const term = search.trim().toLowerCase();
-		if (!term) return skills;
-		return skills.filter(
-			(skill) =>
-				skill.name.includes(term) || skill.description.toLowerCase().includes(term),
-		);
-	}, [skills, search]);
-
 	const handleWrite = () => {
 		router.push("/skills/new");
+	};
+
+	const handleConnect = () => {
+		router.push("/skills/sources/new");
 	};
 
 	const remove = useDeleteSkill({
@@ -64,23 +59,11 @@ export default function SkillsPage() {
 		},
 	});
 
-	const isEmpty = isInitialized && skills.length === 0;
-
 	return (
 		<WorkspacePage
 			slug="skills"
 			title="Skills"
-			intro={
-				view === "sources"
-					? "Repositories the workspace syncs skills from. Each sync brings their skills up to date."
-					: "Procedures any agent in the workspace can be given: a SKILL.md that says when to use it and what to do. Skills with scripts and references come from a connected repository."
-			}
-			fillHeight
-			search={
-				view === "library"
-					? { placeholder: "Search skills…", value: search, onChange: setSearch }
-					: undefined
-			}
+			column
 			headerRight={
 				<UnderlineTabs<View>
 					tabs={[
@@ -90,17 +73,15 @@ export default function SkillsPage() {
 					value={view}
 					onChange={(key) => {
 						setViewParam(key);
+						// Each tab searches its own list.
+						setSearch("");
 					}}
 				/>
 			}
 			actions={
 				view === "sources" ? (
 					isAdmin ? (
-						<WorkspaceTopBarButton
-							onClick={() => {
-								router.push("/skills/sources/new");
-							}}
-						>
+						<WorkspaceTopBarButton onClick={handleConnect}>
 							<Plus className="size-3.5" />
 							Connect repository
 						</WorkspaceTopBarButton>
@@ -134,100 +115,38 @@ export default function SkillsPage() {
 				errorMessage="Could not delete the skill. Please try again."
 			/>
 			{error && (
-				<div className="mb-3 shrink-0 rounded-[18px] bg-destructive/10 px-4 py-2.5 text-[13px] font-medium text-destructive">
+				<p className="-mt-6 mb-6 text-[13px] font-medium text-destructive">
 					{error}
-				</div>
+				</p>
 			)}
 			{view === "sources" ? (
-				sourcesInitialized && sources.length === 0 ? (
-					<div className="rounded-[18px] border border-dashed border-input p-6 dark:border-white/10">
-						<p className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
-							No repository connected
-						</p>
-						<p className="mt-2 max-w-[560px] text-[13.5px] leading-[1.55] text-body dark:text-panel-body">
-							Keep the company&apos;s skills in one git repository, public or private, reviewed and versioned there. Connect it and every
-							<span className="font-mono text-[12px]"> skills/&lt;name&gt;/SKILL.md</span> becomes available in the
-							library, pinned to its content; a sync brings in changes upstream.
-						</p>
-						{isAdmin ? (
-							<button
-								type="button"
-								onClick={() => {
-									router.push("/skills/sources/new");
-								}}
-								className="mt-5 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-							>
-								<Plus className="size-3.5" />
-								Connect repository
-							</button>
-						) : (
-							<p className="mt-4 text-[12.5px] text-meta dark:text-panel-dim">A workspace admin can connect one.</p>
-						)}
-					</div>
-				) : (
-					<SkillSourceTable
-						sources={sources}
-						isLoading={!sourcesInitialized}
-						canManage={isAdmin}
-						onError={setError}
-					/>
-				)
-			) : isEmpty ? (
-				<div className="rounded-[18px] border border-dashed border-input p-6 dark:border-white/10">
-					<p className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
-						Your library is empty
-					</p>
-					<p className="mt-2 max-w-[560px] text-[13.5px] leading-[1.55] text-body dark:text-panel-body">
-						A skill is a SKILL.md — its name, when to use it, the steps — that any
-						agent in the workspace can be given. Write one here, or connect a
-						repository to bring in skills with scripts and references, reviewed and
-						versioned there; those need an agent that runs code.
-					</p>
-					{!isEditor && (
-						<p className="mt-4 text-[12.5px] text-meta dark:text-panel-dim">
-							An editor can add one. Every skill in the library is yours to use once
-							it is there.
-						</p>
-					)}
-					<div className="mt-5 flex flex-wrap gap-2.5">
-						{isEditor && (
-							<button
-								type="button"
-								onClick={handleWrite}
-								className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-3.5 py-[7px] text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-							>
-								<Plus className="size-3.5" />
-								Write a skill
-							</button>
-						)}
-						{isAdmin && (
-							<button
-								type="button"
-								onClick={() => {
-									router.push("/skills/sources/new");
-								}}
-								className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-input bg-card px-3.5 py-[7px] text-[12.5px] font-semibold text-foreground transition-colors hover:bg-sidebar dark:hover:bg-white/5"
-							>
-								Connect a repository
-							</button>
-						)}
-					</div>
-				</div>
-			) : (
-				<>
-				<SkillTable
-					skills={visible}
-					isLoading={!isInitialized}
+				<SkillSourceList
+					sources={sources}
+					isLoading={!sourcesInitialized}
+					canManage={isAdmin}
 					search={search}
+					onSearchChange={setSearch}
 					onClearSearch={() => {
 						setSearch("");
 					}}
+					onConnect={handleConnect}
+					onError={setError}
+				/>
+			) : (
+				<SkillList
+					skills={skills}
+					isLoading={!isInitialized}
+					search={search}
+					onSearchChange={setSearch}
+					onClearSearch={() => {
+						setSearch("");
+					}}
+					onWrite={isEditor ? handleWrite : undefined}
 					onDelete={(skill) => {
 						setError(null);
 						remove.requestDelete(skill);
 					}}
 				/>
-				</>
 			)}
 		</WorkspacePage>
 	);

@@ -8,9 +8,10 @@ import {
 	Check,
 	Mail,
 	ChevronDown,
-	MoreVertical,
 	Pencil,
+	Search,
 	Trash2,
+	UserRound,
 } from "lucide-react";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import InviteDialog from "./invite-dialog";
@@ -19,8 +20,19 @@ import {
 	WorkspacePage,
 	WorkspaceTopBarButton,
 } from "@/components/layout/workspace-page";
+import { ListEmptyState, ListToolbar } from "@/components/layout/list-toolbar";
+import {
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowActions,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { PaginationFooter } from "@/components/ui/data-table";
+import { cn } from "@/lib/utils";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import * as invitesApi from "@/lib/api/resources/invites";
 import * as teamsApi from "@/lib/api/resources/teams";
@@ -46,16 +58,27 @@ const ROLE_DOT: Record<Role, string> = {
 	member: "#8A9AA0",
 };
 
-// Bordered dropdown chip shared by the role and team controls.
-const CHIP_CLASS =
-	"inline-flex items-center gap-[7px] rounded-full border border-border bg-card px-2.5 py-[5px] text-[12.5px] font-medium text-foreground cursor-pointer transition-colors hover:border-border-hover dark:border-white/10";
+// A quiet text control, shared by the role and team menus and Copy link.
+const CONTROL_CLASS =
+	"inline-flex h-8 min-w-0 cursor-pointer items-center gap-[7px] rounded-full px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 data-[state=open]:bg-hover data-[state=open]:text-foreground dark:hover:bg-white/5 dark:data-[state=open]:bg-white/5";
 
-const ROLE_FILTERS: { key: "all" | Role; label: string }[] = [
-	{ key: "all", label: "All" },
-	{ key: "admin", label: "Admins" },
-	{ key: "editor", label: "Editors" },
-	{ key: "member", label: "Members" },
+const SECTION_ACTION_CLASS =
+	"inline-flex cursor-pointer items-center gap-1.5 rounded-md text-[14px] font-medium text-ink underline-offset-[5px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+
+// Role stays on small screens too: it's what the page is for.
+const USER_GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_136px_176px_32px]";
+
+const USER_COLUMNS: ListColumn[] = [
+	{ label: "User" },
+	{ label: "Role" },
+	{ label: "Team", wide: true },
+	{},
 ];
+
+// Teams and invites: a name, one fact, the row's controls.
+const SIDE_GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_120px_auto]";
 
 function timeAgo(dateStr: string): string {
 	const diff = Date.now() - new Date(dateStr).getTime();
@@ -86,13 +109,6 @@ export default function UsersPage() {
 	// Seed the debounced value from the restored search so back navigation
 	// doesn't flash an unfiltered page before the debounce settles.
 	const [debouncedSearch, setDebouncedSearch] = useState(search.trim());
-	const [roleFilterParam, setRoleFilter] = useQueryParamState("role", "all");
-	const roleFilter: "all" | Role =
-		roleFilterParam === "admin" ||
-		roleFilterParam === "editor" ||
-		roleFilterParam === "member"
-			? roleFilterParam
-			: "all";
 	const [isLoading, setIsLoading] = useState(true);
 	const [errorDialogOpen, setErrorDialogOpen] = useState(false);
 	const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -117,7 +133,6 @@ export default function UsersPage() {
 			const page = await usersApi.listUsers({
 				limit: PAGE_SIZE,
 				offset,
-				...(roleFilter !== "all" && { role: roleFilter }),
 				...(debouncedSearch && { search: debouncedSearch }),
 			});
 			setUsers(page.items);
@@ -127,7 +142,7 @@ export default function UsersPage() {
 		} finally {
 			setIsLoading(false);
 		}
-	}, [offset, roleFilter, debouncedSearch]);
+	}, [offset, debouncedSearch]);
 
 	const fetchRoleCounts = useCallback(async () => {
 		try {
@@ -167,11 +182,6 @@ export default function UsersPage() {
 		[teams],
 	);
 
-	const handleRoleFilterChange = (key: "all" | Role) => {
-		setRoleFilter(key);
-		setOffset(0);
-	};
-
 	const handleCopyInviteLink = async (invite: Invite) => {
 		await navigator.clipboard.writeText(invite.inviteUrl);
 		setCopiedInviteId(invite.id);
@@ -198,14 +208,9 @@ export default function UsersPage() {
 	const handleRoleChange = async (userId: string, newRole: Role) => {
 		try {
 			await usersApi.setUserRole(userId, newRole);
-			if (roleFilter === "all") {
-				setUsers((prev) =>
-					prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)),
-				);
-			} else {
-				// The row may no longer match the active filter — resync the page.
-				void fetchUsers();
-			}
+			setUsers((prev) =>
+				prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)),
+			);
 			void fetchRoleCounts();
 		} catch (error: unknown) {
 			if (
@@ -334,183 +339,204 @@ export default function UsersPage() {
 		}
 	};
 
-	const columns: DataTableColumn<User>[] = [
-		{
-			key: "name",
-			header: "Name",
-			width: "minmax(0, 1.4fr)",
-			cell: (user) => {
-				const isCurrentUser = user.id === currentUser?.id;
-				return (
-					<div className="flex min-w-0 items-center gap-3">
-						<UserAvatar
-							name={user.name}
-							pictureUrl={user.pictureUrl}
-							className="shrink-0"
-						/>
-						<div className="min-w-0">
-							<div className="flex min-w-0 items-center gap-2">
-								<span className="truncate text-[13.5px] font-semibold text-foreground">
-									{user.name || "Unnamed"}
-								</span>
-								{isCurrentUser && (
-									<span className="shrink-0 rounded-full bg-petrol-tint px-1.5 py-0.5 text-xs font-medium text-petrol">
-										You
-									</span>
-								)}
-							</div>
-							{/* Email folds under the name on mobile; own column on md+ */}
-							<span className="block truncate tabular-nums text-xs text-meta dark:text-panel-dim md:hidden">
-								{user.email}
-							</span>
-						</div>
-					</div>
-				);
-			},
-		},
-		{
-			key: "email",
-			header: "Email",
-			width: "230px",
-			hideBelowMd: true,
-			cell: (user) => (
-				<span className="block truncate tabular-nums text-[12.5px] text-subtle dark:text-muted-foreground">
-					{user.email}
+	const roleControl = (user: User) => {
+		const dot = (
+			<span
+				className="size-1.5 shrink-0 rounded-full"
+				style={{ background: ROLE_DOT[user.role] }}
+			/>
+		);
+		// You can't change your own role.
+		if (user.id === currentUser?.id) {
+			return (
+				<span className={cn(CONTROL_CLASS, "cursor-default hover:bg-transparent hover:text-muted-foreground dark:hover:bg-transparent")}>
+					{dot}
+					{ROLE_LABELS[user.role]}
 				</span>
-			),
-		},
-		{
-			key: "role",
-			header: "Role",
-			width: "130px",
-			mobileWidth: "auto",
-			cell: (user) => {
-				const isCurrentUser = user.id === currentUser?.id;
-				return isCurrentUser ? (
-					<span className="inline-flex items-center gap-[7px] px-2.5 py-[5px] text-[12.5px] font-medium text-subtle dark:text-muted-foreground">
-						<span
-							className="size-1.5 rounded-full"
-							style={{ background: ROLE_DOT[user.role] }}
-						/>
+			);
+		}
+		return (
+			<DropdownMenu
+				align="start"
+				trigger={
+					<button type="button" className={CONTROL_CLASS}>
+						{dot}
 						{ROLE_LABELS[user.role]}
-					</span>
-				) : (
-					<DropdownMenu
-						trigger={
-							<button className={CHIP_CLASS}>
-								<span
-									className="size-1.5 rounded-full"
-									style={{ background: ROLE_DOT[user.role] }}
-								/>
-								{ROLE_LABELS[user.role]}
-								<ChevronDown className="size-3.5 text-meta" />
-							</button>
-						}
-						items={[
-							{ label: "Admin", onClick: () => { void handleRoleChange(user.id, "admin"); }, active: user.role === "admin" },
-							{ label: "Editor", onClick: () => { void handleRoleChange(user.id, "editor"); }, active: user.role === "editor" },
-							{ label: "Member", onClick: () => { void handleRoleChange(user.id, "member"); }, active: user.role === "member" },
-						]}
-					/>
-				);
-			},
-		},
-		{
-			key: "team",
-			header: "Team",
-			width: "160px",
-			hideBelowMd: true,
-			cell: (user) => {
-				const team = user.teamId ? teamsById.get(user.teamId) : undefined;
-				return (
-					<DropdownMenu
-						align="start"
-						trigger={
-							team ? (
-								<button className={`${CHIP_CLASS} max-w-full`}>
-									<span
-										className="size-1.5 shrink-0 rounded-full"
-										style={{ background: team.color ?? "#9E9E9E" }}
-									/>
-									<span className="truncate">{team.name}</span>
-									<ChevronDown className="size-3.5 shrink-0 text-meta" />
-								</button>
-							) : (
-								<button className="inline-flex cursor-pointer items-center gap-[7px] rounded-full border border-dashed border-input bg-transparent px-2.5 py-[5px] text-[12.5px] font-medium text-meta transition-colors hover:border-border-hover hover:text-subtle dark:border-white/15">
-									<span className="size-1.5 shrink-0 rounded-full border border-faint dark:border-white/20" />
-									No team
-									<ChevronDown className="size-3.5 shrink-0 text-meta" />
-								</button>
-							)
-						}
-						items={[
-							{
-								label: "No team",
-								icon: (
-									<span className="block size-2 rounded-full border border-[#c3d2cb] dark:border-white/25" />
-								),
-								onClick: () => {
-									void handleTeamChange(user.id, null);
-								},
-								active: !user.teamId,
-							},
-							...teams.map((t) => ({
-								label: t.name,
-								icon: (
-									<span
-										className="block size-2 rounded-full"
-										style={{ background: t.color ?? "#9E9E9E" }}
-									/>
-								),
-								onClick: () => {
-									void handleTeamChange(user.id, t.id);
-								},
-								active: user.teamId === t.id,
-							})),
-							{ separator: true as const },
-							{
-								label: "New team",
-								icon: <Plus />,
-								onClick: () => { handleOpenNewTeam(user.id); },
-							},
-						]}
-					/>
-				);
-			},
-		},
-		{
-			key: "actions",
-			header: "",
-			width: "36px",
-			cell: (user) => {
-				const isCurrentUser = user.id === currentUser?.id;
-				return (
-					<div className="flex justify-center">
-						{!isCurrentUser && (
-							<button
-								aria-label={`Remove ${user.name || user.email || "user"}`}
-								className="flex size-7 cursor-pointer items-center justify-center rounded-full text-ghost opacity-100 transition-all hover:bg-[#FBEFED] hover:text-[#B04A3A] md:opacity-0 md:group-hover:opacity-100 dark:hover:bg-rose-950"
-								onClick={() => { void handleRemoveUser(user.id, user.name); }}
-							>
-								<X className="size-[15px]" />
-							</button>
+						<ChevronDown className="size-3.5 shrink-0" />
+					</button>
+				}
+				items={(["admin", "editor", "member"] as const).map((role) => ({
+					label: ROLE_LABELS[role],
+					onClick: () => {
+						void handleRoleChange(user.id, role);
+					},
+					active: user.role === role,
+				}))}
+			/>
+		);
+	};
+
+	const teamControl = (user: User) => {
+		const team = user.teamId ? teamsById.get(user.teamId) : undefined;
+		return (
+			<DropdownMenu
+				align="start"
+				trigger={
+					<button type="button" className={cn(CONTROL_CLASS, "max-w-full")}>
+						{team ? (
+							<span
+								className="size-1.5 shrink-0 rounded-full"
+								style={{ background: team.color ?? "#9E9E9E" }}
+							/>
+						) : (
+							<span className="size-1.5 shrink-0 rounded-full border border-faint dark:border-white/20" />
 						)}
-					</div>
+						<span className="truncate">{team?.name ?? "No team"}</span>
+						<ChevronDown className="size-3.5 shrink-0" />
+					</button>
+				}
+				items={[
+					{
+						label: "No team",
+						icon: (
+							<span className="block size-2 rounded-full border border-[#c3d2cb] dark:border-white/25" />
+						),
+						onClick: () => {
+							void handleTeamChange(user.id, null);
+						},
+						active: !user.teamId,
+					},
+					...teams.map((t) => ({
+						label: t.name,
+						icon: (
+							<span
+								className="block size-2 rounded-full"
+								style={{ background: t.color ?? "#9E9E9E" }}
+							/>
+						),
+						onClick: () => {
+							void handleTeamChange(user.id, t.id);
+						},
+						active: user.teamId === t.id,
+					})),
+					{ separator: true as const },
+					{
+						label: "New team",
+						icon: <Plus />,
+						onClick: () => {
+							handleOpenNewTeam(user.id);
+						},
+					},
+				]}
+			/>
+		);
+	};
+
+	const narrowed = !!debouncedSearch;
+	const workspaceTotal = roleCounts?.total ?? total;
+
+	const body = () => {
+		// The first page is still on its way.
+		if (isLoading && users.length === 0) return null;
+
+		if (users.length === 0) {
+			if (debouncedSearch) {
+				return (
+					<ListEmptyState
+						icon={<Search className="size-[22px] text-[#4CA882]" />}
+						title="No users found"
+						subtitle="Try adjusting your search to find who you're looking for."
+						action={{
+							label: "Clear search",
+							icon: <Search className="size-[15px] text-[#4CA882]" />,
+							onClick: () => {
+								setSearch("");
+							},
+						}}
+					/>
 				);
-			},
-		},
-	];
+			}
+			return (
+				<ListEmptyState
+					icon={<UserRound className="size-[22px] text-[#4CA882]" />}
+					title="No members yet"
+					subtitle="Invite people by email: they join with the role you pick."
+					action={{
+						label: "Invite user",
+						icon: <Plus className="size-[15px] text-[#4CA882]" />,
+						onClick: () => {
+							setInviteDialogOpen(true);
+						},
+					}}
+				/>
+			);
+		}
+
+		return (
+			<div
+				className={cn(
+					"transition-opacity",
+					isLoading ? "pointer-events-none opacity-40 delay-150" : "opacity-100",
+				)}
+			>
+				<ListRows>
+					{users.map((user) => {
+						const isCurrentUser = user.id === currentUser?.id;
+						return (
+							<li key={user.id}>
+								<ListRow grid={USER_GRID} label={user.name || user.email || "User"}>
+									<ListRowLead
+										figure={
+											<UserAvatar
+												name={user.name}
+												pictureUrl={user.pictureUrl}
+												className="size-10 shrink-0"
+												fallbackClassName="text-[12px]"
+											/>
+										}
+										title={user.name || "Unnamed"}
+										meta={isCurrentUser ? "You" : undefined}
+										subtitle={user.email}
+									/>
+									<span className="flex min-w-0">{roleControl(user)}</span>
+									<span className="hidden min-w-0 md:flex">{teamControl(user)}</span>
+									<ListRowActions>
+										{!isCurrentUser && (
+											<DropdownMenu
+												items={[
+													{
+														label: "Remove from workspace",
+														icon: <Trash2 />,
+														destructive: true,
+														onClick: () => {
+															void handleRemoveUser(user.id, user.name);
+														},
+													},
+												]}
+											/>
+										)}
+									</ListRowActions>
+								</ListRow>
+							</li>
+						);
+					})}
+				</ListRows>
+				<PaginationFooter
+					total={total}
+					limit={PAGE_SIZE}
+					offset={offset}
+					onOffsetChange={setOffset}
+					itemLabel={total === 1 ? "user" : "users"}
+				/>
+			</div>
+		);
+	};
 
 	return (
 		<WorkspacePage
 			slug="users"
 			title="Users"
-			intro="Manage who's in your workspace and what they can do."
-			search={{
-				placeholder: "Search users…",
-				value: search,
-				onChange: setSearch,
-			}}
+			column
 			actions={
 				<WorkspaceTopBarButton
 					onClick={() => {
@@ -547,193 +573,170 @@ export default function UsersPage() {
 				onTeamCreated={handleTeamCreated}
 				onTeamUpdated={handleTeamUpdated}
 			/>
-			{/* Role filter chips (design 13c: pills above the table) */}
-			<div className="flex flex-wrap items-center gap-2 pb-[18px] pt-1.5">
-				{ROLE_FILTERS.map((filter) => {
-					const active = roleFilter === filter.key;
-					const count =
-						filter.key === "all" ? roleCounts?.total : roleCounts?.[filter.key];
-					return (
-						<button
-							key={filter.key}
-							type="button"
-							onClick={() => {
-								handleRoleFilterChange(filter.key);
-							}}
-							className={
-								active
-									? "inline-flex cursor-pointer items-center gap-[7px] rounded-full bg-petrol-tint px-[13px] py-1.5 text-[12.5px] font-semibold text-petrol"
-									: "inline-flex cursor-pointer items-center gap-[7px] rounded-full border border-border px-[13px] py-1.5 text-[12.5px] font-medium text-subtle transition-colors hover:bg-sidebar dark:border-white/10 dark:text-panel-body dark:hover:bg-white/5"
-							}
-						>
-							{filter.label}
-							{count !== undefined && (
-								<span
-									className={`tabular-nums text-[11.5px] ${active ? "opacity-70" : "text-meta dark:text-panel-dim"}`}
-								>
-									{count}
-								</span>
-							)}
-						</button>
-					);
-				})}
-			</div>
 
-			{/* Member list */}
-			<DataTable
-				columns={columns}
-				rows={users}
-				rowKey={(user) => user.id}
-				isLoading={isLoading}
-				emptyMessage={
-					debouncedSearch || roleFilter !== "all"
-						? "No users match your filters."
-						: "No members in this workspace."
-				}
-				pagination={{
-					total,
-					limit: PAGE_SIZE,
-					offset,
-					onOffsetChange: setOffset,
-					itemLabel: total === 1 ? "user" : "users",
-				}}
+			<ListToolbar
+				placeholder="Search users"
+				search={search}
+				onSearchChange={setSearch}
+				summary={narrowed ? `${total} of ${workspaceTotal} users` : undefined}
 			/>
+			{(users.length > 0 || isLoading) && (
+				// Indented past the avatar (40) and its gap (14), over the names.
+				<ListHeader grid={USER_GRID} columns={USER_COLUMNS} indent={54} />
+			)}
+			{body()}
 
 			{/* Teams */}
-			<div className="flex items-baseline gap-2.5 pt-[18px] pb-3">
-				<span className="text-[14px] font-bold tracking-[-0.01em] text-foreground">
-					Teams
-				</span>
-				<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-					{teams.length}
-				</span>
-				<span className="h-px flex-1 self-center bg-border dark:bg-white/10" />
-				<button
-					onClick={openCreateTeam}
-					className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-semibold text-subtle transition-colors hover:bg-sidebar dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/5"
-				>
-					<Plus className="size-3.5" />
-					New team
-				</button>
-			</div>
-
+			<ListSection
+				title="Teams"
+				count={teams.length}
+				action={
+					<button type="button" onClick={openCreateTeam} className={SECTION_ACTION_CLASS}>
+						<Plus className="size-4" />
+						New team
+					</button>
+				}
+			/>
 			{teams.length === 0 ? (
-				<div className="rounded-[18px] border border-dashed border-input bg-transparent px-[18px] py-8 text-center text-[14px] font-medium text-faint dark:border-white/10 dark:text-muted-foreground">
-					No teams yet. Create one to group members.
-				</div>
+				<p className="py-6 text-[13.5px] text-muted-foreground">
+					No teams yet. Create one to group members and share agents with them.
+				</p>
 			) : (
-				<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:border-white/10">
+				<ListRows>
 					{teams.map((team) => (
-						<div
-							key={team.id}
-							className="group flex items-center gap-3 border-b border-hairline px-4 py-[11px] transition-colors duration-[110ms] last:border-b-0 hover:bg-sidebar dark:border-white/5 dark:hover:bg-white/5"
-						>
-							<span
-								className="block size-[9px] shrink-0 rounded-full"
-								style={{ background: team.color ?? "#9E9E9E" }}
-							/>
-							<span className="flex-1 truncate text-[13.5px] font-semibold text-foreground">
-								{team.name}
-							</span>
-							<span className="shrink-0 tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-								{team.memberCount} member{team.memberCount === 1 ? "" : "s"}
-							</span>
-							<DropdownMenu
-								trigger={
-									<button className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta transition-all hover:bg-hover md:opacity-0 md:group-hover:opacity-100 dark:hover:bg-white/10">
-										<MoreVertical className="size-[18px]" />
-									</button>
-								}
-								items={[
-									{
-										label: "Rename",
-										icon: <Pencil />,
-										onClick: () => { openEditTeam(team); },
-									},
-									{
-										label: "Delete",
-										icon: <Trash2 />,
-										destructive: true,
-										onClick: () => {
-											void handleDeleteTeam(team);
-										},
-									},
-								]}
-							/>
-						</div>
+						<li key={team.id}>
+							<ListRow grid={SIDE_GRID} label={team.name}>
+								<ListRowLead
+									figure={
+										<RoundFigure>
+											<span
+												className="block size-2.5 rounded-full"
+												style={{ background: team.color ?? "#9E9E9E" }}
+											/>
+										</RoundFigure>
+									}
+									title={team.name}
+								/>
+								<ListCell className="tabular-nums">
+									{team.memberCount} member{team.memberCount === 1 ? "" : "s"}
+								</ListCell>
+								<ListRowActions>
+									<DropdownMenu
+										items={[
+											{
+												label: "Rename",
+												icon: <Pencil />,
+												onClick: () => {
+													openEditTeam(team);
+												},
+											},
+											{ separator: true as const },
+											{
+												label: "Delete team",
+												icon: <Trash2 />,
+												destructive: true,
+												onClick: () => {
+													void handleDeleteTeam(team);
+												},
+											},
+										]}
+									/>
+								</ListRowActions>
+							</ListRow>
+						</li>
 					))}
-				</div>
+				</ListRows>
 			)}
 
 			{/* Pending invites */}
 			{invites.length > 0 && (
 				<>
-					<div className="flex items-baseline gap-2.5 pt-[22px] pb-3">
-						<span className="text-[14px] font-bold tracking-[-0.01em] text-foreground">
-							Pending invites
-						</span>
-						<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-							{invites.length}
-						</span>
-						<span className="h-px flex-1 self-center bg-border dark:bg-white/10" />
-					</div>
-
-					<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:border-white/10">
+					<ListSection title="Pending invites" count={invites.length} />
+					<ListRows>
 						{invites.map((invite) => (
-							<div
-								key={invite.id}
-								className="flex flex-col gap-3 border-b border-hairline px-4 py-[11px] last:border-b-0 md:grid md:grid-cols-[1fr_150px_auto] md:items-center md:gap-4 dark:border-white/5"
-							>
-								{/* Envelope + email + meta */}
-								<div className="flex min-w-0 items-center gap-3">
-									<span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-dashed border-input text-meta dark:border-white/15">
-										<Mail className="size-[14px]" />
-									</span>
-									<div className="min-w-0">
-										<div className="truncate tabular-nums text-[13px] font-medium text-foreground">
-											{invite.email}
-										</div>
-										<div className="mt-0.5 truncate text-[11.5px] text-meta dark:text-panel-dim">
-											Invited {timeAgo(invite.createdAt)} · by{" "}
-											{getInviterShortName(invite.invitedByName)}
-										</div>
-									</div>
-								</div>
-
-								{/* Status pill */}
-								<span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-warning-bg px-2.5 py-1 text-[11px] font-semibold text-warning dark:bg-amber-950 dark:text-amber-300">
-									<span className="size-[5px] rounded-full bg-warning" />
-									{invite.role in ROLE_LABELS
-										? ROLE_LABELS[invite.role as Role]
-										: invite.role}{" "}
-									invite
-								</span>
-
-								{/* Actions */}
-								<div className="flex items-center gap-1.5">
-									<button
-										className="flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-subtle transition-colors hover:bg-sidebar dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/5"
-										onClick={() => { void handleCopyInviteLink(invite); }}
-									>
-										{copiedInviteId === invite.id ? (
-											<Check className="size-3.5" />
-										) : (
-											<Copy className="size-3.5" />
-										)}
-										{copiedInviteId === invite.id ? "Copied!" : "Copy link"}
-									</button>
-									<button
-										className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-[12px] font-medium text-[#B04A3A] transition-colors hover:bg-[#FBEFED] dark:border-white/10 dark:hover:bg-rose-950"
-										onClick={() => { void handleDeleteInvite(invite.id); }}
-									>
-										Revoke
-									</button>
-								</div>
-							</div>
+							<li key={invite.id}>
+								<ListRow grid={SIDE_GRID} label={invite.email}>
+									<ListRowLead
+										figure={
+											<RoundFigure>
+												<Mail className="size-4" />
+											</RoundFigure>
+										}
+										title={invite.email}
+										subtitle={`Invited ${timeAgo(invite.createdAt)} · by ${getInviterShortName(invite.invitedByName)}`}
+									/>
+									<ListCell>
+										{invite.role in ROLE_LABELS
+											? ROLE_LABELS[invite.role as Role]
+											: invite.role}
+									</ListCell>
+									<ListRowActions>
+										<button
+											type="button"
+											onClick={() => {
+												void handleCopyInviteLink(invite);
+											}}
+											className={cn(
+												CONTROL_CLASS,
+												copiedInviteId === invite.id && "text-petrol dark:text-panel-terminal",
+											)}
+										>
+											{copiedInviteId === invite.id ? (
+												<Check className="size-3.5" />
+											) : (
+												<Copy className="size-3.5" />
+											)}
+											{copiedInviteId === invite.id ? "Copied" : "Copy link"}
+										</button>
+										<DropdownMenu
+											items={[
+												{
+													label: "Revoke invite",
+													icon: <X />,
+													destructive: true,
+													onClick: () => {
+														void handleDeleteInvite(invite.id);
+													},
+												},
+											]}
+										/>
+									</ListRowActions>
+								</ListRow>
+							</li>
 						))}
-					</div>
+					</ListRows>
 				</>
 			)}
 		</WorkspacePage>
+	);
+}
+
+/** A section under the users: a title, its count, an optional quiet action. */
+function ListSection({
+	title,
+	count,
+	action,
+}: {
+	title: string;
+	count: number;
+	action?: React.ReactNode;
+}) {
+	return (
+		<div className="mt-14 mb-4 flex items-baseline gap-2.5">
+			<h2 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
+				{title}
+			</h2>
+			<span className="tabular-nums text-[13px] text-muted-foreground">{count}</span>
+			{action && <span className="ml-auto">{action}</span>}
+		</div>
+	);
+}
+
+/** A round figure for rows that have no picture of their own. */
+function RoundFigure({ children }: { children: React.ReactNode }) {
+	return (
+		<span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-raised text-muted-foreground shadow-pill">
+			{children}
+		</span>
 	);
 }

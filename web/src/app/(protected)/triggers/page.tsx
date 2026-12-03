@@ -1,23 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import TriggerList from "@/app/(protected)/triggers/components/trigger-list";
-import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import {
 	WorkspacePage,
 	WorkspaceTopBarButton,
 } from "@/components/layout/workspace-page";
-import { useTriggersStore } from "@/stores/triggers-store";
+import { useQueryParamState } from "@/hooks/use-query-param-state";
 
 export default function TriggersPage() {
 	const router = useRouter();
-	const triggers = useTriggersStore((state) => state.triggers);
-	const [view, setView] = useState<"active" | "paused">("active");
-
-	const activeCount = triggers.filter((trigger) => trigger.isActive).length;
-	const pausedCount = triggers.length - activeCount;
+	const [search, setSearch] = useQueryParamState("q");
 
 	const handleCreate = () => {
 		router.push("/triggers/new");
@@ -27,7 +21,7 @@ export default function TriggersPage() {
 		<WorkspacePage
 			slug="triggers"
 			title="Triggers"
-			intro="Your agents working in the background, on the schedule you choose."
+			column
 			actions={
 				<WorkspaceTopBarButton
 					onClick={() => {
@@ -38,18 +32,15 @@ export default function TriggersPage() {
 					New trigger
 				</WorkspaceTopBarButton>
 			}
-			headerRight={
-				<UnderlineTabs
-					tabs={[
-						{ key: "active", label: "Active", count: activeCount },
-						{ key: "paused", label: "Paused", count: pausedCount },
-					]}
-					value={view}
-					onChange={setView}
-				/>
-			}
 		>
-			<TriggerList view={view} onCreate={handleCreate} />
+			<TriggerList
+				search={search}
+				onSearchChange={setSearch}
+				onClearSearch={() => {
+					setSearch("");
+				}}
+				onCreate={handleCreate}
+			/>
 		</WorkspacePage>
 	);
 }

@@ -1,9 +1,18 @@
 "use client";
 
-import { useState } from "react";
-import { RefreshCw, Unplug } from "lucide-react";
+import { useMemo, useState } from "react";
+import { GitBranch, Plus, RefreshCw, Search, Unplug } from "lucide-react";
+import { ListEmptyState, ListToolbar } from "@/components/layout/list-toolbar";
+import {
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowActions,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { cn } from "@/lib/utils";
@@ -19,13 +28,6 @@ import {
 import { relativeTime } from "../lib/relative-time";
 import { SourceHostTile } from "./source-host-tile";
 import { SourceStatusBadge } from "./source-status-badge";
-
-interface SkillSourceTableProps {
-	sources: SkillSource[];
-	isLoading: boolean;
-	canManage: boolean;
-	onError: (message: string | null) => void;
-}
 
 const STATUS_COPY = new Map<
 	SkillSyncStatus,
@@ -248,121 +250,169 @@ function SyncButton({ source, onError }: { source: SkillSource; onError: (m: str
 				disabled={busy}
 				title="Read the repository again and see what would change"
 				onClick={open}
-				className="flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-[11px] py-[5px] text-[12px] font-semibold text-petrol transition-colors hover:bg-sidebar disabled:cursor-default dark:hover:bg-white/5"
+				className="flex h-8 cursor-pointer items-center gap-1 rounded-full px-2 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 disabled:cursor-default dark:hover:bg-white/5"
 			>
-				<RefreshCw className={busy ? "size-3 animate-spin" : "size-3"} />
+				<RefreshCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} />
 				{busy ? "Reading…" : "Sync"}
 			</button>
 		</>
 	);
 }
 
+const GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_128px_128px_48px_80px_112px]";
+
+const COLUMNS: ListColumn[] = [
+	{ label: "Repository" },
+	{ label: "Ref", wide: true },
+	{ label: "Status", wide: true },
+	{ label: "Skills", wide: true },
+	{ label: "Last sync", wide: true },
+	{},
+];
+
+interface SkillSourceListProps {
+	sources: SkillSource[];
+	isLoading: boolean;
+	canManage: boolean;
+	search: string;
+	onSearchChange: (value: string) => void;
+	onClearSearch: () => void;
+	onConnect: () => void;
+	onError: (message: string | null) => void;
+}
+
 /**
- * The repositories the workspace syncs skills from (design 13b rows):
- * host tile + `owner/repo` + URL, the ref, the last sync's outcome, how many
- * skills it contributes, when it last ran. Sync and Disconnect are admin-only.
+ * The repositories the workspace syncs skills from, in the workspace lists'
+ * language: host + `owner/repo` + URL, the ref, the last sync's outcome, how
+ * many skills it contributes, when it last ran. Sync and Disconnect are
+ * admin-only.
  */
-export default function SkillSourceTable({ sources, isLoading, canManage, onError }: SkillSourceTableProps) {
+export default function SkillSourceList({
+	sources,
+	isLoading,
+	canManage,
+	search,
+	onSearchChange,
+	onClearSearch,
+	onConnect,
+	onError,
+}: SkillSourceListProps) {
 	const deleteSource = useSkillsStore((state) => state.deleteSource);
 	const [toDisconnect, setToDisconnect] = useState<SkillSource | null>(null);
 
-	const columns: DataTableColumn<SkillSource>[] = [
-		{
-			key: "source",
-			header: "Repository",
-			width: "minmax(0, 1.5fr)",
-			cell: (source) => (
-				<div className="flex min-w-0 items-center gap-3">
-					<SourceHostTile url={source.url} kind={source.kind} />
-					<div className="min-w-0">
-						<div className="truncate text-[13.5px] font-semibold text-foreground">{source.name}</div>
-						<div className="mt-px truncate tabular-nums text-xs text-subtle dark:text-muted-foreground">
-							{source.url.replace(/^https:\/\//, "")}
-							{source.subpath ? ` · ${source.subpath}/` : ""}
-						</div>
-					</div>
-				</div>
-			),
-		},
-		{
-			key: "ref",
-			header: "Ref",
-			width: "150px",
-			hideBelowMd: true,
-			cell: (source) => (
-				<span className="block truncate font-mono text-[11px] text-subtle dark:text-muted-foreground">
-					{source.ref}
-					{source.lastRevision ? (
-						<span className="text-meta dark:text-panel-dim"> @ {shortRevision(source.lastRevision)}</span>
-					) : null}
-				</span>
-			),
-		},
-		{
-			key: "status",
-			header: "Status",
-			width: "150px",
-			mobileWidth: "auto",
-			cell: (source) => (
-				<div className="flex min-w-0 flex-col items-start gap-1">
-					<SourceStatusBadge status={source.lastStatus} title={source.lastError} />
-					<LastSyncOutcome report={source.lastReport} />
-				</div>
-			),
-		},
-		{
-			key: "skills",
-			header: "Skills",
-			width: "80px",
-			hideBelowMd: true,
-			cell: (source) => (
-				<span className="tabular-nums text-xs text-subtle dark:text-muted-foreground">{source.skillCount}</span>
-			),
-		},
-		{
-			key: "synced",
-			header: "Last sync",
-			width: "110px",
-			hideBelowMd: true,
-			cell: (source) => (
-				<span className="tabular-nums text-xs text-meta dark:text-panel-dim">
-					{source.lastSyncedAt ? relativeTime(source.lastSyncedAt) : "—"}
-				</span>
-			),
-		},
-		{
-			key: "actions",
-			header: "",
-			width: "150px",
-			mobileWidth: "auto",
-			cell: (source) =>
-				canManage ? (
-					<div
-						className="flex items-center justify-end gap-1.5"
-						onClick={(e) => {
-							e.stopPropagation();
-						}}
-					>
-						<SyncButton source={source} onError={onError} />
-						<DropdownMenu
-							items={[
-								{
-									label: "Disconnect",
-									icon: <Unplug />,
-									destructive: true,
-									onClick: () => {
-										setToDisconnect(source);
-									},
-								},
-							]}
-						/>
-					</div>
-				) : null,
-		},
-	];
+	const visible = useMemo(() => {
+		const term = search.trim().toLowerCase();
+		if (!term) return sources;
+		return sources.filter(
+			(source) =>
+				source.name.toLowerCase().includes(term) ||
+				source.url.toLowerCase().includes(term),
+		);
+	}, [sources, search]);
+
+	if (isLoading) return null;
+
+	const workspaceEmpty = sources.length === 0;
+
+	const body = () => {
+		if (workspaceEmpty) {
+			return (
+				<ListEmptyState
+					icon={<GitBranch className="size-[22px] text-[#4CA882]" />}
+					title="Connect your first repository"
+					subtitle={
+						canManage
+							? "Keep the company's skills in one git repository, reviewed and versioned there. Every skills/<name>/SKILL.md in it joins the library."
+							: "A workspace admin can connect one: its skills then join the library."
+					}
+					action={
+						canManage
+							? {
+									label: "Connect a repository",
+									icon: <Plus className="size-[15px] text-[#4CA882]" />,
+									onClick: onConnect,
+								}
+							: undefined
+					}
+				/>
+			);
+		}
+
+		if (search && visible.length === 0) {
+			return (
+				<ListEmptyState
+					icon={<Search className="size-[22px] text-[#4CA882]" />}
+					title="No repositories found"
+					subtitle="Try adjusting your search to find what you're looking for."
+					action={{
+						label: "Clear search",
+						icon: <Search className="size-[15px] text-[#4CA882]" />,
+						onClick: onClearSearch,
+					}}
+				/>
+			);
+		}
+
+		return (
+			<ListRows>
+				{visible.map((source) => (
+					<li key={source.id}>
+						<ListRow grid={GRID} label={source.name}>
+							<ListRowLead
+								figure={<SourceHostTile url={source.url} kind={source.kind} size={38} />}
+								title={source.name}
+								subtitle={`${source.url.replace(/^https:\/\//, "")}${
+									source.subpath ? ` · ${source.subpath}/` : ""
+								}`}
+							/>
+
+							{/* What it tracks, and where it is pinned */}
+							<ListCell className="font-mono text-[12px]">
+								{source.ref}
+								{source.lastRevision ? ` @ ${shortRevision(source.lastRevision)}` : null}
+							</ListCell>
+
+							{/* How the last sync went */}
+							<span className="hidden min-w-0 flex-col items-start gap-1 md:flex">
+								<SourceStatusBadge status={source.lastStatus} title={source.lastError} />
+								<LastSyncOutcome report={source.lastReport} />
+							</span>
+
+							<ListCell className="tabular-nums">{source.skillCount}</ListCell>
+
+							<ListCell className="tabular-nums">
+								{source.lastSyncedAt ? relativeTime(source.lastSyncedAt) : "—"}
+							</ListCell>
+
+							{canManage ? (
+								<ListRowActions>
+									<SyncButton source={source} onError={onError} />
+									<DropdownMenu
+										items={[
+											{
+												label: "Disconnect",
+												icon: <Unplug />,
+												destructive: true,
+												onClick: () => {
+													setToDisconnect(source);
+												},
+											},
+										]}
+									/>
+								</ListRowActions>
+							) : (
+								<span />
+							)}
+						</ListRow>
+					</li>
+				))}
+			</ListRows>
+		);
+	};
 
 	return (
-		<>
+		<div className="w-full">
 			<ConfirmDialog
 				open={toDisconnect !== null}
 				onOpenChange={(open) => {
@@ -386,14 +436,17 @@ export default function SkillSourceTable({ sources, isLoading, canManage, onErro
 				}}
 				errorMessage="Could not disconnect the repository. Please try again."
 			/>
-			<DataTable
-				columns={columns}
-				rows={sources}
-				rowKey={(source) => source.id}
-				isLoading={isLoading}
-				scrollBody
-				emptyMessage="No repository connected yet."
+			<ListToolbar
+				placeholder="Search repositories"
+				search={search}
+				onSearchChange={onSearchChange}
+				summary={`${visible.length} of ${sources.length} repositories`}
 			/>
-		</>
+			{!workspaceEmpty && (
+				// Indented past the host tile (38) and its gap (14), over the names.
+				<ListHeader grid={GRID} columns={COLUMNS} indent={52} />
+			)}
+			{body()}
+		</div>
 	);
 }
