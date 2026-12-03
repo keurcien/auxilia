@@ -1,5 +1,6 @@
 "use client";
 
+import { TagChip } from "./tag-chip";
 import { useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -155,7 +156,9 @@ function AgentRow({
 			/>
 
 			{/* Its gallery section */}
-			<ListCell>{agent.tag?.name}</ListCell>
+			<span className="hidden min-w-0 items-center md:flex">
+				{agent.tag && <TagChip>{agent.tag.name}</TagChip>}
+			</span>
 
 			{/* The MCP servers it connects to */}
 			<span className="hidden min-w-0 items-center md:flex">

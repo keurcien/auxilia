@@ -26,6 +26,7 @@ import AgentToolList from "../[id]/components/agent-tool-list";
 import AgentSubagentList from "../[id]/components/agent-subagent-list";
 import AgentSkillList from "../[id]/components/agent-skill-list";
 import AgentTagsPanel from "./agent-tags-panel";
+import { TAG_CHIP, TAG_CHIP_SIZE, TagChip } from "./tag-chip";
 import AgentSharingSection, {
 	type AgentSharingHandle,
 } from "./agent-sharing-section";
@@ -70,10 +71,6 @@ const PRIMARY_ACTION = cn(
 // stay where they read, tint on hover with a pencil, and take a soft field
 // on focus. Negative margins cancel the padding the tint needs, so the text
 // itself never moves.
-/** The gallery tag: a soft chip, no icon. A picker (chevron) in edit mode only. */
-const TAG_CHIP =
-	"inline-flex h-8 items-center gap-1.5 self-start rounded-full bg-track px-3 text-[13px] font-medium text-foreground";
-
 const INLINE_FIELD =
 	"group/field relative -mx-4 -my-1 inline-flex max-w-[calc(100%+2rem)] cursor-text items-center self-start rounded-md px-4 py-1 transition-colors hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.04] dark:hover:bg-white/[0.05] dark:focus-within:bg-white/[0.05]";
 // Hugs its text so the pencil sits beside the words; full width where the
@@ -620,9 +617,12 @@ export default function AgentEditor({
 							{form.name}
 						</h1>
 						{/* Read mode: the tag as plain text on its chip; edit mode makes it a picker. */}
-						<span className={cn(TAG_CHIP, !(agent?.tag) && "text-muted-foreground")}>
+						<TagChip
+							size="md"
+							className={cn("self-start", !agent?.tag && "text-muted-foreground")}
+						>
 							{agent?.tag?.name ?? "No tag"}
-						</span>
+						</TagChip>
 					</div>
 				) : (
 					// Same type, size and place as the read view above.
@@ -676,7 +676,8 @@ export default function AgentEditor({
 							title="The gallery section this agent appears under"
 							className={cn(
 								TAG_CHIP,
-								"cursor-pointer transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40",
+								TAG_CHIP_SIZE.md,
+								"self-start cursor-pointer transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40",
 								!draftTag && "text-muted-foreground",
 							)}
 						>
