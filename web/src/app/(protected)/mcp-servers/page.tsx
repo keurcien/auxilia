@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, RefreshCw } from "lucide-react";
-import MCPServerTable from "@/app/(protected)/mcp-servers/components/mcp-server-table";
+import MCPServerList from "@/app/(protected)/mcp-servers/components/mcp-server-list";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
-import { HeaderButton } from "@/components/layout/subpage-header";
 import {
 	WorkspacePage,
 	WorkspaceTopBarButton,
@@ -73,31 +72,22 @@ export default function MCPServersPage() {
 		<WorkspacePage
 			slug="mcp-servers"
 			title="MCP servers"
-			intro="Remote Model Context Protocol endpoints wired into your workspace."
-			fillHeight
-			search={{
-				placeholder: "Search servers…",
-				value: search,
-				onChange: setSearch,
-			}}
+			column
 			actions={
 				<>
 					{isAdmin && (
-						<HeaderButton
-							accent
-							className="gap-1.5 px-3.5 py-[7px] text-[12.5px]"
+						<WorkspaceTopBarButton
+							className="text-muted-foreground"
 							disabled={isSyncing}
 							onClick={() => {
 								void handleSyncCatalog();
 							}}
 						>
 							<RefreshCw
-								className={
-									isSyncing ? "size-[13px] animate-spin" : "size-[13px]"
-								}
+								className={isSyncing ? "animate-spin" : undefined}
 							/>
 							Sync catalog
-						</HeaderButton>
+						</WorkspaceTopBarButton>
 					)}
 					<WorkspaceTopBarButton
 						// Until /auth/me resolves the role check can't run — a click
@@ -121,7 +111,7 @@ export default function MCPServersPage() {
 			/>
 			{syncStatus && (
 				<p
-					className={`mb-3 shrink-0 text-[13px] font-medium ${
+					className={`-mt-6 mb-6 text-[13px] font-medium ${
 						syncStatus.kind === "error"
 							? "text-destructive"
 							: "text-subtle dark:text-panel-body"
@@ -130,11 +120,19 @@ export default function MCPServersPage() {
 					{syncStatus.text}
 				</p>
 			)}
-			<MCPServerTable
+			<MCPServerList
 				search={search}
+				onSearchChange={setSearch}
 				onClearSearch={() => {
 					setSearch("");
 				}}
+				onAddServer={
+					isAdmin
+						? () => {
+								handleAddServer();
+							}
+						: undefined
+				}
 			/>
 		</WorkspacePage>
 	);

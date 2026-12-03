@@ -26,6 +26,11 @@ function badgeFor(authType: MCPAuthType): { label: string; className: string } {
 	}
 }
 
+/** How an auth type reads in plain text (list rows, filter menus). */
+export function authTypeLabel(authType: MCPAuthType): string {
+	return badgeFor(authType).label;
+}
+
 /** Auth chip: OAuth 2.0 (blue) · API key / Open (neutral). */
 export function AuthTypeBadge({
 	authType,

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export interface FilterOption {
 	value: string;
 	label: string;
-	/** Agents this option would show, with the other filters applied. */
+	/** Items this option would show, with the other filters applied. */
 	count: number;
 	icon?: ReactNode;
 }
@@ -34,11 +34,11 @@ const MENU_ROW =
 const LIST_SURFACE =
 	"flex max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] w-[272px] flex-col";
 
-/** The toolbar's one Filter button: a menu of filter kinds (MCP server, Tag,
- * Owner, Access, Archived), each opening a submenu of checkboxes with
+/** A list toolbar's one Filter button: a menu of filter kinds (e.g. Tag,
+ * Owner), each opening a submenu of checkboxes with
  * counts. Values inside one kind widen the result (any of them); kinds
  * narrow each other. */
-export function AgentFilterMenu({ facets }: { facets: FilterFacet[] }) {
+export function FilterMenu({ facets }: { facets: FilterFacet[] }) {
 	return (
 		<DropdownMenuPrimitive.Root>
 			<DropdownMenuPrimitive.Trigger asChild>
