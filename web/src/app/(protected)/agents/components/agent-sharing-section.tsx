@@ -261,7 +261,6 @@ export default function AgentSharingSection({
 							<TeamMark color={team.color} />
 							<span className="min-w-0 flex-1">
 								<span className={ROW_NAME}>{team.name}</span>
-								<span className={ROW_META}>Everyone in the team can use it</span>
 							</span>
 							{readOnly ? (
 								<span className="text-[13px] text-muted-foreground">Member</span>

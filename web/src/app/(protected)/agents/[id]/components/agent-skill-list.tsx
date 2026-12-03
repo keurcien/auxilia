@@ -2,16 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { FileText, Plus, X } from "lucide-react";
+import { FileText, X } from "lucide-react";
 import { CAPABILITY_LIST, CapabilityEmpty, CapabilitySection } from "./capability-section";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
-import { SearchBar } from "@/components/ui/search-bar";
+import { AddDialog, AddDialogRow } from "./add-dialog";
 import { SkillRequirementChip } from "@/app/(protected)/skills/components/skill-requirement-chip";
 import { useSkillsStore } from "@/stores/skills-store";
 import type { AgentSkill } from "@/types/skills";
@@ -65,19 +58,21 @@ export default function AgentSkillList({
 		};
 	const enabled = skillIds.map(resolve);
 
-	const candidates = useMemo(() => {
+	const available = useMemo(() => {
 		const taken = new Set(skillIds);
-		const term = search.trim().toLowerCase();
 		return skills
 			.filter((s) => !taken.has(s.id))
-			.filter(
-				(s) =>
-					!term ||
-					s.name.includes(term) ||
-					s.description.toLowerCase().includes(term),
-			)
 			.sort((a, b) => a.name.localeCompare(b.name));
-	}, [skills, skillIds, search]);
+	}, [skills, skillIds]);
+	const candidates = useMemo(() => {
+		const term = search.trim().toLowerCase();
+		if (!term) return available;
+		return available.filter(
+			(s) =>
+				s.name.toLowerCase().includes(term) ||
+				s.description.toLowerCase().includes(term),
+		);
+	}, [available, search]);
 
 	return (
 		<CapabilitySection
@@ -105,9 +100,7 @@ export default function AgentSkillList({
 								className="py-3"
 							>
 								<div className="flex items-center gap-3">
-									<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-input bg-petrol-tint text-petrol dark:border-white/10 dark:bg-white/10">
-										<FileText className="size-3.5" />
-									</span>
+									<SkillMark size="size-[26px]" />
 									<div className="min-w-0 flex-1">
 										<div className="flex min-w-0 items-center gap-2">
 											<Link
@@ -172,78 +165,67 @@ export default function AgentSkillList({
 			)}
 
 			{!readOnly && (
-				<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-					<DialogContent className="sm:max-w-[560px] max-h-[600px]">
-						<DialogHeader>
-							<DialogTitle>Add skill</DialogTitle>
-							<DialogDescription>
-								Any skill in the workspace. Instructions apply to every agent;
-								scripts only run on agents with code execution.
-							</DialogDescription>
-						</DialogHeader>
-						<div className="flex flex-col gap-4 overflow-y-auto">
-							<SearchBar
-								placeholder="Search skills..."
-								value={search}
-								onChange={setSearch}
-							/>
-							{candidates.length > 0 ? (
-								<div className="max-h-[400px] flex flex-col gap-2 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-									{candidates.map((candidate) => (
-										<div
-											key={candidate.id}
-											className="flex items-center gap-3 rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10"
-										>
-											<div className="min-w-0 flex-1">
-												<div className="flex min-w-0 items-center gap-2">
-													<p className="truncate text-sm font-semibold text-ink dark:text-panel-button">
-														{candidate.name}
-													</p>
-													<SkillRequirementChip scriptCount={candidate.scriptCount} />
-												</div>
-												<p className="mt-0.5 truncate text-[12px] text-label dark:text-panel-dim">
-													{candidate.description}
-												</p>
-												{candidate.scriptCount > 0 && !runsCode && (
-													<p className="mt-0.5 tabular-nums text-[11.5px] text-[#B07A2A]">
-														scripts won&apos;t run here — this agent doesn&apos;t run
-														code
-													</p>
-												)}
-											</div>
-											<button
-												type="button"
-												aria-label={`Add ${candidate.name}`}
-												className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
-												onClick={() => {
-													onChange?.([...skillIds, candidate.id]);
-													if (candidates.length <= 1) setDialogOpen(false);
-												}}
-											>
-												<Plus className="size-3.5" />
-											</button>
-										</div>
-									))}
-								</div>
-							) : (
-								<div className="py-8 text-center text-sm text-muted-foreground">
-									{skills.length === 0 ? (
-										<>
-											No skills in the workspace yet.{" "}
-											<Link href="/skills/new" className="text-petrol underline">
-												Write one
-											</Link>
-											.
-										</>
-									) : (
-										"Every skill is already enabled."
-									)}
-								</div>
-							)}
-						</div>
-					</DialogContent>
-				</Dialog>
+				<AddDialog
+					open={dialogOpen}
+					onOpenChange={setDialogOpen}
+					title="Add skill"
+					description="Instructions apply to every agent; scripts only run on agents with code execution."
+					searchPlaceholder="Search skills"
+					search={search}
+					onSearchChange={setSearch}
+					isEmpty={candidates.length === 0}
+					empty={
+						skills.length === 0 ? (
+							<>
+								No skills in the workspace yet.{" "}
+								<Link
+									href="/skills/new"
+									className="font-semibold text-petrol hover:underline dark:text-panel-terminal"
+								>
+									Write one
+								</Link>
+							</>
+						) : available.length === 0 ? (
+							"Every skill is already enabled."
+						) : (
+							"No skill by that name."
+						)
+					}
+				>
+					{candidates.map((candidate) => (
+						<AddDialogRow
+							key={candidate.id}
+							figure={<SkillMark size="size-9" />}
+							title={candidate.name}
+							meta={<SkillRequirementChip scriptCount={candidate.scriptCount} />}
+							subtitle={candidate.description}
+							note={
+								candidate.scriptCount > 0 && !runsCode
+									? "Scripts won't run here: this agent doesn't run code."
+									: undefined
+							}
+							onAdd={() => {
+								onChange?.([...skillIds, candidate.id]);
+								// Close once the last one is added — counted on the whole
+								// set, so a narrow search doesn't close it early.
+								if (available.length <= 1) setDialogOpen(false);
+							}}
+						/>
+					))}
+				</AddDialog>
 			)}
 		</CapabilitySection>
+	);
+}
+
+/** A skill's figure: a page on a petrol disc. */
+function SkillMark({ size }: { size: string }) {
+	return (
+		<span
+			aria-hidden="true"
+			className={`flex ${size} shrink-0 items-center justify-center rounded-full border border-input bg-petrol-tint text-petrol dark:border-white/10 dark:bg-white/10`}
+		>
+			<FileText className="size-3.5" />
+		</span>
 	);
 }

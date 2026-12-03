@@ -1,16 +1,8 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Plus } from "lucide-react";
-import { Agent } from "@/types/agents";
 import { useAgentsStore } from "@/stores/agents-store";
-import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
-import { SearchBar } from "@/components/ui/search-bar";
+import { AddDialog, AddDialogRow } from "./add-dialog";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 
 interface AddAgentSubagentDialogProps {
@@ -21,59 +13,6 @@ interface AddAgentSubagentDialogProps {
 	currentSubagentIds: string[];
 	/** Draft update: attach a subagent. */
 	onAdd: (subagentId: string) => void;
-}
-
-interface AgentCandidateCardProps {
-	candidate: Agent;
-	onAdd: (subagentId: string) => void;
-	disabled: boolean;
-	disabledReason?: string;
-}
-
-function AgentCandidateCard({
-	candidate,
-	onAdd,
-	disabled,
-	disabledReason,
-}: AgentCandidateCardProps) {
-	return (
-		<div
-			className={`flex items-center justify-between rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors dark:bg-white/5 ${
-				disabled ? "opacity-50" : "hover:bg-sidebar dark:hover:bg-white/10"
-			}`}
-		>
-			<div className="flex items-center gap-3 min-w-0 flex-1">
-				<AgentAvatar color={candidate.color} emoji={candidate.emoji} size="sm" />
-				<div className="min-w-0 flex-1">
-					<p className="truncate text-[13.5px] font-semibold text-ink dark:text-panel-button">
-						{candidate.name}
-					</p>
-					{disabled && disabledReason ? (
-						<p className="truncate text-[12px] text-label dark:text-panel-dim">
-							{disabledReason}
-						</p>
-					) : (
-						candidate.description && (
-							<p className="truncate text-[12px] text-label dark:text-panel-dim">
-								{candidate.description}
-							</p>
-						)
-					)}
-				</div>
-			</div>
-			<button
-				type="button"
-				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
-				onClick={() => {
-					onAdd(candidate.id);
-				}}
-				disabled={disabled}
-				aria-label={`Add ${candidate.name}`}
-			>
-				<Plus className="size-3.5" />
-			</button>
-		</div>
-	);
 }
 
 export default function AddAgentSubagentDialog({
@@ -116,10 +55,12 @@ export default function AddAgentSubagentDialog({
 
 	// Display list, narrowed by the search term (display only).
 	const candidates = useMemo(() => {
-		const term = search.toLowerCase();
+		const term = search.trim().toLowerCase();
 		if (!term) return allCandidates;
-		return allCandidates.filter((c) =>
-			c.agent.name.toLowerCase().includes(term),
+		return allCandidates.filter(
+			(c) =>
+				c.agent.name.toLowerCase().includes(term) ||
+				c.agent.description?.toLowerCase().includes(term),
 		);
 	}, [allCandidates, search]);
 
@@ -134,38 +75,32 @@ export default function AddAgentSubagentDialog({
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[560px] max-h-[600px]">
-				<DialogHeader>
-					<DialogTitle>Add subagent</DialogTitle>
-				</DialogHeader>
-				<div className="flex flex-col gap-4 overflow-y-auto">
-					<SearchBar
-						placeholder="Search agents..."
-						value={search}
-						onChange={setSearch}
-					/>
-					{candidates.length > 0 ? (
-						<div className="max-h-[400px] flex flex-col gap-2 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-							{candidates.map(({ agent: candidate, disabled, disabledReason }) => (
-								<AgentCandidateCard
-									key={candidate.id}
-									candidate={candidate}
-									onAdd={handleSubagentAdded}
-									disabled={disabled}
-									disabledReason={disabledReason}
-								/>
-							))}
-						</div>
-					) : (
-						<div className="text-center py-8 text-muted-foreground">
-							<p className="text-sm">
-								No agents available to add as subagents.
-							</p>
-						</div>
-					)}
-				</div>
-			</DialogContent>
-		</Dialog>
+		<AddDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title="Add subagent"
+			searchPlaceholder="Search agents"
+			search={search}
+			onSearchChange={setSearch}
+			isEmpty={candidates.length === 0}
+			empty={
+				allCandidates.length === 0
+					? "No other agent can be added as a subagent."
+					: "No agent by that name."
+			}
+		>
+			{candidates.map(({ agent, disabledReason }) => (
+				<AddDialogRow
+					key={agent.id}
+					figure={<AgentAvatar color={agent.color} emoji={agent.emoji} size="sm" />}
+					title={agent.name}
+					subtitle={agent.description}
+					disabledReason={disabledReason}
+					onAdd={() => {
+						handleSubagentAdded(agent.id);
+					}}
+				/>
+			))}
+		</AddDialog>
 	);
 }
