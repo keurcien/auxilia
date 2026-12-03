@@ -7,42 +7,37 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { useAgentsStore } from "@/stores/agents-store";
 import { useUserStore } from "@/stores/user-store";
-import { Agent, AgentTag } from "@/types/agents";
+import type { AgentTag } from "@/types/agents";
 import NewTagDialog from "./new-tag-dialog";
 
 interface AgentTagsPanelProps {
-	agent: Agent;
-	/** Viewer can assign a tag to this agent (editors and up). */
-	canAssign: boolean;
+	/** The draft's tag; the page's Save writes it. */
+	value: AgentTag | null;
+	onChange: (tag: AgentTag | null) => void;
+	/** Called after a tag row is clicked (not on rename/delete), to close. */
+	onPicked?: () => void;
 }
 
 const byName = (a: AgentTag, b: AgentTag) => a.name.localeCompare(b.name);
 
 /**
- * The Tags editor tab: pick which gallery section the agent appears under.
- * Assigning is immediate (own PATCH — not part of the config draft); managing
- * the shared tag vocabulary is workspace-admin only.
+ * Pick which gallery section the agent appears under. The choice is part of
+ * the edit draft (saved by the page's Save, dropped by Cancel); managing the
+ * shared tag vocabulary is workspace-admin only and applies at once.
  */
-export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps) {
-	const setAgentTag = useAgentsStore((state) => state.setAgentTag);
+export default function AgentTagsPanel({ value, onChange, onPicked }: AgentTagsPanelProps) {
 	const applyTagUpdate = useAgentsStore((state) => state.applyTagUpdate);
 	const applyTagRemoval = useAgentsStore((state) => state.applyTagRemoval);
 	const user = useUserStore((state) => state.user);
 	const isWorkspaceAdmin = user?.role === "admin";
 
 	const [tags, setTags] = useState<AgentTag[]>([]);
-	const [selectedTagId, setSelectedTagId] = useState<string | null>(
-		agent.tag?.id ?? null,
-	);
-	const [isAssigning, setIsAssigning] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [tagDialogOpen, setTagDialogOpen] = useState(false);
 	const [editingTag, setEditingTag] = useState<AgentTag | null>(null);
+	const selectedTagId = value?.id ?? null;
 
-	// Fetch once on mount — assigning updates the store, and refetching on
-	// that change would race the optimistic selection.
 	useEffect(() => {
-		setError(null);
 		agentsApi
 			.listTags()
 			.then((loaded) => {
@@ -51,23 +46,7 @@ export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps
 			.catch((err: unknown) => {
 				setError(getApiErrorMessage(err, "Failed to load tags"));
 			});
-	}, [agent.id]);
-
-	const assignTag = async (tagId: string | null) => {
-		if (!canAssign || isAssigning || tagId === selectedTagId) return;
-		const previous = selectedTagId;
-		setSelectedTagId(tagId);
-		setIsAssigning(true);
-		setError(null);
-		try {
-			await setAgentTag(agent.id, tagId);
-		} catch (err) {
-			setSelectedTagId(previous);
-			setError(getApiErrorMessage(err, "Failed to assign the tag"));
-		} finally {
-			setIsAssigning(false);
-		}
-	};
+	}, []);
 
 	const openCreateTag = () => {
 		setEditingTag(null);
@@ -89,6 +68,7 @@ export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps
 		);
 		// Renaming affects every agent carrying this tag, not just the open one.
 		applyTagUpdate({ id: updated.id, name: updated.name });
+		if (updated.id === selectedTagId) onChange(updated);
 	};
 
 	const handleDeleteTag = async (tag: AgentTag) => {
@@ -106,9 +86,7 @@ export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps
 			// The backend FK is ON DELETE SET NULL — mirror it for every agent
 			// that carried the tag, not just the open one.
 			applyTagRemoval(tag.id);
-			if (selectedTagId === tag.id) {
-				setSelectedTagId(null);
-			}
+			if (selectedTagId === tag.id) onChange(null);
 		} catch (err) {
 			setError(getApiErrorMessage(err, "Failed to delete the tag"));
 		}
@@ -119,7 +97,7 @@ export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps
 			<div className="flex items-center justify-between">
 				<p className="text-[13px] text-muted-foreground">
 					Choose which section this agent appears under in the gallery.
-					{canAssign && " Click the selected tag again to clear it."}
+ Click the selected tag again to clear it.
 				</p>
 				{isWorkspaceAdmin && (
 					<button
@@ -155,12 +133,12 @@ export default function AgentTagsPanel({ agent, canAssign }: AgentTagsPanelProps
 							>
 								<button
 									type="button"
-									disabled={!canAssign}
 									onClick={() => {
 										// Clicking the selected tag again clears it.
-										void assignTag(selected ? null : tag.id);
+										onChange(selected ? null : tag);
+										onPicked?.();
 									}}
-									className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 text-left disabled:cursor-default"
+									className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 text-left"
 								>
 									<span className="flex-1 truncate text-[13.5px] font-semibold text-foreground">
 										{tag.name}

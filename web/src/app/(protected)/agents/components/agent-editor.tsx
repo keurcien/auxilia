@@ -1,6 +1,13 @@
 "use client";
 
-import { useState, useMemo, useRef, useEffect } from "react";
+import {
+	useState,
+	useMemo,
+	useRef,
+	useEffect,
+	type KeyboardEvent,
+	type MouseEvent as ReactMouseEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
@@ -8,21 +15,20 @@ import {
 	ArchiveIcon,
 	ChevronDown,
 	History,
-	MoreHorizontal,
 	Pencil,
 	Play,
-	Tag,
-	Users,
 } from "lucide-react";
 import { AGENT_COLORS } from "@/lib/colors";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { useTheme } from "next-themes";
-import { Agent } from "@/types/agents";
+import type { Agent, AgentTag } from "@/types/agents";
 import AgentToolList from "../[id]/components/agent-tool-list";
 import AgentSubagentList from "../[id]/components/agent-subagent-list";
 import AgentSkillList from "../[id]/components/agent-skill-list";
 import AgentTagsPanel from "./agent-tags-panel";
-import AgentPermissionsPanel from "./agent-permissions-panel";
+import AgentSharingSection, {
+	type AgentSharingHandle,
+} from "./agent-sharing-section";
 import AgentLangfusePanel from "./agent-langfuse-panel";
 import { AgentSectionNav, type EditorSection } from "./agent-section-nav";
 import { MessageResponse } from "@/components/ai-elements/message";
@@ -33,11 +39,9 @@ import { useAgentsStore } from "@/stores/agents-store";
 import { useThreadsStore } from "@/stores/threads-store";
 import { useSkillsStore } from "@/stores/skills-store";
 import { useUserStore } from "@/stores/user-store";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import {
 	Dialog,
 	DialogContent,
-	DialogDescription,
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
@@ -51,10 +55,80 @@ import {
 } from "../lib/agent-form";
 
 // Header actions: white pills on the glass, one petrol primary.
-const PILL_BUTTON =
-	"inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-raised px-5 text-sm font-medium text-foreground shadow-pill transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
-const ACCENT_BUTTON =
-	"accent-gloss inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-[filter,transform] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50";
+// Header actions are text, not buttons: no fill, no border, an underline on
+// hover — the same treatment as the pages' "New …" actions. The primary one
+// (Test in chat, Save) is told apart by colour alone.
+const HEADER_ACTION =
+	"inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md text-sm underline-offset-[5px] transition-opacity hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 active:opacity-70 disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline";
+const SECONDARY_ACTION = cn(HEADER_ACTION, "font-medium text-foreground");
+const PRIMARY_ACTION = cn(
+	HEADER_ACTION,
+	"font-semibold text-petrol dark:text-panel-terminal",
+);
+
+// Edit mode keeps the read view's type and place: the name and description
+// stay where they read, tint on hover with a pencil, and take a soft field
+// on focus. Negative margins cancel the padding the tint needs, so the text
+// itself never moves.
+/** The gallery tag: a soft chip, no icon. A picker (chevron) in edit mode only. */
+const TAG_CHIP =
+	"inline-flex h-8 items-center gap-1.5 self-start rounded-full bg-track px-3 text-[13px] font-medium text-foreground";
+
+const INLINE_FIELD =
+	"group/field relative -mx-4 -my-1 inline-flex max-w-[calc(100%+2rem)] cursor-text items-center self-start rounded-md px-4 py-1 transition-colors hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.04] dark:hover:bg-white/[0.05] dark:focus-within:bg-white/[0.05]";
+// Hugs its text so the pencil sits beside the words; full width where the
+// browser can't size a field to its content.
+const INLINE_INPUT =
+	"field-sizing-content min-w-[8ch] max-w-full bg-transparent p-0 outline-none placeholder:text-muted-foreground/70 supports-[not_(field-sizing:content)]:w-full";
+// Outside the field, so the tint keeps equal room on both sides of the text.
+const INLINE_PENCIL =
+	"pointer-events-none absolute left-full top-1/2 ml-2 size-3.5 -translate-y-1/2 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/field:opacity-100 group-focus-within/field:opacity-0!";
+
+const blurOnEnterOrEscape = (e: KeyboardEvent<HTMLInputElement>) => {
+	if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
+};
+
+/**
+ * Where a click on the rendered instructions lands in the raw markdown, so
+ * the textarea opens with the caret under the pointer. Maps the clicked text
+ * node back into the source (rendered text mostly appears verbatim there);
+ * null when it can't, and the caller falls back to the start.
+ */
+function caretInSource(x: number, y: number, source: string): number | null {
+	let node: Node | null = null;
+	let offset = 0;
+	if ("caretPositionFromPoint" in document) {
+		const pos = document.caretPositionFromPoint(x, y);
+		node = pos?.offsetNode ?? null;
+		offset = pos?.offset ?? 0;
+	} else if ("caretRangeFromPoint" in document) {
+		const range = (document as Document).caretRangeFromPoint(x, y);
+		node = range?.startContainer ?? null;
+		offset = range?.startOffset ?? 0;
+	}
+	if (node?.nodeType !== Node.TEXT_NODE) return null;
+	const text = node.textContent ?? "";
+	const at = source.indexOf(text);
+	if (at !== -1) return at + offset;
+	// The node was reshaped (inline code, escapes): match the words before the caret.
+	const before = text.slice(Math.max(0, offset - 40), offset);
+	const near = before ? source.indexOf(before) : -1;
+	return near === -1 ? null : near + before.length;
+}
+
+/**
+ * How far a glyph's ink starts to the right of its box, in px. Large type
+ * carries a visible side bearing (a 44px "D" starts ~4px in, an 18px "A"
+ * ~0px), so a title and the line above it look misaligned at the same x.
+ */
+function inkInset(char: string, el: HTMLElement): number {
+	if (!char) return 0;
+	const ctx = document.createElement("canvas").getContext("2d");
+	if (!ctx) return 0;
+	const cs = getComputedStyle(el);
+	ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+	return -ctx.measureText(char).actualBoundingBoxLeft;
+}
 
 const slugify = (name: string) =>
 	name.trim().toLowerCase().replace(/\s+/g, "-") || "…";
@@ -77,6 +151,7 @@ const EDITOR_SECTIONS: EditorSection[] = [
 	{ id: "skills", label: "Skills" },
 	{ id: "subagents", label: "Subagents" },
 ];
+const SHARING_SECTION: EditorSection = { id: "access", label: "Access" };
 
 export default function AgentEditor({
 	agent,
@@ -92,6 +167,7 @@ export default function AgentEditor({
 	const saveAgentConfig = useAgentsStore((state) => state.saveAgentConfig);
 	const refreshAgent = useAgentsStore((state) => state.refreshAgent);
 	const archiveAgent = useAgentsStore((state) => state.archiveAgent);
+	const setAgentTag = useAgentsStore((state) => state.setAgentTag);
 	const markAgentArchived = useThreadsStore((state) => state.markAgentArchived);
 	const librarySkills = useSkillsStore((state) => state.skills);
 	const isWorkspaceAdmin = useUserStore((state) => state.user?.role === "admin");
@@ -100,8 +176,6 @@ export default function AgentEditor({
 		agent?.currentUserPermission === "owner" ||
 		agent?.currentUserPermission === "admin";
 
-	// Tag assignment is an instant action (own PATCH, not part of the config
-	// draft), so it stays available to editors even in read mode.
 	const canEditAgent =
 		!agent ||
 		canManageAgent ||
@@ -131,14 +205,38 @@ export default function AgentEditor({
 		[form.skillIds, librarySkills, agent?.skills],
 	);
 	// The page body is the agent's config draft (instructions, tools, skills,
-	// subagents — saved together). What applies instantly and sits outside
-	// the draft opens from the header: sharing, the gallery tag, versions.
-	const [shareOpen, setShareOpen] = useState(false);
+	// subagents — saved together) plus Sharing, which has its own endpoints
+	// but is saved by the same Save. What applies instantly and sits outside
+	// the draft opens from the page: versions.
+	const sharingRef = useRef<AgentSharingHandle>(null);
+	const [sharingDirty, setSharingDirty] = useState(false);
+	// Sharing reads and writes admin-gated endpoints: owners and admins only.
+	const showSharing = Boolean(agent && canManageAgent);
+	const sections = showSharing
+		? [...EDITOR_SECTIONS, SHARING_SECTION]
+		: EDITOR_SECTIONS;
 	const [tagOpen, setTagOpen] = useState(false);
+	// The gallery tag is part of the draft too: Save writes it, Cancel drops it.
+	const [draftTag, setDraftTag] = useState<AgentTag | null>(agent?.tag ?? null);
+	const tagDirty = (draftTag?.id ?? null) !== (agent?.tag?.id ?? null);
 	const [versionsOpen, setVersionsOpen] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+	// Optical alignment: the title's first letter is pulled left by the
+	// difference between its side bearing and the description's, so their
+	// ink lines up. Measured per letter (an "A" title needs none).
+	// Applied as a translate, not a margin: a margin would take the width
+	// from the name field and clip its last letter.
+	const titleRef = useRef<HTMLElement | null>(null);
+	const descriptionRef = useRef<HTMLElement | null>(null);
+	const [titleNudge, setTitleNudge] = useState(0);
+	// Edit mode shows the instructions rendered, as in read mode, until they
+	// are clicked; the create page starts on the textarea (nothing to read).
+	const [editingInstructions, setEditingInstructions] = useState(!agent);
+	const instructionsRef = useRef<HTMLTextAreaElement>(null);
+	// Caret index for the textarea about to open; null = from the keyboard.
+	const pendingCaret = useRef<number | null>(null);
 	// The "Add tool" dialog is controlled here so the Skills section can
 	// open it ("Turn on code execution") on a skill whose scripts need one.
 	const [addToolOpen, setAddToolOpen] = useState(false);
@@ -183,7 +281,8 @@ export default function AgentEditor({
 	// A picked Langfuse version counts as a change even when its text equals
 	// the saved instructions: saving it is what labels it production.
 	const isDirty =
-		!readOnly && (isFormDirty(form, initialForm) || langfuseVersion !== null);
+		!readOnly &&
+		(isFormDirty(form, initialForm) || langfuseVersion !== null || sharingDirty || tagDirty);
 	// Read by callbacks that fire after an await (the subagent gate waits for
 	// the agents store), so they see the draft as it is then, not at click.
 	const isDirtyRef = useRef(isDirty);
@@ -224,6 +323,49 @@ export default function AgentEditor({
 		};
 	}, [isDirty]);
 
+	// Open the textarea where the reader clicked, without scrolling the page:
+	// the text under the pointer stays under the pointer.
+	useEffect(() => {
+		if (!editingInstructions || !agent) return;
+		const el = instructionsRef.current;
+		if (!el) return;
+		const caret = pendingCaret.current;
+		pendingCaret.current = null;
+		el.focus({ preventScroll: caret !== null });
+		const at = caret ?? 0;
+		el.setSelectionRange(at, at);
+	}, [editingInstructions, agent]);
+
+	const openInstructionsAt = (event: ReactMouseEvent<HTMLDivElement>) => {
+		// Links in the instructions stay links.
+		if ((event.target as HTMLElement).closest("a")) return;
+		pendingCaret.current = caretInSource(
+			event.clientX,
+			event.clientY,
+			form.instructions,
+		);
+		setEditingInstructions(true);
+	};
+
+	const titleChar = form.name.trim().charAt(0);
+	const descriptionChar = form.description.trim().charAt(0);
+	useEffect(() => {
+		let cancelled = false;
+		// Measure once the web font is in, or the fallback's metrics leak in.
+		void document.fonts.ready.then(() => {
+			const title = titleRef.current;
+			if (cancelled || !title) return;
+			const description = descriptionRef.current;
+			const nudge =
+				inkInset(titleChar, title) -
+				(description ? inkInset(descriptionChar, description) : 0);
+			setTitleNudge(Math.max(0, Math.round(nudge * 10) / 10));
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [titleChar, descriptionChar, readOnly]);
+
 	const handleEmojiClick = (emojiData: EmojiClickData) => {
 		setField("emoji", emojiData.emoji);
 		setShowEmojiPicker(false);
@@ -234,9 +376,13 @@ export default function AgentEditor({
 		setIsSaving(true);
 		setError(null);
 		try {
-			const saved: Agent = agent
+			let saved: Agent = agent
 				? await saveAgentConfig(agent.id, toPayload(form))
 				: await createAgent(toPayload(form));
+			// The tag has its own endpoint; it returns the agent with the tag on.
+			if (tagDirty) saved = await setAgentTag(saved.id, draftTag?.id ?? null);
+			// Grants go through their own endpoints; a no-op when unchanged.
+			await sharingRef.current?.save();
 
 			// Refresh agents whose isSubagent flag changed with this save.
 			const before = new Set(initialForm.subagentIds);
@@ -296,9 +442,6 @@ export default function AgentEditor({
 		}
 	};
 
-	const fieldInputClass =
-		"w-full rounded-full border border-(--glass-border) bg-glass-field px-4 outline-none transition-shadow placeholder:text-muted-foreground focus:ring-[3px] focus:ring-ring/25 disabled:cursor-default";
-
 	return (
 		<div
 			ref={scrollRef}
@@ -314,83 +457,65 @@ export default function AgentEditor({
 						{slugify(form.name)}
 					</span>
 				</span>
-				{isDirty && (
-					<span className="rounded-full bg-warning-bg px-2.5 py-[3px] text-xs font-medium text-warning">
-						Unsaved
-					</span>
-				)}
-				<div className="ml-auto flex shrink-0 flex-wrap items-center gap-2.5">
-					{agent && canManageAgent && (
-						<DropdownMenu
-							trigger={
-								<button
-									type="button"
-									aria-label="More actions"
-									className="flex size-11 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-track hover:text-foreground data-[state=open]:bg-track"
-								>
-									<MoreHorizontal className="size-[18px]" />
-								</button>
-							}
-							items={[
-								{
-									label: "View thread history",
-									icon: <History />,
-									onClick: () => {
-										router.push(`/agents/${agent.id}/threads`);
-									},
-								},
-								{ separator: true as const },
-								{
-									label: "Archive agent",
-									icon: <ArchiveIcon />,
-									destructive: true,
-									onClick: () => {
-										void handleArchive();
-									},
-								},
-							]}
-						/>
-					)}
-					{agent && canManageAgent && (
-						<button
-							type="button"
-							onClick={() => {
-								setShareOpen(true);
-							}}
-							className={PILL_BUTTON}
-						>
-							<Users className="size-4" />
-							Share
-						</button>
+				<div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2">
+					{/* Reading: archive, history, Edit, Test in chat. Editing: Cancel and Save where
+					    Edit was, and nothing else — the rest returns once you finish. */}
+					{readOnly && agent && canManageAgent && (
+						<>
+							<button
+								type="button"
+								onClick={() => {
+									void handleArchive();
+								}}
+								className={SECONDARY_ACTION}
+							>
+								<ArchiveIcon className="size-[14px]" />
+								Archive
+							</button>
+							<button
+								type="button"
+								onClick={() => {
+									router.push(`/agents/${agent.id}/threads`);
+								}}
+								className={SECONDARY_ACTION}
+							>
+								<History className="size-[14px]" />
+								History
+							</button>
+						</>
 					)}
 					{readOnly && onEdit && (
-						<button type="button" onClick={onEdit} className={PILL_BUTTON}>
+						<button type="button" onClick={onEdit} className={SECONDARY_ACTION}>
+							<Pencil className="size-[14px]" />
 							Edit
 						</button>
+					)}
+					{readOnly && agent && (
+						<button
+							type="button"
+							title="Opens the real chat with the saved configuration"
+							onClick={() => {
+								router.push(`/agents/${agent.id}/chat`);
+							}}
+							className={PRIMARY_ACTION}
+						>
+							<Play className="size-[13px]" fill="currentColor" />
+							Test in chat
+						</button>
+					)}
+					{!readOnly && isDirty && agent && (
+						<span className="text-[13px] font-medium text-warning">
+							Unsaved
+						</span>
 					)}
 					{!readOnly && (
 						<button
 							type="button"
 							disabled={isSaving}
 							onClick={handleDiscard}
-							className={PILL_BUTTON}
+							className={SECONDARY_ACTION}
 						>
-							{agent ? "Discard" : "Cancel"}
-						</button>
-					)}
-					{agent && (
-						<button
-							type="button"
-							title="Opens the real chat with the last saved configuration"
-							onClick={() => {
-								router.push(`/agents/${agent.id}/chat`);
-							}}
-							// The page's one petrol action while reading; once editing,
-							// Save takes that role.
-							className={readOnly ? ACCENT_BUTTON : PILL_BUTTON}
-						>
-							<Play className="size-[13px]" fill="currentColor" />
-							Test in chat
+							Cancel
 						</button>
 					)}
 					{!readOnly && (
@@ -400,13 +525,9 @@ export default function AgentEditor({
 							onClick={() => {
 								void handleSave();
 							}}
-							className={ACCENT_BUTTON}
+							className={PRIMARY_ACTION}
 						>
-							{isSaving
-								? "Saving…"
-								: agent
-									? "Save changes"
-									: "Create agent"}
+							{isSaving ? "Saving…" : agent ? "Save" : "Create agent"}
 						</button>
 					)}
 				</div>
@@ -480,83 +601,88 @@ export default function AgentEditor({
 					// no input chrome.
 					<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
 						{form.description && (
-							<p className="text-lg leading-6 text-muted-foreground text-pretty">
+							<p
+								ref={(el) => {
+									descriptionRef.current = el;
+								}}
+								className="text-lg leading-6 text-muted-foreground text-pretty"
+							>
 								{form.description}
 							</p>
 						)}
-						<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground text-balance">
+						<h1
+							ref={(el) => {
+								titleRef.current = el;
+							}}
+							style={{ translate: `${-titleNudge}px 0` }}
+							className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground text-balance"
+						>
 							{form.name}
 						</h1>
-						{agent && (agent.tag || canEditAgent) && (
-							<button
-								type="button"
-								disabled={!canEditAgent}
-								onClick={() => {
-									setTagOpen(true);
-								}}
-								title="The gallery section this agent appears under"
-								className="inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full bg-track px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-default disabled:hover:bg-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
-							>
-								<Tag className="size-3.5 text-muted-foreground" />
-								{agent.tag ? (
-									agent.tag.name
-								) : (
-									<span className="text-muted-foreground">Add tag</span>
-								)}
-								{canEditAgent && (
-									<ChevronDown className="size-3.5 text-muted-foreground" />
-								)}
-							</button>
-						)}
+						{/* Read mode: the tag as plain text on its chip; edit mode makes it a picker. */}
+						<span className={cn(TAG_CHIP, !(agent?.tag) && "text-muted-foreground")}>
+							{agent?.tag?.name ?? "No tag"}
+						</span>
 					</div>
 				) : (
+					// Same type, size and place as the read view above.
 					<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
-						<input
-							type="text"
-							maxLength={255}
-							value={form.description}
-							onChange={(e) => {
-								setField("description", e.target.value);
-							}}
-							aria-label="Description"
-							placeholder="Describe what this agent does"
-							className={cn(fieldInputClass, "h-11 text-[15px] text-foreground")}
-						/>
-						<input
-							type="text"
-							maxLength={255}
-							value={form.name}
-							onChange={(e) => {
-								setField("name", e.target.value);
-							}}
-							aria-label="Agent name"
-							placeholder="Agent name"
-							className={cn(
-								fieldInputClass,
-								"h-14 font-display text-[26px] font-medium tracking-[-0.03em] text-foreground",
-							)}
-						/>
-						{agent && (agent.tag || canEditAgent) && (
-							<button
-								type="button"
-								disabled={!canEditAgent}
-								onClick={() => {
-									setTagOpen(true);
+						<label className={INLINE_FIELD}>
+							<input
+								type="text"
+								maxLength={255}
+								value={form.description}
+								onChange={(e) => {
+									setField("description", e.target.value);
 								}}
-								title="The gallery section this agent appears under"
-								className="inline-flex h-8 cursor-pointer items-center gap-1.5 self-start rounded-full bg-track px-3 text-[13px] font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-default disabled:hover:bg-track focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
-							>
-								<Tag className="size-3.5 text-muted-foreground" />
-								{agent.tag ? (
-									agent.tag.name
-								) : (
-									<span className="text-muted-foreground">Add tag</span>
+								onKeyDown={blurOnEnterOrEscape}
+								aria-label="Description"
+								ref={(el) => {
+									descriptionRef.current = el;
+								}}
+								placeholder="Describe what this agent does"
+								className={cn(INLINE_INPUT, "h-6 text-lg leading-6 text-muted-foreground")}
+							/>
+							<Pencil aria-hidden="true" className={INLINE_PENCIL} />
+						</label>
+						{/* The title's tint gets room in proportion to its size. */}
+						<label className={INLINE_FIELD}>
+							<input
+								type="text"
+								maxLength={255}
+								value={form.name}
+								onChange={(e) => {
+									setField("name", e.target.value);
+								}}
+								onKeyDown={blurOnEnterOrEscape}
+								aria-label="Agent name"
+								ref={(el) => {
+									titleRef.current = el;
+								}}
+								style={{ translate: `${-titleNudge}px 0` }}
+								placeholder="Agent name"
+								className={cn(
+									INLINE_INPUT,
+									"h-12 font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground",
 								)}
-								{canEditAgent && (
-									<ChevronDown className="size-3.5 text-muted-foreground" />
-								)}
-							</button>
-						)}
+							/>
+							<Pencil aria-hidden="true" className={cn(INLINE_PENCIL, "size-4")} />
+						</label>
+						<button
+							type="button"
+							onClick={() => {
+								setTagOpen(true);
+							}}
+							title="The gallery section this agent appears under"
+							className={cn(
+								TAG_CHIP,
+								"cursor-pointer transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40",
+								!draftTag && "text-muted-foreground",
+							)}
+						>
+							{draftTag?.name ?? "No tag"}
+							<ChevronDown className="size-3.5 text-muted-foreground" />
+						</button>
 					</div>
 				)}
 			</div>
@@ -567,7 +693,7 @@ export default function AgentEditor({
 				{/* Long instructions push the rest out of view: a table of
 				    contents in the left margin, when there is room for one. */}
 				<div className="absolute inset-y-0 right-full mr-12 hidden w-32 @6xl:block">
-					<AgentSectionNav sections={EDITOR_SECTIONS} scrollRef={scrollRef} />
+					<AgentSectionNav sections={sections} scrollRef={scrollRef} />
 				</div>
 				<main id="instructions" className="flex min-w-0 scroll-mt-6 flex-col gap-2.5">
 					<div className="flex min-h-8 items-center justify-between gap-3">
@@ -600,17 +726,49 @@ export default function AgentEditor({
 						) : (
 							<p className="text-[13px] text-muted-foreground">No instructions yet.</p>
 						)
-					) : (
+					) : editingInstructions || !form.instructions ? (
 						<textarea
+							ref={instructionsRef}
 							value={form.instructions}
 							onChange={(e) => {
 								setField("instructions", e.target.value);
 							}}
+							onBlur={() => {
+								if (agent && form.instructions.trim()) {
+									setEditingInstructions(false);
+								}
+							}}
+							onKeyDown={(e) => {
+								if (e.key === "Escape") e.currentTarget.blur();
+							}}
 							aria-label="Instructions"
 							placeholder="Enter instructions for your agent…"
-							// Grows with the text, so the sections below stay close.
-							className="field-sizing-content min-h-[200px] w-full resize-y rounded-3xl bg-card px-5 py-4 text-[15px] leading-[1.65] text-foreground shadow-card outline-none transition-shadow placeholder:text-muted-foreground focus:ring-[3px] focus:ring-ring/25 dark:bg-white/[0.06] [scrollbar-width:thin]"
+							// The rendered text's metrics and place: opening it only adds
+							// the tint and a caret. Grows with the text (no inner scroll).
+							className="-mx-4 -my-3 block field-sizing-content min-h-[200px] w-[calc(100%+2rem)] resize-none rounded-md bg-foreground/[0.035] px-4 py-3 text-[15px] leading-[1.65] text-foreground outline-none placeholder:text-muted-foreground dark:bg-white/[0.04] [scrollbar-width:thin]"
 						/>
+					) : (
+						// Reads exactly like read mode; a hover tint says it's
+						// editable, a click opens the textarea with the caret where
+						// the pointer was.
+						// Keyboard path: Tab to it, Enter opens the textarea.
+						<div
+							role="button"
+							tabIndex={0}
+							aria-label="Edit instructions"
+							onClick={openInstructionsAt}
+							onKeyDown={(e) => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault();
+									setEditingInstructions(true);
+								}
+							}}
+							className="-mx-4 -my-3 cursor-text outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 rounded-md px-4 py-3 transition-colors hover:bg-foreground/[0.035] dark:hover:bg-white/[0.04]"
+						>
+							<MessageResponse className="text-[15px] leading-[1.65] text-foreground">
+								{form.instructions}
+							</MessageResponse>
+						</div>
 					)}
 					{showLangfuseHint && (
 						<p className="text-[13px] text-muted-foreground">
@@ -699,28 +857,30 @@ export default function AgentEditor({
 							!isDirtyRef.current || confirm("Discard unsaved changes?")
 						}
 					/>
+					{agent && showSharing && (
+						<AgentSharingSection
+							ref={sharingRef}
+							agentId={agent.id}
+							ownerId={agent.ownerId}
+							readOnly={readOnly}
+							onDirtyChange={setSharingDirty}
+						/>
+					)}
 				</aside>
 			</div>
-			{agent && canManageAgent && (
-				<Dialog open={shareOpen} onOpenChange={setShareOpen}>
-					<DialogContent className="sm:max-w-[560px]">
-						<DialogHeader>
-							<DialogTitle>Share {agent.name}</DialogTitle>
-							<DialogDescription>
-								Who can use this agent, and who can change it.
-							</DialogDescription>
-						</DialogHeader>
-						<AgentPermissionsPanel agentId={agent.id} ownerId={agent.ownerId} />
-					</DialogContent>
-				</Dialog>
-			)}
-			{agent && (
+			{!readOnly && (
 				<Dialog open={tagOpen} onOpenChange={setTagOpen}>
 					<DialogContent>
 						<DialogHeader>
 							<DialogTitle>Tag</DialogTitle>
 						</DialogHeader>
-						<AgentTagsPanel agent={agent} canAssign={canEditAgent} />
+						<AgentTagsPanel
+							value={draftTag}
+							onChange={setDraftTag}
+							onPicked={() => {
+								setTagOpen(false);
+							}}
+						/>
 					</DialogContent>
 				</Dialog>
 			)}
