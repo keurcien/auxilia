@@ -10,6 +10,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { ComponentProps, HTMLAttributes } from "react";
 import { memo } from "react";
+import { code } from "@streamdown/code";
 import { Streamdown } from "streamdown";
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
@@ -50,7 +51,7 @@ export const MessageContent = ({
 			onCopy={handleCopy}
 			className={cn(
 				"flex w-fit flex-col gap-2 overflow-hidden font-chat text-[15px] leading-[1.7] tracking-[0.01em]",
-				"group-[.is-user]:ml-auto group-[.is-user]:rounded-[22px_22px_6px_22px] group-[.is-user]:bg-petrol group-[.is-user]:px-5 group-[.is-user]:py-[13px] group-[.is-user]:leading-[1.6] group-[.is-user]:text-white group-[.is-user]:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_10px_20px_-12px_rgba(30,92,102,0.55)] group-[.is-user]:max-w-[78%]",
+				"group-[.is-user]:ml-auto group-[.is-user]:rounded-[28px] group-[.is-user]:bg-[#F2F7F7] dark:group-[.is-user]:bg-white/[0.06] group-[.is-user]:px-7 group-[.is-user]:py-[18px] group-[.is-user]:leading-[1.6] group-[.is-user]:text-foreground group-[.is-user]:max-w-[78%]",
 				"group-[.is-assistant]:text-foreground group-[.is-assistant]:w-full",
 				className,
 			)}
@@ -115,6 +116,9 @@ export const MessageAction = ({
 	return button;
 };
 
+// Shiki highlighting is a separate plugin since Streamdown 2.
+const streamdownPlugins = { code };
+
 export type MessageResponseProps = ComponentProps<typeof Streamdown>;
 
 export const MessageResponse = memo(
@@ -124,6 +128,10 @@ export const MessageResponse = memo(
 				"size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
 				className,
 			)}
+			plugins={streamdownPlugins}
+			shikiTheme={["one-dark-pro", "one-dark-pro"]}
+			lineNumbers={false}
+			controls={{ code: { copy: true, download: false } }}
 			{...props}
 		/>
 	),

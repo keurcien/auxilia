@@ -504,6 +504,67 @@
 	border: 0 !important;
 }
 
+/* Code blocks are one black terminal: language and copy sit in a header on
+   the same surface, no divider, then the highlighted body. Always dark, in
+   either theme, so Shiki renders one-dark-pro for both. */
+[data-streamdown="code-block"] {
+	gap: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 24px !important;
+	background: #141414 !important;
+	color: #f5f5f5;
+	overflow: hidden;
+}
+.dark [data-streamdown="code-block"] {
+	box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+[data-streamdown="code-block-header"] {
+	height: 52px !important;
+	padding: 6px 16px 0 28px;
+	color: #f5f5f5 !important;
+	font-family: var(--font-chat);
+	font-size: 14px !important;
+	font-weight: 500;
+}
+[data-streamdown="code-block-header"] span {
+	margin-left: 0 !important;
+	font-family: var(--font-chat) !important;
+	text-transform: capitalize !important;
+}
+/* Streamdown pins the actions at top-2 right-2; centre them on the header row. */
+[data-streamdown="code-block"] > div:has(> [data-streamdown="code-block-actions"]) {
+	top: 3px !important;
+	right: 16px !important;
+	height: 52px;
+}
+[data-streamdown="code-block-actions"] {
+	border: 0 !important;
+	background: transparent !important;
+	backdrop-filter: none !important;
+}
+[data-streamdown="code-block-actions"] button {
+	color: rgba(255, 255, 255, 0.75) !important;
+}
+[data-streamdown="code-block-actions"] button:hover {
+	color: #ffffff !important;
+	background: rgba(255, 255, 255, 0.08) !important;
+}
+[data-streamdown="code-block-body"] {
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	padding: 6px 28px 24px !important;
+	font-size: 13.5px !important;
+	line-height: 1.7;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+[data-streamdown="code-block-body"] pre {
+	background: transparent !important;
+	font-family: var(--font-mono);
+}
+
 @keyframes collapsible-down {
 	from {
 		height: 0;
