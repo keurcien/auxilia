@@ -381,8 +381,10 @@ const UserTurn = ({ message }: { message: BaseMessage }) => {
   const attachments = [...inline, ...files];
   return (
     <>
+      {/* `data-user-turn` marks where the turn starts: the conversation pins
+          it to the top of the view when it is sent. */}
       {attachments.length > 0 && (
-        <div className="flex justify-end">
+        <div className="flex justify-end" data-user-turn="">
           <Attachments variant="inline">
             {attachments.map((attachment) => {
               const label = getAttachmentLabel(attachment);
@@ -434,7 +436,10 @@ const UserTurn = ({ message }: { message: BaseMessage }) => {
         </div>
       )}
       {text && (
-        <Message from="user">
+        <Message
+          from="user"
+          data-user-turn={attachments.length > 0 ? undefined : ""}
+        >
           <MessageContent>
             <MessageResponse>{text}</MessageResponse>
           </MessageContent>

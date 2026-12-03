@@ -1,11 +1,13 @@
 "use client";
 
 import { ArtifactWorkspace } from "@/components/artifacts/workspace";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { isHumanMessage } from "@langchain/core/messages";
 import {
   Conversation,
   ConversationContent,
   ConversationFade,
+  ConversationPin,
   ConversationScrollButton,
 } from "@/components/ai-elements/conversation";
 import { Button } from "@/components/ui/button";
@@ -49,6 +51,10 @@ const ChatPage = () => {
     },
   });
   const thread = meta.thread;
+  const userTurns = useMemo(
+    () => transcript.messages.filter((m) => isHumanMessage(m)).length,
+    [transcript.messages],
+  );
 
   const canConfigure = useAgentsStore((s) =>
     canConfigureAgent(
@@ -125,6 +131,7 @@ const ChatPage = () => {
               rehydratedError={run.rehydratedError}
             />
           </ConversationContent>
+          <ConversationPin turns={userTurns} running={run.isLoading} />
           <ConversationFade />
           <ConversationScrollButton />
         </Conversation>
