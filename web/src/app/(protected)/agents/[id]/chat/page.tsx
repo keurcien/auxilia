@@ -191,12 +191,53 @@ const StarterChatPage = () => {
 	);
 
 	return (
-		<div className="mx-auto flex min-h-full w-full max-w-[920px] flex-col items-center justify-center gap-8 px-6 py-16">
-			<h1 className="text-center text-[40px] leading-[1.1] font-semibold tracking-[-0.03em] text-foreground">
-				What do you need done?
-			</h1>
+		// Anchored from the top, never centred: the heading and composer must
+		// not move when the agent changes — whatever its readiness banner or
+		// number of recent threads, which all render below the composer.
+		<div className="mx-auto flex min-h-full w-full max-w-[920px] flex-col items-center gap-8 px-6 pt-[max(4rem,calc(50dvh-12rem))] pb-16">
+			<div className="flex flex-col items-center gap-4">
+				{/* Fixed box so the heading never shifts while the agent loads. */}
+				<div className="size-16 shrink-0">
+					{(agent ?? starterAgent.value) && (
+						<AgentAvatar
+							color={agent?.color}
+							emoji={agent?.emoji ?? starterAgent.value?.emoji}
+							size="xl"
+							// Live 3D scene: turns toward the pointer anywhere on the page.
+							motion
+						/>
+					)}
+				</div>
+				<h1 className="text-center text-[40px] leading-[1.1] font-semibold tracking-[-0.03em] text-foreground">
+					What do you need done?
+				</h1>
+			</div>
 
 			<div className="w-full space-y-3">
+				<ChatPromptInput
+					size="hero"
+					placeholder="Ask anything"
+					leadingTools={agentPill}
+					blocked={blockedReason !== null}
+					onSubmit={(message) => handleSubmit(message)}
+					status={isCreating ? "streaming" : "ready"}
+					className="w-full"
+					selectedModel={selectedModel}
+					onModelChange={(modelId) => {
+						setSelectedModel(modelId);
+						// Levels differ per model — a carried-over choice could be
+						// one the new model rejects.
+						setReasoningEffort(null);
+					}}
+					selectedEffort={reasoningEffort}
+					onEffortChange={setReasoningEffort}
+					agentReady={agentReady}
+					acceptsFiles={acceptsFiles}
+					disconnectedServers={disconnectedMcpServers}
+					onAllConnected={() => {
+						refetchReady();
+					}}
+				/>
 				{blockedReason === "sandbox" && (
 					<div className="flex items-center gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3">
 						<p className="flex-1 text-sm text-muted-foreground">
@@ -225,30 +266,6 @@ const StarterChatPage = () => {
 						dismissible={false}
 					/>
 				)}
-				<ChatPromptInput
-					size="hero"
-					placeholder="Ask anything"
-					leadingTools={agentPill}
-					blocked={blockedReason !== null}
-					onSubmit={(message) => handleSubmit(message)}
-					status={isCreating ? "streaming" : "ready"}
-					className="w-full"
-					selectedModel={selectedModel}
-					onModelChange={(modelId) => {
-						setSelectedModel(modelId);
-						// Levels differ per model — a carried-over choice could be
-						// one the new model rejects.
-						setReasoningEffort(null);
-					}}
-					selectedEffort={reasoningEffort}
-					onEffortChange={setReasoningEffort}
-					agentReady={agentReady}
-					acceptsFiles={acceptsFiles}
-					disconnectedServers={disconnectedMcpServers}
-					onAllConnected={() => {
-						refetchReady();
-					}}
-				/>
 			</div>
 
 			{recentThreads.length > 0 && (
