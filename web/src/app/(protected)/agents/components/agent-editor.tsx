@@ -345,8 +345,10 @@ export default function AgentEditor({
 				Boolean(
 					title &&
 						rail &&
+						// Once the title has all but left the page, not while it still
+						// shares the rail's line: the name hands over, never repeats.
 						title.getBoundingClientRect().bottom <
-							rail.getBoundingClientRect().bottom,
+							rail.getBoundingClientRect().top,
 				),
 			);
 		};
