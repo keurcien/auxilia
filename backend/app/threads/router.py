@@ -1,6 +1,7 @@
 import logging
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.core.service import AgentService, get_agent_service
@@ -44,10 +45,13 @@ async def read_thread(
 @router.get("/")
 async def get_threads(
     page: PageParams = Depends(),
+    agent_id: UUID | None = Query(
+        None, description="Only the caller's threads with this agent."
+    ),
     current_user: UserDB = Depends(get_current_user),
     service: ThreadService = Depends(get_thread_service),
 ) -> Page[ThreadResponse]:
-    return await service.list(current_user.id, page)
+    return await service.list(current_user.id, page, agent_id=agent_id)
 
 
 @router.post("/")

@@ -132,6 +132,29 @@ def test_get_threads_echoes_page_params(client: TestClient, mock_db, current_use
     assert data == {"items": [], "total": 42, "limit": 10, "offset": 20}
 
 
+def test_get_threads_filters_by_agent(client: TestClient, mock_db, current_user):
+    """agent_id narrows the caller's list to that agent; it is still the caller's own."""
+    agent_id = uuid4()
+    count_result = MagicMock()
+    count_result.scalar_one.return_value = 0
+    rows_result = MagicMock()
+    rows_result.all.return_value = []
+    mock_db.execute.side_effect = [count_result, rows_result]
+
+    response = client.get("/threads/", params={"agent_id": str(agent_id), "limit": 3})
+    assert response.status_code == 200
+
+    stmt = mock_db.execute.call_args_list[-1].args[0]
+    params = stmt.compile().params
+    assert agent_id in params.values()
+    assert current_user.id in params.values()
+
+
+@pytest.mark.usefixtures("current_user")
+def test_get_threads_rejects_invalid_agent_id(client: TestClient):
+    assert client.get("/threads/", params={"agent_id": "nope"}).status_code == 422
+
+
 @pytest.mark.usefixtures("current_user")
 def test_get_threads_rejects_invalid_page_params(client: TestClient):
     assert client.get("/threads/", params={"limit": 0}).status_code == 422

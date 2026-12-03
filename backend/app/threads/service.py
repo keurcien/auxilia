@@ -80,8 +80,12 @@ class ThreadService(BaseService[ThreadDB, ThreadRepository]):
         )
         return response
 
-    async def list(self, user_id: UUID, page: PageParams) -> Page[ThreadResponse]:
-        rows, total = await self.repository.list_for_user(user_id, page)
+    async def list(
+        self, user_id: UUID, page: PageParams, agent_id: UUID | None = None
+    ) -> Page[ThreadResponse]:
+        rows, total = await self.repository.list_for_user(
+            user_id, page, agent_id=agent_id
+        )
         return Page.build([_thread_with_agent(*row) for row in rows], total, page)
 
     async def list_for_agent(
