@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { Copy, Check, X } from "lucide-react";
 import * as invitesApi from "@/lib/api/resources/invites";
 import { getApiErrorMessage } from "@/lib/api/errors";
@@ -66,9 +67,11 @@ export default function InviteDialog({
 
 	if (!open) return null;
 
-	return (
+	// Portalled to <body>: the glass panel's backdrop-filter would otherwise
+	// trap this fixed overlay inside the panel, leaving the rail undimmed.
+	return createPortal(
 		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(30,45,40,0.2)] backdrop-blur-[4px] animate-in fade-in duration-200"
+			className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(25,23,27,0.32)] animate-in fade-in duration-200"
 			onClick={handleClose}
 		>
 			<div
@@ -196,6 +199,7 @@ export default function InviteDialog({
 					</form>
 				)}
 			</div>
-		</div>
+		</div>,
+		document.body,
 	);
 }
