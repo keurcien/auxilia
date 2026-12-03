@@ -19,7 +19,7 @@ function badgeFor(authType: MCPAuthType): { label: string; className: string } {
 			};
 		case "none":
 			return {
-				label: "Open",
+				label: "Public",
 				className:
 					"bg-neutral-bg text-subtle dark:bg-white/10 dark:text-panel-body",
 			};
@@ -31,7 +31,7 @@ export function authTypeLabel(authType: MCPAuthType): string {
 	return badgeFor(authType).label;
 }
 
-/** Auth chip: OAuth 2.0 (blue) · API key / Open (neutral). */
+/** Auth chip: OAuth 2.0 (blue) · API key / Public (neutral). */
 export function AuthTypeBadge({
 	authType,
 	className,
