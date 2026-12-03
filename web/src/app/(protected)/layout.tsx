@@ -1,23 +1,17 @@
-import { cookies } from "next/headers";
-
-import { SidebarProvider } from "@/components/ui/sidebar";
-import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AppRail } from "@/components/layout/app-rail";
 import { StoreInitializer } from "@/components/providers/store-initializer";
 import { PageShell } from "@/components/layout/page-shell";
 
-export default async function ProtectedLayout({
+export default function ProtectedLayout({
 	children,
 }: {
 	children: React.ReactNode;
 }) {
-	const cookieStore = await cookies();
-	const defaultOpen = cookieStore.get("sidebar_state")?.value === "true";
-
 	return (
-		<SidebarProvider defaultOpen={defaultOpen} className="app-backdrop">
+		<div className="app-backdrop flex min-h-svh w-full">
 			<StoreInitializer />
-			<AppSidebar />
+			<AppRail />
 			<PageShell>{children}</PageShell>
-		</SidebarProvider>
+		</div>
 	);
 }

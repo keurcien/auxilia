@@ -12,9 +12,14 @@ import type { AgentThread, Thread, ThreadCreate, ThreadRead } from "@/types/thre
 
 export type PageParams = { limit: number; offset: number };
 
-/** The caller's threads, newest first. */
-export async function listThreads(page: PageParams): Promise<Paginated<Thread>> {
-	const response = await api.get<Paginated<Thread>>("/threads", { params: page });
+/** The caller's threads, newest first; with `agentId`, only those with that agent. */
+export async function listThreads(
+	page: PageParams,
+	agentId?: string,
+): Promise<Paginated<Thread>> {
+	const response = await api.get<Paginated<Thread>>("/threads", {
+		params: agentId ? { ...page, agentId } : page,
+	});
 	return response.data;
 }
 

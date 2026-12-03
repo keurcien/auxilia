@@ -16,7 +16,7 @@ import {
 	usePromptInputController,
 } from "@/components/ai-elements/prompt-input";
 import { BrainIcon, CheckIcon, PlugIcon } from "lucide-react";
-import { useRef, useState, useEffect, useMemo } from "react";
+import { useRef, useState, useEffect, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { useModelsStore } from "@/stores/models-store";
@@ -69,6 +69,14 @@ interface ChatPromptInputProps {
 	acceptsFiles?: boolean;
 	disconnectedServers?: MCPServer[];
 	onAllConnected?: () => void;
+	/** Overrides the default "Reply to {agent}…" / "Ask anything…". */
+	placeholder?: string;
+	/** Rendered first in the footer, before the attach button (e.g. an agent picker). */
+	leadingTools?: ReactNode;
+	/** The agent can't take a message (not configured, sandbox down): typing and Send are off. */
+	blocked?: boolean;
+	/** "hero": the large first-message composer of the starter page. */
+	size?: "default" | "hero";
 }
 
 // Human labels for the canonical effort ladder ("none" reads as Off — it
@@ -100,7 +108,12 @@ const ChatPromptInput = ({
 	acceptsFiles = false,
 	disconnectedServers = [],
 	onAllConnected,
+	placeholder,
+	leadingTools,
+	blocked = false,
+	size = "default",
 }: ChatPromptInputProps) => {
+	const hero = size === "hero";
 	const [connectDialogOpen, setConnectDialogOpen] = useState(false);
 	const models = useModelsStore((state) => state.models);
 	const fetchModels = useModelsStore((state) => state.fetchModels);
@@ -233,7 +246,8 @@ const ChatPromptInput = ({
 				}}
 				onSubmit={handleSubmit}
 				className={cn(
-					"min-h-[116px] transition-all duration-200",
+					hero ? "min-h-[188px]" : "min-h-[116px]",
+					"transition-all duration-200",
 					// Glass composer: a borderless white card, 26px radius, depth from
 				// the card shadow; focus shows as a soft petrol ring.
 				"[&>[data-slot=input-group]]:rounded-[26px]",
@@ -254,18 +268,23 @@ const ChatPromptInput = ({
 				<PromptInputBody>
 					<PromptInputTextarea
 						ref={textareaRef}
-						disabled={agentReady === false}
-						placeholder={agentName ? `Reply to ${agentName}…` : "Ask anything…"}
+						disabled={agentReady === false || blocked}
+						placeholder={
+							placeholder ?? (agentName ? `Reply to ${agentName}…` : "Ask anything…")
+						}
 						className={cn(
-							"text-[15.5px] leading-[23px]",
+							hero
+								? // md: too — the base textarea sets md:text-base, which would win.
+									"min-h-[108px] px-7 pt-6 pb-2 text-[20px] leading-[30px] md:text-[20px]"
+								: "px-5 pt-4 pb-1.5 text-[15.5px] leading-[23px]",
 							"text-foreground",
 							"placeholder:text-muted-foreground",
-							"px-5 pt-4 pb-1.5",
 						)}
 					/>
 				</PromptInputBody>
-				<PromptInputFooter className="px-2.5 pt-0 pb-2.5">
+				<PromptInputFooter className={hero ? "px-4 pt-0 pb-4" : "px-2.5 pt-0 pb-2.5"}>
 					<PromptInputTools className="gap-2">
+						{leadingTools}
 						{noAttachments ? (
 							<Tooltip>
 								<TooltipTrigger asChild>
@@ -448,6 +467,7 @@ const ChatPromptInput = ({
 							stop={stop}
 							queueFull={queueFull}
 							uploading={uploading}
+							blocked={blocked}
 						/>
 					)}
 				</PromptInputFooter>
@@ -467,18 +487,20 @@ const SubmitButton = ({
 	stop,
 	queueFull,
 	uploading,
+	blocked = false,
 }: {
 	status: "submitted" | "streaming" | "ready" | "error";
 	stop?: () => void;
 	queueFull: boolean;
 	uploading: boolean;
+	blocked?: boolean;
 }) => {
 	const controller = usePromptInputController();
 	const hasContent =
 		Boolean(controller.textInput.value.trim()) || controller.attachments.files.length > 0;
 	// While a turn runs, anything to send turns Stop back into Send (it queues).
 	const isStreaming = status === "streaming" && !hasContent;
-	const isDisabled = isStreaming ? false : !hasContent || queueFull || uploading;
+	const isDisabled = isStreaming ? false : !hasContent || queueFull || uploading || blocked;
 
 	return (
 		<button

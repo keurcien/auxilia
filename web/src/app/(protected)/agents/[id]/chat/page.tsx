@@ -10,6 +10,8 @@ import {
 import ChatPromptInput from "./components/prompt-input";
 import { SelectAgentDialog } from "./components/select-agent-dialog";
 import { useThreadsStore } from "@/stores/threads-store";
+import { useRailStore } from "@/stores/rail-store";
+import { ThreadRow, shortTimeAgo } from "@/components/layout/app-rail/thread-row";
 import { usePendingMessageStore } from "@/stores/pending-message-store";
 import { useModelsStore } from "@/stores/models-store";
 import * as agentsApi from "@/lib/api/resources/agents";
@@ -17,10 +19,13 @@ import * as threadsApi from "@/lib/api/resources/threads";
 import { generateUuid } from "@/lib/utils/uuid";
 import { ChevronDown } from "lucide-react";
 import { Agent, canConfigureAgent } from "@/types/agents";
+import type { Thread } from "@/types/threads";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import { Alert } from "@/components/ui/alert";
 import { getDefaultModel } from "@/lib/utils/get-default-model";
 import { useAgentReadiness } from "@/hooks/use-agent-readiness";
+
+const RECENT_THREADS = 3;
 
 const StarterChatPage = () => {
 	const params = useParams();
@@ -34,6 +39,7 @@ const StarterChatPage = () => {
 	// default. Pinned onto the thread at creation, like the model.
 	const [reasoningEffort, setReasoningEffort] = useState<string | null>(null);
 	const addThread = useThreadsStore((state) => state.addThread);
+	const setRailOpen = useRailStore((state) => state.setOpen);
 	const setPendingMessage = usePendingMessageStore(
 		(state) => state.setPendingMessage,
 	);
@@ -108,6 +114,28 @@ const StarterChatPage = () => {
 		}
 	};
 
+	// The selected agent's latest threads (the caller's own). Keyed by agent so
+	// switching agents never shows the previous agent's list, even briefly.
+	const [recent, setRecent] = useState<{ agentId: string; threads: Thread[] }>({
+		agentId,
+		threads: [],
+	});
+	const recentThreads = recent.agentId === agentId ? recent.threads : [];
+	useEffect(() => {
+		let cancelled = false;
+		threadsApi
+			.listThreads({ limit: RECENT_THREADS, offset: 0 }, agentId)
+			.then((page) => {
+				if (!cancelled) setRecent({ agentId, threads: page.items });
+			})
+			.catch((error: unknown) => {
+				console.error("Error fetching the agent's threads:", error);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [agentId]);
+
 	useEffect(() => {
 		if (models.length === 0) {
 			fetchModels().catch((error) => {
@@ -136,95 +164,127 @@ const StarterChatPage = () => {
 		fetchAgent();
 	}, [agentId]);
 
-	return (
-		<div className="container mx-auto h-full flex flex-col items-center justify-center max-w-4xl px-6">
-			<div className="w-full max-w-3xl space-y-8">
-				<div className="text-center space-y-4">
-					<button
-						onClick={() => {
-							setIsAgentDialogOpen(true);
-						}}
-						className="mx-auto flex cursor-pointer flex-col items-center gap-3 transition-opacity hover:opacity-80"
-					>
-						<AgentAvatar
-							color={agent?.color}
-							emoji={agent?.emoji || starterAgent.value?.emoji}
-							size={112}
-							motion
-						/>
-						<span className="flex items-center gap-2">
-							<h1 className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em]">
-								{agent?.name || starterAgent.value?.name}
-							</h1>
-							<ChevronDown className="mt-2 size-5 text-muted-foreground" />
-						</span>
-					</button>
-					{status !== "not_configured" && status !== "sandbox_unavailable" && (
-						<p className="text-lg text-muted-foreground">
-							Ask me anything to begin
-						</p>
-					)}
-				</div>
+	const blockedReason =
+		status === "sandbox_unavailable"
+			? "sandbox"
+			: status === "not_configured"
+				? "not_configured"
+				: null;
 
-				<div className="w-full">
-					{status === "sandbox_unavailable" ? (
-						<div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-4 py-3">
-							<p className="flex-1 text-sm text-muted-foreground">
-								{statusDetail ?? "This agent's sandbox is not available right now."}{" "}
-								Try again in a moment, or ask a workspace admin.
-							</p>
-							<button
-								type="button"
-								className="shrink-0 cursor-pointer rounded-full border border-input bg-card px-3 py-1.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-border-hover"
-								onClick={() => {
-									refetchReady();
-								}}
-							>
-								Check again
-							</button>
-						</div>
-					) : status === "not_configured" ? (
-						<Alert
-							variant="error"
-							message={
-								canConfigureAgent(agent?.currentUserPermission)
-									? "This agent's MCP tools aren't configured yet. Configure them in the agent's settings."
-									: "Agent is not configured yet. Contact agent owner to configure it first."
-							}
-							dismissible={false}
-						/>
-					) : (
-						<ChatPromptInput
-							onSubmit={(message) => handleSubmit(message)}
-							status={isCreating ? "streaming" : "ready"}
-							className="w-full"
-							selectedModel={selectedModel}
-							onModelChange={(modelId) => {
-								setSelectedModel(modelId);
-								// Levels differ per model — a carried-over choice could be
-								// one the new model rejects.
-								setReasoningEffort(null);
-							}}
-							selectedEffort={reasoningEffort}
-							onEffortChange={setReasoningEffort}
-							agentReady={agentReady}
-							acceptsFiles={acceptsFiles}
-							disconnectedServers={disconnectedMcpServers}
-							onAllConnected={() => {
+	const agentPill = (
+		<button
+			type="button"
+			onClick={() => {
+				setIsAgentDialogOpen(true);
+			}}
+			title="Choose the agent"
+			className="flex h-11 max-w-60 cursor-pointer items-center gap-2 rounded-full bg-track pr-3.5 pl-1.5 text-[13.5px] font-medium text-foreground transition-colors hover:brightness-95 dark:hover:brightness-125"
+		>
+			<AgentAvatar
+				color={agent?.color}
+				emoji={agent?.emoji ?? starterAgent.value?.emoji}
+				size="xs"
+			/>
+			<span className="truncate">{agent?.name ?? starterAgent.value?.name}</span>
+			<ChevronDown className="size-3.5 shrink-0 text-meta" />
+		</button>
+	);
+
+	return (
+		<div className="mx-auto flex min-h-full w-full max-w-[920px] flex-col items-center justify-center gap-8 px-6 py-16">
+			<h1 className="text-center text-[40px] leading-[1.1] font-semibold tracking-[-0.03em] text-foreground">
+				What do you need done?
+			</h1>
+
+			<div className="w-full space-y-3">
+				{blockedReason === "sandbox" && (
+					<div className="flex items-center gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3">
+						<p className="flex-1 text-sm text-muted-foreground">
+							{statusDetail ?? "This agent's sandbox is not available right now."}{" "}
+							Try again in a moment, or ask a workspace admin.
+						</p>
+						<button
+							type="button"
+							className="shrink-0 cursor-pointer rounded-full border border-input bg-card px-3 py-1.5 text-[12.5px] font-semibold text-foreground transition-colors hover:border-border-hover"
+							onClick={() => {
 								refetchReady();
 							}}
-						/>
-					)}
-				</div>
-
-				<SelectAgentDialog
-					open={isAgentDialogOpen}
-					onOpenChange={setIsAgentDialogOpen}
-					onAgentSelect={(a) => {
-						starterAgent.set({ name: a.name, emoji: a.emoji ?? null });
+						>
+							Check again
+						</button>
+					</div>
+				)}
+				{blockedReason === "not_configured" && (
+					<Alert
+						variant="error"
+						message={
+							canConfigureAgent(agent?.currentUserPermission)
+								? "This agent's MCP tools aren't configured yet. Configure them in the agent's settings, or choose another agent."
+								: "This agent isn't configured yet. Ask its owner to configure it, or choose another agent."
+						}
+						dismissible={false}
+					/>
+				)}
+				<ChatPromptInput
+					size="hero"
+					placeholder="Ask anything"
+					leadingTools={agentPill}
+					blocked={blockedReason !== null}
+					onSubmit={(message) => handleSubmit(message)}
+					status={isCreating ? "streaming" : "ready"}
+					className="w-full"
+					selectedModel={selectedModel}
+					onModelChange={(modelId) => {
+						setSelectedModel(modelId);
+						// Levels differ per model — a carried-over choice could be
+						// one the new model rejects.
+						setReasoningEffort(null);
+					}}
+					selectedEffort={reasoningEffort}
+					onEffortChange={setReasoningEffort}
+					agentReady={agentReady}
+					acceptsFiles={acceptsFiles}
+					disconnectedServers={disconnectedMcpServers}
+					onAllConnected={() => {
+						refetchReady();
 					}}
 				/>
 			</div>
+
+			{recentThreads.length > 0 && (
+				<section aria-label="Recent" className="w-full max-w-[780px]">
+					<div className="flex items-center justify-between px-3 pb-1.5 text-[13px] text-meta">
+						<h2 className="font-normal">Recent</h2>
+						<button
+							type="button"
+							onClick={() => {
+								setRailOpen("history");
+							}}
+							className="cursor-pointer underline underline-offset-[3px] transition-colors hover:text-foreground"
+						>
+							All threads
+						</button>
+					</div>
+					{recentThreads.map((thread) => (
+						<ThreadRow
+							key={thread.id}
+							thread={thread}
+							when={shortTimeAgo(thread.createdAt)}
+							// Every row is the selected agent's.
+							agentPlacement="none"
+							className="px-3 py-2.5 text-[14.5px]"
+						/>
+					))}
+				</section>
+			)}
+
+			<SelectAgentDialog
+				open={isAgentDialogOpen}
+				onOpenChange={setIsAgentDialogOpen}
+				onAgentSelect={(a) => {
+					starterAgent.set({ name: a.name, emoji: a.emoji ?? null });
+				}}
+			/>
 		</div>
 	);
 };
