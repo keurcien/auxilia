@@ -7,7 +7,7 @@ import {
 	Clock,
 	LogOut,
 	Moon,
-	Plus,
+	SquarePen,
 	Sun,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -110,7 +110,7 @@ export function AppRail() {
 						onClick={startNewChat}
 						className={itemClass(false, onStarter)}
 					>
-						<Plus className="size-5" strokeWidth={2} />
+						<SquarePen className="size-[19px]" strokeWidth={2} />
 					</button>
 				</RailTip>
 				{/* No tooltip: hovering shows the History panel itself. */}
