@@ -117,7 +117,8 @@ export function WorkspaceTopBarButton({
 		<button
 			type="button"
 			className={cn(
-				"accent-gloss flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-medium transition-[filter,transform] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50",
+				// Quiet text link: ink words on the title line, no container.
+				"text-ink flex min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-0.5 text-lg font-medium tracking-[-0.01em] underline-offset-[5px] transition-opacity hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:opacity-70 disabled:cursor-not-allowed disabled:opacity-50 disabled:no-underline [&_svg]:size-5",
 				className,
 			)}
 			{...props}
