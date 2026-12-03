@@ -23,7 +23,7 @@ const SETTINGS_ROUTE = /^\/settings(\/|$)/;
 // rail on the left (16px inset + 58px rail + 14px gap). Pages fill it with
 // `h-full` (never `h-svh`).
 const PANEL_CLASS =
-	"glass-panel m-3 ml-[88px] h-[calc(100svh-(--spacing(6)))] min-w-0 flex-1 overflow-hidden rounded-3xl";
+	"glass-panel-host m-3 ml-[88px] h-[calc(100svh-(--spacing(6)))] min-w-0 flex-1 overflow-hidden rounded-3xl";
 
 export function PageShell({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname();

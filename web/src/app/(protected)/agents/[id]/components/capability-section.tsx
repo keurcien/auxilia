@@ -18,7 +18,7 @@ export function CapabilitySection({
 	children: ReactNode;
 }) {
 	return (
-		<section id={id} className="flex scroll-mt-6 flex-col gap-2.5">
+		<section id={id} className="flex scroll-mt-20 flex-col gap-2.5">
 			<div className="flex min-h-8 items-center justify-between gap-4">
 				<h2 className="text-sm font-semibold text-foreground">{title}</h2>
 				{action && (

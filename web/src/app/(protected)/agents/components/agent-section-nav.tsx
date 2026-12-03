@@ -73,7 +73,7 @@ export function AgentSectionNav({
 	};
 
 	return (
-		<nav aria-label="Sections" className="sticky top-6">
+		<nav aria-label="Sections" className="sticky top-14">
 			<ul className="flex flex-col gap-0.5 border-l border-hover dark:border-white/10">
 				{sections.map(({ id, label }) => {
 					const isActive = id === active;

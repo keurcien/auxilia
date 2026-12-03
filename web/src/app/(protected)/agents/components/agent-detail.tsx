@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Agent } from "@/types/agents";
-import AgentEditor from "./agent-editor";
+import AgentEditor, { type ScrollAnchor } from "./agent-editor";
 import { useAgentsStore } from "@/stores/agents-store";
 
 interface AgentDetailProps {
@@ -34,6 +34,14 @@ export default function AgentDetail({ agent }: AgentDetailProps) {
 	}, [storeAgent, agent]);
 
 	const [mode, setMode] = useState<"read" | "edit">("read");
+	// The editor remounts on every mode switch (fresh draft snapshot); these
+	// keep the switch seamless: same scroll place, no entrance fade replay.
+	const scrollAnchor = useRef<ScrollAnchor | null>(null);
+	const [switched, setSwitched] = useState(false);
+	const switchTo = (next: "read" | "edit") => {
+		setSwitched(true);
+		setMode(next);
+	};
 
 	// The server-rendered copy is fresher than whatever the store loaded on
 	// layout mount — sync it in so read mode and the edit snapshot match it.
@@ -53,18 +61,20 @@ export default function AgentDetail({ agent }: AgentDetailProps) {
 			key={`${agent.id}:${mode}`}
 			agent={liveAgent}
 			readOnly={mode === "read"}
+			scrollAnchor={scrollAnchor}
+			animateIn={!switched}
 			onEdit={
 				canEditAgent
 					? () => {
-							setMode("edit");
+							switchTo("edit");
 						}
 					: undefined
 			}
 			onSaved={() => {
-				setMode("read");
+				switchTo("read");
 			}}
 			onCancel={() => {
-				setMode("read");
+				switchTo("read");
 			}}
 		/>
 	);

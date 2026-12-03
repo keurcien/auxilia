@@ -51,6 +51,12 @@ interface AgentToolListProps {
 	) => void;
 }
 
+// The lists last fetched. The agent page remounts this list on every read ↔
+// edit switch; starting from these instead of empty keeps the section from
+// collapsing and refilling under the reader. Refreshed on every mount.
+let lastServers: MCPServer[] = [];
+let lastSandboxes: Sandbox[] = [];
+
 export default function AgentToolList({
 	agentId,
 	mcpServers,
@@ -64,8 +70,8 @@ export default function AgentToolList({
 	addDialogOpen,
 	onAddDialogOpenChange,
 }: AgentToolListProps) {
-	const [allMCPServers, setAllMCPServers] = useState<MCPServer[]>([]);
-	const [allSandboxes, setAllSandboxes] = useState<Sandbox[]>([]);
+	const [allMCPServers, setAllMCPServers] = useState<MCPServer[]>(lastServers);
+	const [allSandboxes, setAllSandboxes] = useState<Sandbox[]>(lastSandboxes);
 	const [internalDialogOpen, setInternalDialogOpen] = useState(false);
 	const dialogOpen = addDialogOpen ?? internalDialogOpen;
 	const setDialogOpen = (open: boolean) => {
@@ -76,8 +82,14 @@ export default function AgentToolList({
 	const [sandboxToRemove, setSandboxToRemove] = useState<string | null>(null);
 
 	useEffect(() => {
-		mcpServersApi.listMcpServers().then(setAllMCPServers);
-		sandboxesApi.listSandboxes().then(setAllSandboxes);
+		mcpServersApi.listMcpServers().then((servers) => {
+			lastServers = servers;
+			setAllMCPServers(servers);
+		});
+		sandboxesApi.listSandboxes().then((sandboxes) => {
+			lastSandboxes = sandboxes;
+			setAllSandboxes(sandboxes);
+		});
 	}, []);
 
 	const enabledServers = useMemo(() => {

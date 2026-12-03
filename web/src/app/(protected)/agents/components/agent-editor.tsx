@@ -5,7 +5,9 @@ import {
 	useMemo,
 	useRef,
 	useEffect,
+	useLayoutEffect,
 	type KeyboardEvent,
+	type RefObject,
 	type MouseEvent as ReactMouseEvent,
 } from "react";
 import Link from "next/link";
@@ -13,10 +15,12 @@ import { useRouter } from "next/navigation";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
 import {
 	ArchiveIcon,
+	Check,
 	ChevronDown,
 	History,
 	Pencil,
 	Play,
+	X,
 } from "lucide-react";
 import { AGENT_COLORS } from "@/lib/colors";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
@@ -140,6 +144,24 @@ interface AgentEditorProps {
 	onSaved: (agent: Agent) => void;
 	/** Discard/Cancel: back to read mode (detail) or leave the page (create). */
 	onCancel: () => void;
+	/** Where the reader is on the page, kept across the read ↔ edit remount
+	 * so switching mode leaves them on the same content. */
+	scrollAnchor?: RefObject<ScrollAnchor | null>;
+	/** Play the page's fade-in. Off when the editor remounts for a mode
+	 * switch: the page is already on screen, a fade would read as a reload. */
+	animateIn?: boolean;
+}
+
+/** The section at the top of the viewport and how far its top sits from the
+ * scroll container's top edge (negative once scrolled into it). `id` is null
+ * above the first section, where the raw scrollTop is used instead. */
+export interface ScrollAnchor {
+	id: string | null;
+	offset: number;
+	scrollTop: number;
+	/** The page's height then: the remounted page is shorter until its lists
+	 * have loaded, and is padded up to it so the position stays reachable. */
+	scrollHeight: number;
 }
 
 const EDITOR_SECTIONS: EditorSection[] = [
@@ -150,12 +172,32 @@ const EDITOR_SECTIONS: EditorSection[] = [
 ];
 const SHARING_SECTION: EditorSection = { id: "access", label: "Access" };
 
+/** The last section whose top has reached the container's top edge. */
+function readScrollAnchor(
+	root: HTMLElement,
+	sections: EditorSection[],
+): ScrollAnchor {
+	const rootTop = root.getBoundingClientRect().top;
+	const base = { scrollTop: root.scrollTop, scrollHeight: root.scrollHeight };
+	let anchor: ScrollAnchor = { id: null, offset: 0, ...base };
+	for (const { id } of sections) {
+		const el = document.getElementById(id);
+		if (!el) continue;
+		const offset = el.getBoundingClientRect().top - rootTop;
+		if (offset > 0) break;
+		anchor = { id, offset, ...base };
+	}
+	return anchor;
+}
+
 export default function AgentEditor({
 	agent,
 	readOnly = false,
 	onEdit,
 	onSaved,
 	onCancel,
+	scrollAnchor,
+	animateIn = true,
 }: AgentEditorProps) {
 	const router = useRouter();
 	const { resolvedTheme } = useTheme();
@@ -209,9 +251,10 @@ export default function AgentEditor({
 	const [sharingDirty, setSharingDirty] = useState(false);
 	// Sharing reads and writes admin-gated endpoints: owners and admins only.
 	const showSharing = Boolean(agent && canManageAgent);
-	const sections = showSharing
-		? [...EDITOR_SECTIONS, SHARING_SECTION]
-		: EDITOR_SECTIONS;
+	const sections = useMemo(
+		() => (showSharing ? [...EDITOR_SECTIONS, SHARING_SECTION] : EDITOR_SECTIONS),
+		[showSharing],
+	);
 	const [tagOpen, setTagOpen] = useState(false);
 	// The gallery tag is part of the draft too: Save writes it, Cancel drops it.
 	const [draftTag, setDraftTag] = useState<AgentTag | null>(agent?.tag ?? null);
@@ -285,6 +328,83 @@ export default function AgentEditor({
 	const isDirtyRef = useRef(isDirty);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	isDirtyRef.current = isDirty;
+	// The action rail docks into a glass pill once the page leaves the top,
+	// and takes the agent's name once the title has scrolled under it.
+	const railRef = useRef<HTMLDivElement>(null);
+	const [railDocked, setRailDocked] = useState(false);
+	const [railShowsName, setRailShowsName] = useState(false);
+	useEffect(() => {
+		const root = scrollRef.current;
+		if (!root) return;
+		const update = () => {
+			setRailDocked(root.scrollTop > 4);
+			if (scrollAnchor) scrollAnchor.current = readScrollAnchor(root, sections);
+			const title = titleRef.current;
+			const rail = railRef.current;
+			setRailShowsName(
+				Boolean(
+					title &&
+						rail &&
+						title.getBoundingClientRect().bottom <
+							rail.getBoundingClientRect().bottom,
+				),
+			);
+		};
+		update();
+		root.addEventListener("scroll", update, { passive: true });
+		return () => {
+			root.removeEventListener("scroll", update);
+		};
+	}, [scrollAnchor, sections]);
+
+	// Back where the reader was before the mode switch, before first paint.
+	// Runs ahead of the scroll effect above (layout effects precede passive
+	// ones), so it reads the anchor the previous mode left.
+	// The tool, skill and subagent lists refetch on mount and start empty, so
+	// the page is briefly shorter than the one it replaces: pad its bottom by
+	// the difference (below the fold, nothing visible moves) and shrink the
+	// pad as the lists fill in.
+	useLayoutEffect(() => {
+		const root = scrollRef.current;
+		const anchor = scrollAnchor?.current;
+		if (!root || !anchor) return;
+		const basePadding = getComputedStyle(root).paddingBottom;
+		const fitPad = () => {
+			const top = root.scrollTop;
+			root.style.paddingBottom = "";
+			const deficit = anchor.scrollHeight - root.scrollHeight;
+			if (deficit > 0) {
+				root.style.paddingBottom = `calc(${basePadding} + ${deficit}px)`;
+			}
+			root.scrollTop = top;
+			return deficit > 0;
+		};
+		fitPad();
+		root.scrollTop = anchor.scrollTop;
+		const el = anchor.id ? document.getElementById(anchor.id) : null;
+		if (el) {
+			const offset =
+				el.getBoundingClientRect().top - root.getBoundingClientRect().top;
+			root.scrollTop += offset - anchor.offset;
+		}
+		const observer = new ResizeObserver(() => {
+			if (!fitPad()) observer.disconnect();
+		});
+		for (const child of root.children) observer.observe(child);
+		// Lists that never grow back (an item removed elsewhere) don't leave
+		// the pad behind for good.
+		const timeout = window.setTimeout(() => {
+			observer.disconnect();
+			root.style.paddingBottom = "";
+		}, 3000);
+		return () => {
+			observer.disconnect();
+			window.clearTimeout(timeout);
+			root.style.paddingBottom = "";
+		};
+		// Mount only: later scrolls are the reader's own.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, []);
 	const canSave = Boolean(form.name.trim() && form.instructions.trim());
 
 	const showVersions = Boolean(agent && canEditAgent && langfuseEnabled);
@@ -442,9 +562,127 @@ export default function AgentEditor({
 	return (
 		<div
 			ref={scrollRef}
-			className="@container flex h-full min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-9 animate-in fade-in duration-300 sm:px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-			{/* Header bar */}
-			<header className="flex shrink-0 flex-wrap items-center gap-3 pl-12 md:pl-0">
+			className={`@container flex h-full min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-9 sm:px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${animateIn ? "animate-in fade-in duration-300" : ""}`}>
+			{/* Action rail. A zero-height sticky row, so at rest the actions sit
+			    on the breadcrumb's line exactly where a header would put them.
+			    Once the page scrolls they dock into a glass pill pinned to the
+			    panel's top edge; when the title passes beneath, the agent's
+			    name slides in ahead of them. */}
+			<div className="pointer-events-none sticky top-0 z-20 -mb-6 flex h-0 shrink-0 justify-end">
+				<div
+					ref={railRef}
+					data-docked={railDocked}
+					className="pointer-events-auto -mt-2 -mr-6 flex h-[52px] items-center rounded-[20px] border border-transparent px-6 transition-[background,border-color,box-shadow,backdrop-filter] duration-300 ease-out data-[docked=true]:glass-rail"
+				>
+					<div
+						aria-hidden={!railShowsName}
+						data-show={railShowsName}
+						className="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] data-[show=true]:grid-cols-[1fr] data-[show=true]:opacity-100"
+					>
+						<div className="min-w-0 overflow-hidden">
+							<button
+								type="button"
+								tabIndex={railShowsName ? 0 : -1}
+								title="Back to top"
+								onClick={() => {
+									const reduce = window.matchMedia(
+										"(prefers-reduced-motion: reduce)",
+									).matches;
+									scrollRef.current?.scrollTo({
+										top: 0,
+										behavior: reduce ? "auto" : "smooth",
+									});
+								}}
+								className="mr-5 flex cursor-pointer items-center gap-2 whitespace-nowrap border-r border-hover pr-5 dark:border-white/10"
+							>
+								<AgentAvatar color={form.color} emoji={form.emoji} size="2xs" />
+								<span className="max-w-[240px] truncate text-sm font-medium text-foreground">
+									{form.name}
+								</span>
+							</button>
+						</div>
+					</div>
+					<div className="flex shrink-0 items-center gap-x-6">
+							{/* Reading: archive, history, Edit, Test in chat. Editing: Cancel and Save where
+							    Edit was, and nothing else — the rest returns once you finish. */}
+							{readOnly && agent && canManageAgent && (
+								<>
+									<button
+										type="button"
+										onClick={() => {
+											void handleArchive();
+										}}
+										className={SECONDARY_ACTION}
+									>
+										<ArchiveIcon className="size-[14px]" />
+										Archive
+									</button>
+									<button
+										type="button"
+										onClick={() => {
+											router.push(`/agents/${agent.id}/threads`);
+										}}
+										className={SECONDARY_ACTION}
+									>
+										<History className="size-[14px]" />
+										History
+									</button>
+								</>
+							)}
+							{readOnly && onEdit && (
+								<button type="button" onClick={onEdit} className={SECONDARY_ACTION}>
+									<Pencil className="size-[14px]" />
+									Edit
+								</button>
+							)}
+							{readOnly && agent && (
+								<button
+									type="button"
+									title="Opens the real chat with the saved configuration"
+									onClick={() => {
+										router.push(`/agents/${agent.id}/chat`);
+									}}
+									className={PRIMARY_ACTION}
+								>
+									<Play className="size-[13px]" fill="currentColor" />
+									Test in chat
+								</button>
+							)}
+							{!readOnly && isDirty && agent && (
+								<span className="text-[13px] font-medium text-warning">
+									Unsaved
+								</span>
+							)}
+							{!readOnly && (
+								<button
+									type="button"
+									disabled={isSaving}
+									onClick={handleDiscard}
+									className={SECONDARY_ACTION}
+								>
+									<X className="size-[14px]" />
+									Cancel
+								</button>
+							)}
+							{!readOnly && (
+								<button
+									type="button"
+									disabled={isSaving || !canSave || Boolean(agent && !isDirty)}
+									onClick={() => {
+										void handleSave();
+									}}
+									className={PRIMARY_ACTION}
+								>
+									<Check className="size-[14px]" />
+									{isSaving ? "Saving…" : agent ? "Save" : "Create agent"}
+								</button>
+							)}
+					</div>
+				</div>
+			</div>
+
+			{/* Breadcrumb: stays in the page and scrolls away with it. */}
+			<header className="flex min-h-9 shrink-0 items-center pl-12 md:pl-0">
 				<span className="min-w-0 truncate tabular-nums text-[13px] text-muted-foreground">
 					<Link href="/agents" className="transition-colors hover:text-petrol">
 						agents
@@ -454,80 +692,6 @@ export default function AgentEditor({
 						{slugify(form.name)}
 					</span>
 				</span>
-				<div className="ml-auto flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2">
-					{/* Reading: archive, history, Edit, Test in chat. Editing: Cancel and Save where
-					    Edit was, and nothing else — the rest returns once you finish. */}
-					{readOnly && agent && canManageAgent && (
-						<>
-							<button
-								type="button"
-								onClick={() => {
-									void handleArchive();
-								}}
-								className={SECONDARY_ACTION}
-							>
-								<ArchiveIcon className="size-[14px]" />
-								Archive
-							</button>
-							<button
-								type="button"
-								onClick={() => {
-									router.push(`/agents/${agent.id}/threads`);
-								}}
-								className={SECONDARY_ACTION}
-							>
-								<History className="size-[14px]" />
-								History
-							</button>
-						</>
-					)}
-					{readOnly && onEdit && (
-						<button type="button" onClick={onEdit} className={SECONDARY_ACTION}>
-							<Pencil className="size-[14px]" />
-							Edit
-						</button>
-					)}
-					{readOnly && agent && (
-						<button
-							type="button"
-							title="Opens the real chat with the saved configuration"
-							onClick={() => {
-								router.push(`/agents/${agent.id}/chat`);
-							}}
-							className={PRIMARY_ACTION}
-						>
-							<Play className="size-[13px]" fill="currentColor" />
-							Test in chat
-						</button>
-					)}
-					{!readOnly && isDirty && agent && (
-						<span className="text-[13px] font-medium text-warning">
-							Unsaved
-						</span>
-					)}
-					{!readOnly && (
-						<button
-							type="button"
-							disabled={isSaving}
-							onClick={handleDiscard}
-							className={SECONDARY_ACTION}
-						>
-							Cancel
-						</button>
-					)}
-					{!readOnly && (
-						<button
-							type="button"
-							disabled={isSaving || !canSave || Boolean(agent && !isDirty)}
-							onClick={() => {
-								void handleSave();
-							}}
-							className={PRIMARY_ACTION}
-						>
-							{isSaving ? "Saving…" : agent ? "Save" : "Create agent"}
-						</button>
-					)}
-				</div>
 			</header>
 
 			{error && (
@@ -696,7 +860,7 @@ export default function AgentEditor({
 				<div className="absolute inset-y-0 right-full mr-12 hidden w-32 @6xl:block">
 					<AgentSectionNav sections={sections} scrollRef={scrollRef} />
 				</div>
-				<main id="instructions" className="flex min-w-0 scroll-mt-6 flex-col gap-2.5">
+				<main id="instructions" className="flex min-w-0 scroll-mt-20 flex-col gap-2.5">
 					<div className="flex min-h-8 items-center justify-between gap-3">
 						<h2 className="text-sm font-semibold text-foreground">Instructions</h2>
 						{showVersions && (
