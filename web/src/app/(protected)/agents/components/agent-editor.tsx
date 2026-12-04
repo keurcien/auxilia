@@ -49,12 +49,8 @@ import { useAgentsStore } from "@/stores/agents-store";
 import { useThreadsStore } from "@/stores/threads-store";
 import { useSkillsStore } from "@/stores/skills-store";
 import { useUserStore } from "@/stores/user-store";
-import {
-	Dialog,
-	DialogContent,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { Modal } from "@/components/ui/modal";
+import { confirmDialog, confirmDiscard } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import {
 	AgentFormState,
@@ -398,26 +394,26 @@ export default function AgentEditor({
 		}
 	};
 
-	const handleDiscard = () => {
-		if (isDirty && !confirm("Discard unsaved changes?")) {
-			return;
-		}
+	const handleDiscard = async () => {
+		if (isDirty && !(await confirmDiscard())) return;
 		onCancel();
 	};
 
 	const handleArchive = async () => {
 		if (!agent) return;
-		if (!confirm("Are you sure you want to archive this agent?")) {
-			return;
-		}
-		try {
-			await archiveAgent(agent.id);
-			markAgentArchived(agent.id);
-			router.push("/agents");
-		} catch (err) {
-			console.error("Error archiving agent:", err);
-			setError(getApiErrorMessage(err, "Failed to archive the agent."));
-		}
+		const archived = await confirmDialog({
+			title: `Archive ${agent.name}?`,
+			description:
+				"It disappears from the agents list and can't be chatted with. You can restore it from the archived agents.",
+			confirmLabel: "Archive",
+			destructive: true,
+			errorMessage: "Failed to archive the agent.",
+			onConfirm: async () => {
+				await archiveAgent(agent.id);
+				markAgentArchived(agent.id);
+			},
+		});
+		if (archived) router.push("/agents");
 	};
 
 	const figure = (
@@ -524,7 +520,12 @@ export default function AgentEditor({
 					)}
 					{!readOnly && isDirty && agent && <RailUnsaved />}
 					{!readOnly && (
-						<RailAction disabled={isSaving} onClick={handleDiscard}>
+						<RailAction
+							disabled={isSaving}
+							onClick={() => {
+								void handleDiscard();
+							}}
+						>
 							<X className="size-[14px]" />
 							Cancel
 						</RailAction>
@@ -738,9 +739,7 @@ export default function AgentEditor({
 						onChange={(subagentIds) => {
 							setField("subagentIds", subagentIds);
 						}}
-						confirmLeave={() =>
-							!isDirtyRef.current || confirm("Discard unsaved changes?")
-						}
+						confirmLeave={async () => !isDirtyRef.current || (await confirmDiscard())}
 					/>
 					{agent && showSharing && (
 						<AgentSharingSection
@@ -754,27 +753,29 @@ export default function AgentEditor({
 				</aside>
 			</div>
 			{!readOnly && (
-				<Dialog open={tagOpen} onOpenChange={setTagOpen}>
-					<DialogContent>
-						<DialogHeader>
-							<DialogTitle>Tag</DialogTitle>
-						</DialogHeader>
-						<AgentTagsPanel
-							value={draftTag}
-							onChange={setDraftTag}
-							onPicked={() => {
-								setTagOpen(false);
-							}}
-						/>
-					</DialogContent>
-				</Dialog>
+				<Modal
+					open={tagOpen}
+					onOpenChange={setTagOpen}
+					title="Tag"
+					description="The section this agent appears under in the gallery. Pick the selected tag again to clear it."
+				>
+					<AgentTagsPanel
+						value={draftTag}
+						onChange={setDraftTag}
+						onPicked={() => {
+							setTagOpen(false);
+						}}
+					/>
+				</Modal>
 			)}
 			{agent && showVersions && (
-				<Dialog open={versionsOpen} onOpenChange={setVersionsOpen}>
-					<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-[760px]">
-						<DialogHeader>
-							<DialogTitle>Instruction versions</DialogTitle>
-						</DialogHeader>
+				<Modal
+					open={versionsOpen}
+					onOpenChange={setVersionsOpen}
+					size="lg"
+					title="Instruction versions"
+					description="Versions of these instructions published to Langfuse."
+				>
 						<AgentLangfusePanel
 							agentId={agent.id}
 							agentName={agent.name}
@@ -791,8 +792,7 @@ export default function AgentEditor({
 								setVersionsOpen(false);
 							}}
 						/>
-					</DialogContent>
-				</Dialog>
+				</Modal>
 			)}
 		</DocumentPage>
 	);

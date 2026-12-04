@@ -5,6 +5,7 @@ import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { useMcpServersStore } from "@/stores/mcp-servers-store";
 import type { BoundAgent } from "@/types/agents";
 import type { MCPServer } from "@/types/mcp-servers";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 interface DeleteGuard {
 	server: MCPServer;
@@ -35,9 +36,27 @@ export function useDeleteMcpServer({
 				setGuard({ server, agents });
 				return;
 			}
-			if (!window.confirm(`Delete "${server.name}"?`)) return;
-			await deleteMcpServer(server.id);
-			onDeleted?.(server);
+			let deleted = false;
+			await confirmDialog({
+				title: `Delete ${server.name}?`,
+				description: "No agent uses it. Everyone's connection to it is removed.",
+				confirmLabel: "Delete server",
+				destructive: true,
+				errorMessage: "Could not delete the MCP server.",
+				onConfirm: async () => {
+					try {
+						await deleteMcpServer(server.id);
+					} catch (error: unknown) {
+						if (error instanceof Object && "status" in error && error.status === 403) {
+							onForbidden?.();
+							return;
+						}
+						throw error;
+					}
+					deleted = true;
+				},
+			});
+			if (deleted) onDeleted?.(server);
 		} catch (error: unknown) {
 			if (error instanceof Object && "status" in error && error.status === 403) {
 				onForbidden?.();

@@ -5,6 +5,9 @@ import { Check, MoreVertical, Pencil, Plus, Trash2 } from "lucide-react";
 import * as agentsApi from "@/lib/api/resources/agents";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
+import { ModalAction, ModalError, ModalList } from "@/components/ui/modal";
+import { cn } from "@/lib/utils";
 import { useAgentsStore } from "@/stores/agents-store";
 import { useUserStore } from "@/stores/user-store";
 import type { AgentTag } from "@/types/agents";
@@ -72,85 +75,69 @@ export default function AgentTagsPanel({ value, onChange, onPicked }: AgentTagsP
 	};
 
 	const handleDeleteTag = async (tag: AgentTag) => {
-		if (
-			!window.confirm(
-				`Delete the "${tag.name}" tag? Agents with this tag become untagged.`,
-			)
-		) {
-			return;
-		}
 		setError(null);
-		try {
-			await agentsApi.deleteTag(tag.id);
-			setTags((prev) => prev.filter((t) => t.id !== tag.id));
-			// The backend FK is ON DELETE SET NULL — mirror it for every agent
-			// that carried the tag, not just the open one.
-			applyTagRemoval(tag.id);
-			if (selectedTagId === tag.id) onChange(null);
-		} catch (err) {
-			setError(getApiErrorMessage(err, "Failed to delete the tag"));
-		}
+		await confirmDialog({
+			title: `Delete the "${tag.name}" tag?`,
+			description: "Agents with this tag become untagged.",
+			confirmLabel: "Delete tag",
+			destructive: true,
+			errorMessage: "Failed to delete the tag.",
+			onConfirm: async () => {
+				await agentsApi.deleteTag(tag.id);
+				setTags((prev) => prev.filter((t) => t.id !== tag.id));
+				// The backend FK is ON DELETE SET NULL — mirror it for every agent
+				// that carried the tag, not just the open one.
+				applyTagRemoval(tag.id);
+				if (selectedTagId === tag.id) onChange(null);
+			},
+		});
 	};
 
 	return (
-		<div className="flex flex-col gap-4">
-			<div className="flex items-center justify-between">
-				<p className="text-[13px] text-muted-foreground">
-					Choose which section this agent appears under in the gallery.
- Click the selected tag again to clear it.
-				</p>
-				{isWorkspaceAdmin && (
-					<button
-						className="flex shrink-0 cursor-pointer items-center gap-1 text-[12.5px] font-semibold text-petrol transition-opacity hover:opacity-80"
-						onClick={openCreateTag}
-					>
-						<Plus className="size-3" />
-						New tag
-					</button>
-				)}
-			</div>
-
-			{error && (
-				<div className="rounded-md bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive">
-					{error}
-				</div>
-			)}
+		<div className="flex flex-col gap-3">
+			{error && <ModalError>{error}</ModalError>}
 
 			{tags.length === 0 ? (
-				<div className="text-[13px] text-muted-foreground">
+				<p className="py-2 text-[14px] text-muted-foreground">
 					{isWorkspaceAdmin
 						? "No tags yet. Create one to group agents."
 						: "No tags yet. Ask a workspace admin to create some."}
-				</div>
+				</p>
 			) : (
-				<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:bg-white/[0.06]">
+				<ModalList>
 					{tags.map((tag) => {
 						const selected = selectedTagId === tag.id;
 						return (
-							<div
-								key={tag.id}
-								className="group flex items-center gap-3 border-b border-hover px-4 transition-colors last:border-b-0 hover:bg-sidebar dark:border-white/5"
-							>
+							<li key={tag.id} className="group flex items-center gap-3">
 								<button
 									type="button"
+									aria-pressed={selected}
 									onClick={() => {
 										// Clicking the selected tag again clears it.
 										onChange(selected ? null : tag);
 										onPicked?.();
 									}}
-									className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 text-left"
+									className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-petrol/40"
 								>
-									<span className="flex-1 truncate text-[13.5px] font-semibold text-foreground">
+									<span
+										className={cn(
+											"flex-1 truncate text-[15px] font-semibold tracking-[-0.01em] transition-colors group-hover:text-petrol dark:group-hover:text-panel-terminal",
+											selected ? "text-petrol dark:text-panel-terminal" : "text-foreground",
+										)}
+									>
 										{tag.name}
 									</span>
 									{selected && (
-										<Check className="size-4 shrink-0 text-petrol" />
+										<Check className="size-4 shrink-0 text-petrol dark:text-panel-terminal" strokeWidth={2.5} />
 									)}
 								</button>
 								{isWorkspaceAdmin && (
 									<DropdownMenu
 										trigger={
-											<button className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta transition-all hover:bg-hover md:opacity-0 md:group-hover:opacity-100 dark:text-panel-dim dark:hover:bg-white/10">
+											<button
+												aria-label={`Manage ${tag.name}`}
+												className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta transition-all hover:bg-hover md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 data-[state=open]:opacity-100 dark:text-panel-dim dark:hover:bg-white/10"
+											>
 												<MoreVertical className="size-4" />
 											</button>
 										}
@@ -173,9 +160,18 @@ export default function AgentTagsPanel({ value, onChange, onPicked }: AgentTagsP
 										]}
 									/>
 								)}
-							</div>
+							</li>
 						);
 					})}
+				</ModalList>
+			)}
+
+			{isWorkspaceAdmin && (
+				<div>
+					<ModalAction variant="primary" onClick={openCreateTag}>
+						<Plus />
+						New tag
+					</ModalAction>
 				</div>
 			)}
 

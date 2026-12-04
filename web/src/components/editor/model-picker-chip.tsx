@@ -1,19 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { CheckIcon, ChevronDown, TriangleAlert } from "lucide-react";
+import { ChevronDown, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Model } from "@/types/models";
 import { useModelsStore } from "@/stores/models-store";
 import { ModelSelectorLogo } from "@/components/ai-elements/model-selector";
-import { SearchBar } from "@/components/ui/search-bar";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogTitle,
-	DialogTrigger,
-} from "@/components/ui/dialog";
+import { ModalList, ModalRow, ModalSectionLabel, SearchModal } from "@/components/ui/modal";
 
 interface ModelPickerChipProps {
 	value: string | null;
@@ -121,73 +114,48 @@ export function ModelPickerChip({
 	}
 
 	return (
-		<Dialog open={open} onOpenChange={handleOpenChange}>
-			<DialogTrigger asChild>
-				<button type="button">{chip}</button>
-			</DialogTrigger>
-			<DialogContent className="gap-0 p-0">
-				<div className="px-6 pt-6 pb-4">
-					<DialogTitle>Select a model</DialogTitle>
-					<DialogDescription className="mt-1.5">
-						Choose the model running the instructions
-					</DialogDescription>
-				</div>
-
-				<div className="px-6 pb-3">
-					<SearchBar
-						placeholder="Search models..."
-						value={search}
-						onChange={setSearch}
-					/>
-				</div>
-
-				<div className="px-4 pb-5 max-h-[55vh] overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-					{!hasResults ? (
-						<div className="px-4 py-8 text-center text-[13px] text-faint dark:text-muted-foreground">
-							No models found.
-						</div>
-					) : (
-						Object.entries(groupedModels).map(([chefName, chefModels]) => (
-							<div key={chefName} className="px-2 pt-2">
-								<div className="px-3 pb-1.5 text-[12.5px] font-medium text-meta dark:text-panel-dim">
-									{chefName}
-								</div>
-								<div className="flex flex-col gap-0.5">
-									{chefModels.map((model) => {
-										const isActive = value === model.id;
-										return (
-											<button
-												key={model.id}
-												type="button"
-												onClick={() => {
-													onChange(model.id);
-													handleOpenChange(false);
-												}}
-												className={cn(
-													"flex w-full items-center gap-3 px-3 py-2.5 rounded-[18px] cursor-pointer transition-colors text-left outline-none",
-													"text-[14px] font-medium",
-													isActive
-														? "bg-petrol-tint dark:bg-white/5 text-foreground"
-														: "text-foreground hover:bg-hover dark:hover:bg-white/5",
-												)}
-											>
-												<ModelSelectorLogo provider={model.chefSlug} />
-												<span className="flex-1 truncate">{model.name}</span>
-												{isActive && (
-													<CheckIcon
-														className="ml-auto size-4 shrink-0 text-petrol dark:text-panel-terminal"
-														strokeWidth={3}
-													/>
-												)}
-											</button>
-										);
-									})}
-								</div>
-							</div>
-						))
-					)}
-				</div>
-			</DialogContent>
-		</Dialog>
+		<>
+			<button
+				type="button"
+				onClick={() => {
+					setOpen(true);
+				}}
+			>
+				{chip}
+			</button>
+			<SearchModal
+				open={open}
+				onOpenChange={handleOpenChange}
+				title="Select a model"
+				description="Choose the model running the instructions."
+				searchPlaceholder="Search models"
+				search={search}
+				onSearchChange={setSearch}
+				isEmpty={!hasResults}
+				empty="No model by that name."
+				grouped
+			>
+				{Object.entries(groupedModels).map(([chefName, chefModels]) => (
+					<section key={chefName}>
+						<ModalSectionLabel>{chefName}</ModalSectionLabel>
+						<ModalList>
+							{chefModels.map((model) => (
+								<ModalRow
+									key={model.id}
+									figure={<ModelSelectorLogo provider={model.chefSlug} className="size-4" />}
+									title={model.name}
+									selected={value === model.id}
+									onClick={() => {
+										onChange(model.id);
+										handleOpenChange(false);
+									}}
+									className="py-2.5"
+								/>
+							))}
+						</ModalList>
+					</section>
+				))}
+			</SearchModal>
+		</>
 	);
 }

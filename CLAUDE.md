@@ -338,6 +338,7 @@ See **Backend conventions** above for the full layered architecture, naming rule
 - **Zustand stores** for client state (agents, threads, MCP servers, user)
 - **Axios interceptors** handle camelCase ↔ snake_case conversion automatically; the `tools` JSONB field is preserved as-is
 - **shadcn/ui** components in `components/ui/`; feature-specific components live next to their page
+- **Dialogs**: build every dialog from `Modal` (`components/ui/modal.tsx`) and its parts — `ModalAction` (text actions, not filled buttons), `ModalField` / `ModalInput` / `ModalSelect` (underline fields), `ModalList` / `ModalRow` (hairline rows), `SearchModal` (search + rows). Never `window.confirm` / `window.alert`: use `ConfirmDialog` / `MessageDialog`, or `await confirmDialog({...})` / `messageDialog({...})` (rendered by `<DialogHost />` in the root layout); pass the action as `onConfirm` so a failure stays in the dialog.
 - **Never pass an async/Promise-returning function directly to a void event handler** (`onClick`, `onChange`, `onSubmit`, etc.) — ESLint's `@typescript-eslint/no-misused-promises` flags it. Wrap the call so the handler returns void:
 
   ```tsx

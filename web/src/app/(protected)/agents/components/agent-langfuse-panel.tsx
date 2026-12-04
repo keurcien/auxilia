@@ -7,6 +7,7 @@ import * as langfuseApi from "@/lib/api/resources/langfuse";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { MODAL_CONTROL, ModalAction, ModalError } from "@/components/ui/modal";
 import LangfusePublishDialog from "./langfuse-publish-dialog";
 import { cn } from "@/lib/utils";
 import { relativeTime } from "../../skills/lib/relative-time";
@@ -116,24 +117,20 @@ export default function AgentLangfusePanel({
 
 	useEffect(refresh, [refresh]);
 
-	const errorBox = error && (
-		<div className="rounded-md bg-destructive/10 px-4 py-2.5 text-[13px] text-destructive">
-			{error}
-		</div>
-	);
+	const errorBox = error && <ModalError>{error}</ModalError>;
 
 	const publishForm = (placeholder: string) =>
 		isWorkspaceAdmin ? (
 			<>
-				<button
-					type="button"
+				<ModalAction
+					variant="primary"
+					className="self-start"
 					onClick={() => {
 						setPublishOpen(true);
 					}}
-					className="cursor-pointer self-start rounded-full bg-petrol px-4 py-2 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
 				>
 					Publish to Langfuse
-				</button>
+				</ModalAction>
 				<LangfusePublishDialog
 					agentId={agentId}
 					open={publishOpen}
@@ -143,7 +140,7 @@ export default function AgentLangfusePanel({
 				/>
 			</>
 		) : (
-			<p className="text-[12.5px] text-meta dark:text-panel-dim">
+			<p className="text-[13px] text-muted-foreground">
 				Only workspace admins can publish to Langfuse.
 			</p>
 		);
@@ -162,13 +159,13 @@ export default function AgentLangfusePanel({
 			<div className="flex flex-col gap-2">
 				{errorBox}
 				{versions.length === 0 ? (
-					<p className="text-[13px] text-meta dark:text-panel-dim">
+					<p className="text-[14px] text-muted-foreground">
 						No Langfuse versions yet. Save the agent, then publish its
 						instructions from this tab.
 					</p>
 				) : (
 					<>
-						<span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-foreground">
+						<span className="flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
 							<LangfuseLogo />
 							Langfuse version
 						</span>
@@ -178,7 +175,10 @@ export default function AgentLangfusePanel({
 							trigger={
 								<button
 									type="button"
-									className="flex w-full cursor-pointer items-center gap-2.5 rounded-[18px] bg-card shadow-card px-3 py-2.5 text-left text-[13px] transition-colors hover:border-border-hover data-[state=open]:border-petrol data-[state=open]:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
+									className={cn(
+										MODAL_CONTROL,
+										"flex cursor-pointer items-center gap-2.5 text-left text-[14px] data-[state=open]:border-petrol",
+									)}
 								>
 									{current ? (
 										<>
@@ -223,8 +223,8 @@ export default function AgentLangfusePanel({
 							}))}
 						/>
 						{pickedVersion !== null && (
-							<div className="mt-1 flex items-start gap-2.5 rounded-[18px] bg-petrol-tint px-4 py-3 text-[13px] text-foreground dark:bg-white/5">
-								<Info className="mt-0.5 size-4 shrink-0 text-petrol" />
+							<div className="mt-2 flex items-start gap-2 text-[13.5px] leading-[1.55] text-body dark:text-panel-body">
+								<Info className="mt-[3px] size-[14px] shrink-0 text-petrol dark:text-panel-terminal" />
 								<span>
 									{isWorkspaceAdmin ? (
 										<>
@@ -264,7 +264,7 @@ export default function AgentLangfusePanel({
 
 	if (!prompt.production) {
 		return (
-			<div className="flex flex-col gap-3 rounded-[18px] border border-dashed border-input px-5 py-6">
+			<div className="flex flex-col gap-3">
 				{errorBox}
 				<p className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
 					<LangfuseLogo />
@@ -285,13 +285,13 @@ export default function AgentLangfusePanel({
 		<div className="flex flex-col gap-3">
 			{errorBox}
 			{prompt.diverged && (
-				<div className="flex items-start gap-2.5 rounded-[18px] bg-warning-bg px-4 py-3 text-[13px] font-medium text-warning dark:bg-amber-950/30 dark:text-amber-400">
-					<TriangleAlert className="mt-0.5 size-4 shrink-0" />
+				<div className="flex items-start gap-2 text-[13.5px] font-medium text-warning dark:text-amber-400">
+					<TriangleAlert className="mt-[3px] size-[14px] shrink-0" />
 					The Langfuse production prompt and the agent instructions have
 					diverged.
 				</div>
 			)}
-			<div className="flex gap-2.5 rounded-[18px] bg-card shadow-card px-4 py-3 text-[13px]">
+			<div className="flex gap-2.5 border-b border-hover py-3 text-[14px] dark:border-white/5">
 				<span className="w-7 shrink-0 tabular-nums font-semibold text-foreground">
 					v{production.version}
 				</span>

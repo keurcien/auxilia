@@ -3,15 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { SANDBOX_PROVIDER_ICONS } from "@/lib/sandbox-providers";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { MODAL_CONTROL, Modal, ModalAction, ModalField, ModalSelect } from "@/components/ui/modal";
 import { Switch } from "@/components/ui/switch";
 import * as sandboxesApi from "@/lib/api/resources/sandboxes";
 import { getApiErrorMessage } from "@/lib/api/errors";
@@ -183,8 +175,7 @@ const buildConfig = (form: SandboxFormState): Record<string, unknown> => {
 const extractDetail = (error: unknown): string =>
 	getApiErrorMessage(error, "Something went wrong. Please try again.");
 
-const inputClass =
-	"w-full rounded-lg border border-input bg-card px-3 py-[9px] text-[13.5px] font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]";
+const inputClass = MODAL_CONTROL;
 
 function Field({
 	id,
@@ -196,15 +187,9 @@ function Field({
 	children: React.ReactNode;
 }) {
 	return (
-		<div className="flex flex-col gap-[7px]">
-			<label
-				htmlFor={id}
-				className="text-[13px] font-semibold text-ink dark:text-panel-button"
-			>
-				{label}
-			</label>
+		<ModalField label={label} htmlFor={id}>
 			{children}
-		</div>
+		</ModalField>
 	);
 }
 
@@ -218,8 +203,8 @@ function SwitchRow({
 	onCheckedChange: (checked: boolean) => void;
 }) {
 	return (
-		<div className="flex items-center justify-between">
-			<span className="text-[13px] font-semibold text-ink dark:text-panel-button">
+		<div className="flex items-center justify-between py-1">
+			<span className="text-[14px] text-foreground">
 				{label}
 			</span>
 			<Switch
@@ -286,8 +271,7 @@ export default function SandboxDialog({
 		});
 	};
 
-	const handleSubmit = async (event: React.FormEvent) => {
-		event.preventDefault();
+	const handleSubmit = async () => {
 		setIsSaving(true);
 		setError(null);
 		try {
@@ -330,62 +314,58 @@ export default function SandboxDialog({
 			(isEdit && sandbox.hasSecret));
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[560px]">
-				<DialogHeader>
-					<DialogTitle>{isEdit ? "Edit sandbox" : "Add sandbox"}</DialogTitle>
-					<DialogDescription>
-						{isEdit
-							? "Update where this sandbox runs. Agents pick the change up on their next run."
-							: "Register an execution backend agents can run code in."}
-					</DialogDescription>
-				</DialogHeader>
-				<form
-					onSubmit={(e) => {
-						void handleSubmit(e);
-					}}
-					className="flex flex-col gap-4"
-				>
-					{error && (
-						<div className="rounded-[18px] bg-[#FBEFED] px-3.5 py-2.5 text-[13px] font-medium text-[#B04A3A] dark:bg-[#B04A3A]/10">
-							{error}
-						</div>
-					)}
-
-					<div className="max-h-[60vh] overflow-y-auto pr-1 [scrollbar-width:thin]">
-						<div className="flex flex-col gap-4">
-							<div className="flex flex-col gap-[7px]">
-								<span className="text-[13px] font-semibold text-ink dark:text-panel-button">
-									Provider
-								</span>
-								<div className="grid grid-cols-3 gap-1.5">
-									{PROVIDER_OPTIONS.map((option) => (
-										<button
-											key={option.id}
-											type="button"
-											disabled={isEdit}
-											onClick={() => {
-												handleProviderChange(option.id);
-											}}
-											className={`flex cursor-pointer items-center justify-center gap-2 rounded-lg border px-3 py-[9px] text-[13px] font-semibold transition-colors disabled:cursor-default disabled:opacity-50 ${
-												form.provider === option.id
-													? "border-petrol bg-petrol/5 text-petrol dark:text-panel-terminal"
-													: "border-input text-subtle hover:border-petrol/40 hover:text-foreground dark:text-panel-body"
-											}`}
-										>
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			title={isEdit ? "Edit sandbox" : "Add sandbox"}
+			description={
+				isEdit
+					? "Update where this sandbox runs. Agents pick the change up on their next run."
+					: "Register an execution backend agents can run code in."
+			}
+			error={error}
+			busy={isSaving}
+			onSubmit={() => {
+				void handleSubmit();
+			}}
+			actions={
+				<>
+					<ModalAction
+						variant="cancel"
+						onClick={() => {
+							onOpenChange(false);
+						}}
+					>
+						Cancel
+					</ModalAction>
+					<ModalAction variant="primary" type="submit" disabled={isSaving || !canSubmit}>
+						{isSaving ? "Saving…" : isEdit ? "Save changes" : "Add sandbox"}
+					</ModalAction>
+				</>
+			}
+		>
+							<ModalField label="Provider">
+								<ModalSelect<SandboxProviderType>
+									aria-label="Provider"
+									disabled={isEdit}
+									value={form.provider}
+									onChange={handleProviderChange}
+									options={PROVIDER_OPTIONS.map((option) => ({
+										value: option.id,
+										label: option.label,
+										icon: (
 											<Image
 												unoptimized
-												width={14}
-												height={14}
+												width={16}
+												height={16}
 												src={option.icon}
 												alt=""
 												className="rounded-[2px] object-contain"
 											/>
-											{option.label}
-										</button>
-									))}
-								</div>
-							</div>
+										),
+									}))}
+								/>
+							</ModalField>
 
 							<Field id="sandbox-name" label="Name">
 								<input
@@ -442,7 +422,7 @@ export default function SandboxDialog({
 								/>
 							</Field>
 
-							<div className="grid grid-cols-2 gap-3">
+							<div className="grid grid-cols-2 gap-5">
 								<Field id="sandbox-packages" label="Default packages">
 									<input
 										id="sandbox-packages"
@@ -507,7 +487,7 @@ export default function SandboxDialog({
 
 							{form.provider === "cloudrun" && (
 								<>
-									<div className="grid grid-cols-2 gap-3">
+									<div className="grid grid-cols-2 gap-5">
 										<Field id="sandbox-bucket" label="GCS bucket (optional)">
 											<input
 												id="sandbox-bucket"
@@ -543,7 +523,7 @@ export default function SandboxDialog({
 							)}
 
 							{form.provider === "daytona" && (
-								<div className="grid grid-cols-3 gap-3">
+								<div className="grid grid-cols-3 gap-5">
 									<Field id="sandbox-target" label="Region">
 										<input
 											id="sandbox-target"
@@ -581,28 +561,6 @@ export default function SandboxDialog({
 									</Field>
 								</div>
 							)}
-						</div>
-					</div>
-
-					<DialogFooter>
-						<DialogButton
-							variant="outline"
-							onClick={() => {
-								onOpenChange(false);
-							}}
-						>
-							Cancel
-						</DialogButton>
-						<DialogButton type="submit" disabled={isSaving || !canSubmit}>
-							{isSaving
-								? "Saving…"
-								: isEdit
-									? "Save changes"
-									: "Add sandbox"}
-						</DialogButton>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+		</Modal>
 	);
 }

@@ -1,8 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import { Copy, Check, X } from "lucide-react";
+import { Copy, Check } from "lucide-react";
+import {
+	Modal,
+	ModalAction,
+	ModalField,
+	ModalInput,
+	ModalSelect,
+} from "@/components/ui/modal";
 import * as invitesApi from "@/lib/api/resources/invites";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import type { Invite, Team, WorkspaceRole as Role } from "@/types/users";
@@ -28,8 +34,7 @@ export default function InviteDialog({
 	const [inviteUrl, setInviteUrl] = useState<string | null>(null);
 	const [copied, setCopied] = useState(false);
 
-	const handleSubmit = async (e: React.FormEvent) => {
-		e.preventDefault();
+	const handleSubmit = async () => {
 		setError(null);
 		setIsLoading(true);
 
@@ -65,141 +70,114 @@ export default function InviteDialog({
 		onOpenChange(false);
 	};
 
-	if (!open) return null;
-
-	// Portalled to <body>: the glass panel's backdrop-filter would otherwise
-	// trap this fixed overlay inside the panel, leaving the rail undimmed.
-	return createPortal(
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(25,23,27,0.32)] animate-in fade-in duration-200"
-			onClick={handleClose}
-		>
-			<div
-				className="bg-white dark:bg-card rounded-[28px] p-8 w-[420px] max-w-[90vw] shadow-[0_24px_48px_-12px_rgba(0,0,0,0.12)] animate-in slide-in-from-bottom-4 zoom-in-[0.97] duration-300"
-				onClick={(e) => { e.stopPropagation(); }}
-			>
-				{/* Header */}
-				<div className="flex items-center justify-between mb-7">
-					<h2 className="font-[family-name:var(--font-jakarta-sans)] text-[20px] font-extrabold text-[#111111] dark:text-white tracking-[-0.02em]">
-						Invite a member
-					</h2>
-					<button
-						onClick={handleClose}
-						className="w-9 h-9 rounded-full bg-[#F5F8F6] dark:bg-white/10 flex items-center justify-center cursor-pointer transition-colors hover:bg-[#EDF4F0] dark:hover:bg-white/15"
-					>
-						<X className="h-4 w-4 text-[#6B7F76]" />
-					</button>
-				</div>
-
-				{inviteUrl ? (
-					<div className="space-y-5">
-						<p className="font-[family-name:var(--font-dm-sans)] text-[14px] text-[#6B7F76] dark:text-muted-foreground">
-							Share this link with{" "}
-							<span className="font-semibold text-[#1E2D28] dark:text-foreground">
-								{email}
-							</span>{" "}
-							to invite them to the workspace.
-						</p>
-						<div className="flex items-center gap-2.5">
-							<input
-								readOnly
-								value={inviteUrl}
-								className="flex-1 min-w-0 px-4.5 py-3 rounded-full border-[1.5px] border-[#E0E8E4] dark:border-white/10 bg-[#FAFCFB] dark:bg-white/5 font-[family-name:var(--font-dm-sans)] text-[14px] font-medium text-[#1E2D28] dark:text-white truncate focus:outline-none"
-							/>
-							<button
-								onClick={() => { void handleCopy(); }}
-								className={`shrink-0 flex items-center gap-1.5 px-4 py-3 rounded-full border-[1.5px] font-[family-name:var(--font-dm-sans)] text-[13px] font-semibold cursor-pointer transition-all duration-200 ${
-									copied
-										? "bg-[#EDF4F0] dark:bg-white/10 text-[#3D8B63] dark:text-emerald-400 border-[#3D8B63]/20"
-										: "bg-white dark:bg-transparent text-[#6B7F76] dark:text-muted-foreground border-[#E0E8E4] dark:border-white/10 hover:border-[#A3B5AD]"
-								}`}
-							>
-								{copied ? (
-									<Check className="h-3.5 w-3.5" />
-								) : (
-									<Copy className="h-3.5 w-3.5" />
-								)}
-								{copied ? "Copied!" : "Copy"}
-							</button>
-						</div>
-						<button
-							onClick={handleClose}
-							className="w-full py-3.5 rounded-full bg-[#111111] dark:bg-white text-white dark:text-[#111111] font-[family-name:var(--font-dm-sans)] text-[15px] font-semibold cursor-pointer shadow-[0_4px_12px_-2px_rgba(0,0,0,0.15)] transition-all hover:opacity-90"
-						>
-							Done
-						</button>
-					</div>
+	return (
+		<Modal
+			open={open}
+			onOpenChange={(next) => {
+				if (!next) handleClose();
+			}}
+			title="Invite a member"
+			description={
+				inviteUrl ? (
+					<>
+						Share this link with <span className="font-medium text-foreground">{email}</span>{" "}
+						to invite them to the workspace.
+					</>
 				) : (
-					<form onSubmit={(e) => { void handleSubmit(e); }}>
-						{error && (
-							<div className="mb-5 p-3.5 rounded-2xl bg-red-50 dark:bg-red-950/30 text-[13px] font-medium text-red-600 dark:text-red-400 font-[family-name:var(--font-dm-sans)]">
-								{error}
-							</div>
-						)}
-
-						{/* Email */}
-						<div className="mb-5">
-							<label className="block font-[family-name:var(--font-dm-sans)] text-[13px] font-semibold text-[#1E2D28] dark:text-foreground mb-2">
-								Email
-							</label>
-							<input
-								type="email"
-								placeholder="colleague@example.com"
-								value={email}
-								onChange={(e) => { setEmail(e.target.value); }}
-								required
-								className="w-full px-4.5 py-3 rounded-full border-[1.5px] border-[#E0E8E4] dark:border-white/10 bg-[#FAFCFB] dark:bg-white/5 font-[family-name:var(--font-dm-sans)] text-[14px] font-medium text-[#1E2D28] dark:text-white placeholder:text-[#A3B5AD] dark:placeholder:text-white/30 focus:outline-none focus:border-[#4CA882] transition-colors"
-							/>
-						</div>
-
-						{/* Role */}
-						<div className="mb-5">
-							<label className="block font-[family-name:var(--font-dm-sans)] text-[13px] font-semibold text-[#1E2D28] dark:text-foreground mb-2">
-								Role
-							</label>
-							<select
-								value={role}
-								onChange={(e) => { setRole(e.target.value as Role); }}
-								className="w-auto px-4.5 py-3 pr-9 rounded-full border-[1.5px] border-[#E0E8E4] dark:border-white/10 bg-[#FAFCFB] dark:bg-white/5 font-[family-name:var(--font-dm-sans)] text-[14px] font-semibold text-[#1E2D28] dark:text-white cursor-pointer appearance-none focus:outline-none focus:border-[#4CA882] transition-colors bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2712%27%20height%3D%2712%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%238FA89E%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%3E%3Cpolyline%20points%3D%276%209%2012%2015%2018%209%27/%3E%3C/svg%3E')] bg-no-repeat bg-[right_14px_center]"
-							>
-								<option value="member">Member</option>
-								<option value="editor">Editor</option>
-								<option value="admin">Admin</option>
-							</select>
-						</div>
-
-						{/* Team */}
-						<div className="mb-7">
-							<label className="block font-[family-name:var(--font-dm-sans)] text-[13px] font-semibold text-[#1E2D28] dark:text-foreground mb-2">
-								Team{" "}
-								<span className="font-medium text-[#A3B5AD]">(optional)</span>
-							</label>
-							<select
-								value={teamId}
-								onChange={(e) => { setTeamId(e.target.value); }}
-								className="w-auto px-4.5 py-3 pr-9 rounded-full border-[1.5px] border-[#E0E8E4] dark:border-white/10 bg-[#FAFCFB] dark:bg-white/5 font-[family-name:var(--font-dm-sans)] text-[14px] font-semibold text-[#1E2D28] dark:text-white cursor-pointer appearance-none focus:outline-none focus:border-[#4CA882] transition-colors bg-[url('data:image/svg+xml,%3Csvg%20width%3D%2712%27%20height%3D%2712%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%238FA89E%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%3E%3Cpolyline%20points%3D%276%209%2012%2015%2018%209%27/%3E%3C/svg%3E')] bg-no-repeat bg-[right_14px_center]"
-							>
-								<option value="">No team</option>
-								{teams.map((t) => (
-									<option key={t.id} value={t.id}>
-										{t.name}
-									</option>
-								))}
-							</select>
-						</div>
-
-						{/* Submit */}
-						<button
-							type="submit"
-							disabled={isLoading}
-							className="w-full py-3.5 rounded-full bg-[#111111] dark:bg-white text-white dark:text-[#111111] font-[family-name:var(--font-dm-sans)] text-[15px] font-semibold cursor-pointer shadow-[0_4px_12px_-2px_rgba(0,0,0,0.15)] transition-all hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
+					"They join with the role and team you pick here."
+				)
+			}
+			error={error}
+			busy={isLoading}
+			onSubmit={
+				inviteUrl
+					? undefined
+					: () => {
+							void handleSubmit();
+						}
+			}
+			actions={
+				inviteUrl ? (
+					<ModalAction variant="primary" onClick={handleClose}>
+						Done
+					</ModalAction>
+				) : (
+					<>
+						<ModalAction variant="cancel" onClick={handleClose}>
+							Cancel
+						</ModalAction>
+						<ModalAction variant="primary" type="submit" disabled={isLoading || !email.trim()}>
+							{isLoading ? "Creating invite…" : "Create invite"}
+						</ModalAction>
+					</>
+				)
+			}
+		>
+			{inviteUrl ? (
+				<ModalField label="Invite link" htmlFor="invite-url">
+					<div className="flex items-center gap-4">
+						<ModalInput
+							id="invite-url"
+							readOnly
+							value={inviteUrl}
+							onFocus={(e) => {
+								e.currentTarget.select();
+							}}
+							className="truncate text-[14px]"
+						/>
+						<ModalAction
+							variant={copied ? "default" : "primary"}
+							onClick={() => {
+								void handleCopy();
+							}}
 						>
-							{isLoading ? "Creating invite..." : "Create invite"}
-						</button>
-					</form>
-				)}
-			</div>
-		</div>,
-		document.body,
+							{copied ? <Check /> : <Copy />}
+							{copied ? "Copied" : "Copy"}
+						</ModalAction>
+					</div>
+				</ModalField>
+			) : (
+				<>
+					<ModalField label="Email" htmlFor="invite-email">
+						<ModalInput
+							id="invite-email"
+							type="email"
+							autoFocus
+							placeholder="colleague@example.com"
+							value={email}
+							onChange={(e) => {
+								setEmail(e.target.value);
+							}}
+							required
+						/>
+					</ModalField>
+					<div className="grid grid-cols-2 gap-5">
+						<ModalField label="Role">
+							<ModalSelect<Role>
+								aria-label="Role"
+								value={role}
+								onChange={setRole}
+								options={[
+									{ value: "member", label: "Member" },
+									{ value: "editor", label: "Editor" },
+									{ value: "admin", label: "Admin" },
+								]}
+							/>
+						</ModalField>
+						<ModalField label="Team" optional>
+							<ModalSelect
+								aria-label="Team"
+								value={teamId}
+								onChange={setTeamId}
+								options={[
+									{ value: "", label: "No team" },
+									...teams.map((t) => ({ value: t.id, label: t.name })),
+								]}
+							/>
+						</ModalField>
+					</div>
+				</>
+			)}
+		</Modal>
 	);
 }

@@ -6,6 +6,7 @@ import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { MCPAuthType, MCPServerConnection } from "@/types/mcp-servers";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 function StatusBadge({ status }: { status: MCPServerConnection["status"] }) {
 	const active = status === "active";
@@ -114,9 +115,12 @@ export function ConnectedUsersPanel({
 	const handleRevoke = async (connection: MCPServerConnection) => {
 		const who = connection.name || connection.email || "this user";
 		if (
-			!window.confirm(
-				`Revoke ${who}'s connection? They will need to re-authenticate to use this server again.`,
-			)
+			!(await confirmDialog({
+				title: `Revoke ${who}'s connection?`,
+				description: "They'll need to sign in again to use this server.",
+				confirmLabel: "Revoke",
+				destructive: true,
+			}))
 		)
 			return;
 		setRevokingId(connection.userId);

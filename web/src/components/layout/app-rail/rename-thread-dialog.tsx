@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { Modal, ModalAction, ModalField, ModalInput } from "@/components/ui/modal";
+import { getApiErrorMessage } from "@/lib/api/errors";
 import * as threadsApi from "@/lib/api/resources/threads";
 import { useThreadsStore } from "@/stores/threads-store";
 import { Thread } from "@/types/threads";
@@ -26,13 +19,14 @@ export function RenameThreadDialog({
 	const { renameThread } = useThreadsStore();
 	const [title, setTitle] = useState("");
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		setTitle(thread?.firstMessageContent ?? "");
+		setError(null);
 	}, [thread]);
 
-	const handleSubmit = async (e: React.FormEvent) => {
-		e.preventDefault();
+	const handleSubmit = async () => {
 		if (!thread) return;
 		const trimmed = title.trim();
 		if (!trimmed || trimmed === thread.firstMessageContent) {
@@ -46,62 +40,50 @@ export function RenameThreadDialog({
 			onOpenChange(false);
 		} catch (error) {
 			console.error("Error renaming thread: ", error);
+			setError(getApiErrorMessage(error, "Could not rename the thread."));
 		} finally {
 			setIsSubmitting(false);
 		}
 	};
 
 	return (
-		<Dialog open={thread !== null} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[560px]">
-				<DialogHeader>
-					<DialogTitle>Rename thread</DialogTitle>
-					<DialogDescription>
-						Give this conversation a new title
-					</DialogDescription>
-				</DialogHeader>
-
-				<form
-					onSubmit={(e) => {
-						void handleSubmit(e);
+		<Modal
+			open={thread !== null}
+			onOpenChange={onOpenChange}
+			title="Rename thread"
+			error={error}
+			busy={isSubmitting}
+			onSubmit={() => {
+				void handleSubmit();
+			}}
+			actions={
+				<>
+					<ModalAction
+						variant="cancel"
+						onClick={() => {
+							onOpenChange(false);
+						}}
+					>
+						Cancel
+					</ModalAction>
+					<ModalAction variant="primary" type="submit" disabled={isSubmitting || !title.trim()}>
+						{isSubmitting ? "Saving…" : "Save"}
+					</ModalAction>
+				</>
+			}
+		>
+			<ModalField label="Title" htmlFor="thread-title">
+				<ModalInput
+					id="thread-title"
+					type="text"
+					autoFocus
+					placeholder="Thread title"
+					value={title}
+					onChange={(e) => {
+						setTitle(e.target.value);
 					}}
-					className="flex flex-col gap-5"
-				>
-					<div className="flex flex-col gap-[7px]">
-						<label
-							htmlFor="thread-title"
-							className="text-[13px] font-semibold text-ink dark:text-panel-button"
-						>
-							Title
-						</label>
-						<input
-							id="thread-title"
-							type="text"
-							autoFocus
-							placeholder="Thread title"
-							value={title}
-							onChange={(e) => {
-								setTitle(e.target.value);
-							}}
-							className="w-full rounded-lg border border-input bg-card px-3 py-[9px] text-[13.5px] font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
-						/>
-					</div>
-
-					<DialogFooter>
-						<DialogButton
-							variant="outline"
-							onClick={() => {
-								onOpenChange(false);
-							}}
-						>
-							Cancel
-						</DialogButton>
-						<DialogButton type="submit" disabled={isSubmitting}>
-							{isSubmitting ? "Saving…" : "Save"}
-						</DialogButton>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+				/>
+			</ModalField>
+		</Modal>
 	);
 }

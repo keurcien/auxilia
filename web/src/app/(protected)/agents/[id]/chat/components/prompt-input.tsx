@@ -16,7 +16,7 @@ import {
 	PromptInputTools,
 	usePromptInputController,
 } from "@/components/ai-elements/prompt-input";
-import { BrainIcon, CheckIcon, PlugIcon } from "lucide-react";
+import { BrainIcon, PlugIcon } from "lucide-react";
 import { useRef, useState, useEffect, useMemo, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
@@ -30,14 +30,7 @@ import {
 	TooltipContent,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogTitle,
-	DialogTrigger,
-} from "@/components/ui/dialog";
-import { SearchBar } from "@/components/ui/search-bar";
+import { ModalList, ModalRow, ModalSectionLabel, SearchModal } from "@/components/ui/modal";
 
 // Glass composer pills: 44px tall, fully round, on the track.
 const composerPillClass = cn(
@@ -322,96 +315,60 @@ const ChatPromptInput = ({
 										)}
 									</PromptInputButton>
 								) : (
-									<Dialog
-										open={modelSelectorOpen}
-										onOpenChange={handleModelSelectorOpenChange}
-									>
-										<DialogTrigger asChild>
-											<PromptInputButton className={composerPillClass}>
-												{selectedModelData ? (
-													<>
-														<ModelSelectorLogo
-															provider={selectedModelData.chefSlug}
-														/>
-														<span className="truncate text-left">
-															{selectedModelData.name}
-														</span>
-													</>
-												) : (
-													<span className="truncate text-left text-meta dark:text-panel-dim">
-														Select model
+									<>
+										<PromptInputButton
+											className={composerPillClass}
+											onClick={() => {
+												handleModelSelectorOpenChange(true);
+											}}
+										>
+											{selectedModelData ? (
+												<>
+													<ModelSelectorLogo provider={selectedModelData.chefSlug} />
+													<span className="truncate text-left">
+														{selectedModelData.name}
 													</span>
-												)}
-											</PromptInputButton>
-										</DialogTrigger>
-										<DialogContent className="gap-0 p-0">
-											<div className="px-6 pt-6 pb-4">
-												<DialogTitle>Select a model</DialogTitle>
-												<DialogDescription className="mt-1.5">
-													Choose the model powering this chat
-												</DialogDescription>
-											</div>
-
-											<div className="px-6 pb-3">
-												<SearchBar
-													placeholder="Search models..."
-													value={modelSearch}
-													onChange={setModelSearch}
-												/>
-											</div>
-
-											<div className="px-4 pb-5 max-h-[55vh] overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-												{!hasModelResults ? (
-													<div className="px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
-														No models found.
-													</div>
-												) : (
-													Object.entries(groupedModels).map(
-														([chefName, chefModels]) => (
-															<div key={chefName} className="px-2 pt-2">
-																<div className="px-3 pb-1.5 text-[12.5px] font-medium text-meta dark:text-panel-dim">
-																	{chefName}
-																</div>
-																<div className="flex flex-col gap-0.5">
-																	{chefModels.map((m) => {
-																		const isActive = currentModel === m.id;
-																		return (
-																			<button
-																				key={m.id}
-																				type="button"
-																				onClick={() => {
-																					handleModelChange(m.id);
-																					handleModelSelectorOpenChange(false);
-																				}}
-																				className={cn(
-																					"flex w-full items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-colors text-left outline-none",
-																					"text-[13.5px] font-medium text-foreground",
-																					isActive
-																						? "bg-petrol-tint dark:bg-white/10"
-																						: "hover:bg-hover dark:hover:bg-white/5",
-																				)}
-																			>
-																				<ModelSelectorLogo provider={m.chefSlug} />
-																				<span className="flex-1 truncate">
-																					{m.name}
-																				</span>
-																				{isActive && (
-																					<CheckIcon
-																						className="ml-auto size-4 shrink-0 text-petrol"
-																						strokeWidth={3}
-																					/>
-																				)}
-																			</button>
-																		);
-																	})}
-																</div>
-															</div>
-														),
-													)
-												)}
-											</div>
-										</DialogContent>
-									</Dialog>
+												</>
+											) : (
+												<span className="truncate text-left text-meta dark:text-panel-dim">
+													Select model
+												</span>
+											)}
+										</PromptInputButton>
+										<SearchModal
+											open={modelSelectorOpen}
+											onOpenChange={handleModelSelectorOpenChange}
+											title="Select a model"
+											description="Choose the model powering this chat."
+											searchPlaceholder="Search models"
+											search={modelSearch}
+											onSearchChange={setModelSearch}
+											isEmpty={!hasModelResults}
+											empty="No model by that name."
+											grouped
+										>
+											{Object.entries(groupedModels).map(([chefName, chefModels]) => (
+												<section key={chefName}>
+													<ModalSectionLabel>{chefName}</ModalSectionLabel>
+													<ModalList>
+														{chefModels.map((m) => (
+															<ModalRow
+																key={m.id}
+																figure={<ModelSelectorLogo provider={m.chefSlug} className="size-4" />}
+																title={m.name}
+																selected={currentModel === m.id}
+																onClick={() => {
+																	handleModelChange(m.id);
+																	handleModelSelectorOpenChange(false);
+																}}
+																className="py-2.5"
+															/>
+														))}
+													</ModalList>
+												</section>
+											))}
+										</SearchModal>
+									</>
 								)}
 								{readOnlyModel
 									? // Existing threads pin the effort with the model — show it

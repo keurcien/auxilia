@@ -13,6 +13,7 @@ import * as sandboxesApi from "@/lib/api/resources/sandboxes";
 import type { BoundAgent } from "@/types/agents";
 import type { Sandbox } from "@/types/sandboxes";
 import SandboxDialog from "./sandbox-dialog";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 interface WorkspaceSandboxesProps {
 	onForbidden: () => void;
@@ -97,9 +98,25 @@ export default function WorkspaceSandboxes({
 				setDeleteTarget({ sandbox, agents });
 				return;
 			}
-			if (!window.confirm(`Delete "${sandbox.name}"?`)) return;
-			await sandboxesApi.deleteSandbox(sandbox.id);
-			setSandboxes((prev) => prev.filter((s) => s.id !== sandbox.id));
+			await confirmDialog({
+				title: `Delete ${sandbox.name}?`,
+				description: "No agent uses it. Its settings and secret are removed.",
+				confirmLabel: "Delete sandbox",
+				destructive: true,
+				errorMessage: "Could not delete the sandbox.",
+				onConfirm: async () => {
+					try {
+						await sandboxesApi.deleteSandbox(sandbox.id);
+					} catch (error: unknown) {
+						if (isForbidden(error)) {
+							onForbiddenRef.current();
+							return;
+						}
+						throw error;
+					}
+					setSandboxes((prev) => prev.filter((s) => s.id !== sandbox.id));
+				},
+			});
 		} catch (error: unknown) {
 			if (isForbidden(error)) {
 				onForbiddenRef.current();

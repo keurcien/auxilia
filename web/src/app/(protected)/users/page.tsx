@@ -40,6 +40,7 @@ import * as usersApi from "@/lib/api/resources/users";
 import { useUserStore } from "@/stores/user-store";
 import { useQueryParamState } from "@/hooks/use-query-param-state";
 import type { Invite, RoleCounts, User, WorkspaceRole } from "@/types/users";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 type Role = WorkspaceRole;
 
@@ -285,58 +286,58 @@ export default function UsersPage() {
 
 	const handleDeleteTeam = async (team: Team) => {
 		const memberCount = team.memberCount;
-		const confirmed = window.confirm(
-			`Delete "${team.name}"?${
+		await confirmDialog({
+			title: `Delete ${team.name}?`,
+			description: `${
 				memberCount > 0
-					? ` ${memberCount} member${memberCount === 1 ? "" : "s"} will be unassigned`
-					: ""
-			} and its agent links will be removed.`,
-		);
-		if (!confirmed) return;
-
-		try {
-			await teamsApi.deleteTeam(team.id);
-			setTeams((prev) => prev.filter((t) => t.id !== team.id));
-			// Mirror the DB's ON DELETE SET NULL so the table reflects reality.
-			setUsers((prev) =>
-				prev.map((u) => (u.teamId === team.id ? { ...u, teamId: null } : u)),
-			);
-		} catch (error: unknown) {
-			if (
-				error instanceof Object &&
-				"status" in error &&
-				error.status === 403
-			) {
-				setErrorDialogOpen(true);
-			} else {
-				console.error("Error deleting team:", error);
-			}
-		}
+					? `${memberCount} member${memberCount === 1 ? "" : "s"} will be unassigned and its`
+					: "Its"
+			} agent links will be removed.`,
+			confirmLabel: "Delete team",
+			destructive: true,
+			errorMessage: "Could not delete the team. Please try again.",
+			onConfirm: async () => {
+				try {
+					await teamsApi.deleteTeam(team.id);
+				} catch (error: unknown) {
+					if (error instanceof Object && "status" in error && error.status === 403) {
+						setErrorDialogOpen(true);
+						return;
+					}
+					throw error;
+				}
+				setTeams((prev) => prev.filter((t) => t.id !== team.id));
+				// Mirror the DB's ON DELETE SET NULL so the table reflects reality.
+				setUsers((prev) =>
+					prev.map((u) => (u.teamId === team.id ? { ...u, teamId: null } : u)),
+				);
+			},
+		});
 	};
 
 	const handleRemoveUser = async (userId: string, userName: string | null) => {
-		const confirmed = window.confirm(
-			`Are you sure you want to remove ${userName || "this user"} from the workspace?`,
-		);
-		if (!confirmed) return;
-
-		try {
-			await usersApi.deleteUser(userId);
-			// Resync page, counts and team membership from the server.
-			void fetchUsers();
-			void fetchRoleCounts();
-			void fetchTeams();
-		} catch (error: unknown) {
-			if (
-				error instanceof Object &&
-				"status" in error &&
-				error.status === 403
-			) {
-				setErrorDialogOpen(true);
-			} else {
-				console.error("Error removing user:", error);
-			}
-		}
+		await confirmDialog({
+			title: `Remove ${userName || "this user"}?`,
+			description: "They lose access to the workspace and its agents.",
+			confirmLabel: "Remove",
+			destructive: true,
+			errorMessage: "Could not remove the user. Please try again.",
+			onConfirm: async () => {
+				try {
+					await usersApi.deleteUser(userId);
+				} catch (error: unknown) {
+					if (error instanceof Object && "status" in error && error.status === 403) {
+						setErrorDialogOpen(true);
+						return;
+					}
+					throw error;
+				}
+				// Resync page, counts and team membership from the server.
+				void fetchUsers();
+				void fetchRoleCounts();
+				void fetchTeams();
+			},
+		});
 	};
 
 	const roleControl = (user: User) => {

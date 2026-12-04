@@ -1,16 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { Modal, ModalAction, ModalList, ModalRow } from "@/components/ui/modal";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import type { BoundAgent } from "@/types/agents";
 
@@ -36,47 +27,40 @@ export default function SkillInUseDialog({
 	const count = agents.length;
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[480px]">
-				<DialogHeader>
-					<DialogTitle>Skill in use</DialogTitle>
-					<DialogDescription>
-						Can&apos;t delete{" "}
-						<span className="text-sm font-semibold text-foreground">
-							{skillName}
-						</span>{" "}
-						— it&apos;s enabled on {count === 1 ? "this agent" : `these ${count} agents`}.
-						Disable it there first.
-					</DialogDescription>
-				</DialogHeader>
-
-				<div className="max-h-[260px] overflow-y-auto rounded-[18px] border border-hairline dark:border-white/10 [scrollbar-width:thin]">
-					{agents.map((agent) => (
-						<Link
-							key={agent.id}
-							href={`/agents/${agent.id}`}
-							className="flex items-center gap-2.5 border-b border-hairline px-3.5 py-2.5 transition-colors last:border-b-0 hover:bg-sidebar dark:border-white/5 dark:hover:bg-white/5"
-						>
-							<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
-							<span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
-								{agent.name}
-							</span>
-							<ChevronRight className="size-3.5 shrink-0 text-faint dark:text-panel-dim" />
-						</Link>
-					))}
-				</div>
-
-				<DialogFooter>
-					<DialogButton
-						variant="outline"
-						onClick={() => {
-							onOpenChange(false);
-						}}
-					>
-						Close
-					</DialogButton>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			size="sm"
+			title="Skill in use"
+			description={
+				<>
+					&ldquo;{skillName}&rdquo; is enabled on{" "}
+					{count === 1 ? "this agent" : `these ${count} agents`}. Disable it there
+					first, then delete it.
+				</>
+			}
+			actions={
+				<ModalAction
+					variant="primary"
+					onClick={() => {
+						onOpenChange(false);
+					}}
+				>
+					Close
+				</ModalAction>
+			}
+		>
+			<ModalList>
+				{agents.map((agent) => (
+					<ModalRow
+						key={agent.id}
+						href={`/agents/${agent.id}`}
+						figure={<AgentAvatar color={agent.color} emoji={agent.emoji} size="sm" />}
+						title={agent.name}
+						trailing={<ChevronRight />}
+					/>
+				))}
+			</ModalList>
+		</Modal>
 	);
 }

@@ -1,14 +1,6 @@
 "use client";
 
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { MessageDialog } from "@/components/ui/confirm-dialog";
 
 interface ForbiddenErrorDialogProps {
 	open: boolean;
@@ -24,23 +16,12 @@ export default function ForbiddenErrorDialog({
 	message,
 }: ForbiddenErrorDialogProps) {
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>{title}</DialogTitle>
-					<DialogDescription>{message}</DialogDescription>
-				</DialogHeader>
-				<DialogFooter>
-					<DialogButton
-						variant="outline"
-						onClick={() => {
-							onOpenChange(false);
-						}}
-					>
-						Close
-					</DialogButton>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+		<MessageDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title={title}
+			description={message}
+			closeLabel="Close"
+		/>
 	);
 }

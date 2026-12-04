@@ -2,18 +2,11 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import Image from "next/image";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogDescription,
-} from "@/components/ui/dialog";
+import { Modal, ModalAction, ModalList, ModalRow } from "@/components/ui/modal";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { MCPServer } from "@/types/mcp-servers";
 import { CheckCircle2Icon, LoaderIcon } from "lucide-react";
+import { getApiErrorMessage } from "@/lib/api/errors";
 
 interface ConnectServersDialogProps {
 	open: boolean;
@@ -30,6 +23,7 @@ export function ConnectServersDialog({
 }: ConnectServersDialogProps) {
 	const [connectedIds, setConnectedIds] = useState<Set<string>>(new Set());
 	const [connectingId, setConnectingId] = useState<string | null>(null);
+	const [error, setError] = useState<string | null>(null);
 	const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -68,6 +62,7 @@ export function ConnectServersDialog({
 
 	const handleConnect = useCallback(async (server: MCPServer) => {
 		setConnectingId(server.id);
+		setError(null);
 
 		try {
 			// list-tools answers with the tools, or with the URL the user must
@@ -86,6 +81,9 @@ export function ConnectServersDialog({
 				if (!popup) {
 					// Popup blocked: tell the user instead of silently timing out.
 					console.error("Popup blocked for", server.name);
+					setError(
+						`Your browser blocked the sign-in window for ${server.name}. Allow pop-ups for this site, then try again.`,
+					);
 					setConnectingId(null);
 					return;
 				}
@@ -115,6 +113,7 @@ export function ConnectServersDialog({
 				// Timeout after 60s
 				timeoutRef.current = setTimeout(() => {
 					if (pollRef.current) clearInterval(pollRef.current);
+					setError(`Still waiting for ${server.name}. Finish signing in, then try again.`);
 					setConnectingId(null);
 				}, 60000);
 			}
@@ -122,6 +121,7 @@ export function ConnectServersDialog({
 			// Only a real failure lands here now — needing authorization is a
 			// 200 with `status: "auth_required"`, handled above.
 			console.error("Failed to connect:", error);
+			setError(getApiErrorMessage(error, `Could not connect to ${server.name}.`));
 			setConnectingId(null);
 		}
 	}, []);
@@ -130,81 +130,75 @@ export function ConnectServersDialog({
 		remainingServers.length > 0 ? remainingServers[0] : null;
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
-				<DialogHeader>
-					<DialogTitle>Authentication required</DialogTitle>
-					<DialogDescription>
-						To use this agent, you need to authenticate with{" "}
-						{disconnectedServers.length === 1
-							? disconnectedServers[0].name
-							: `${disconnectedServers.length} services`}
-						.
-					</DialogDescription>
-				</DialogHeader>
-
-				<div className="flex flex-col gap-2">
-					{disconnectedServers.map((server) => {
-						const isConnected = connectedIds.has(server.id);
-						const isCurrent = currentServer?.id === server.id && !isConnected;
-
-						return (
-							<div
-								key={server.id}
-								className={`flex items-center gap-3 rounded-[18px] border p-3 transition-colors ${
-									isCurrent
-										? "border-sparkline bg-[#F2F8F8] dark:border-petrol/40 dark:bg-petrol/10"
-										: isConnected
-											? "border-success-bg bg-success-bg/50 dark:border-success/30 dark:bg-success/10"
-											: "border-hairline bg-sidebar dark:bg-white/5"
-								}`}
-							>
-								<div className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md">
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			size="sm"
+			title="Authentication required"
+			description={
+				<>
+					To use this agent, you need to authenticate with{" "}
+					{disconnectedServers.length === 1
+						? disconnectedServers[0].name
+						: `${disconnectedServers.length} services`}
+					.
+				</>
+			}
+			error={error}
+			actions={
+				currentServer && (
+					<ModalAction
+						variant="primary"
+						onClick={() => {
+							void handleConnect(currentServer);
+						}}
+						disabled={connectingId !== null}
+					>
+						{connectingId === currentServer.id ? (
+							<>
+								<LoaderIcon className="animate-spin" />
+								Waiting for authentication…
+							</>
+						) : (
+							<>Authenticate with {currentServer.name}</>
+						)}
+					</ModalAction>
+				)
+			}
+		>
+			<ModalList>
+				{disconnectedServers.map((server) => {
+					const isConnected = connectedIds.has(server.id);
+					const isCurrent = currentServer?.id === server.id && !isConnected;
+					return (
+						<ModalRow
+							key={server.id}
+							figure={
+								<span className="flex size-9 items-center justify-center rounded-full bg-raised shadow-pill">
 									<Image
 										unoptimized
-										width={32}
-										height={32}
+										width={18}
+										height={18}
 										src={
 											server.iconUrl ??
 											"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png"
 										}
 										alt={server.name}
-										className="object-cover"
+										className="rounded-[3px] object-contain"
 									/>
-								</div>
-								<span className="flex-1 text-[13.5px] font-semibold text-ink dark:text-panel-button">
-									{server.name}
 								</span>
-								{isConnected ? (
-									<CheckCircle2Icon className="size-5 text-success" />
-								) : isCurrent ? (
-									<span className="text-xs font-medium text-petrol dark:text-panel-terminal">
-										Current
-									</span>
-								) : null}
-							</div>
-						);
-					})}
-				</div>
-
-				{currentServer && (
-					<DialogFooter>
-						<DialogButton
-							onClick={() => { void handleConnect(currentServer); }}
-							disabled={connectingId !== null}
-						>
-							{connectingId === currentServer.id ? (
-								<>
-									<LoaderIcon className="size-4 animate-spin" />
-									Waiting for authentication…
-								</>
-							) : (
-								<>Authenticate with {currentServer.name}</>
-							)}
-						</DialogButton>
-					</DialogFooter>
-				)}
-			</DialogContent>
-		</Dialog>
+							}
+							title={server.name}
+							subtitle={isConnected ? "Connected" : isCurrent ? "Current" : undefined}
+							trailing={
+								isConnected ? (
+									<CheckCircle2Icon className="text-success" />
+								) : undefined
+							}
+						/>
+					);
+				})}
+			</ModalList>
+		</Modal>
 	);
 }

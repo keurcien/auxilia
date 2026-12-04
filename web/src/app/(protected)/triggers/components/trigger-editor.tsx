@@ -35,6 +35,7 @@ import ScheduleBuilder from "./schedule-builder";
 import NextRunsCard from "./next-runs-card";
 import RunHistoryCard from "./run-history-card";
 import { describeTrigger, scheduleSentence } from "../lib/trigger-summary";
+import { confirmDialog, confirmDiscard } from "@/components/ui/confirm-dialog";
 
 interface TriggerFormState {
 	name: string;
@@ -210,8 +211,8 @@ export default function TriggerEditor({
 		}
 	};
 
-	const handleCancel = () => {
-		if (isDirty && !confirm("Discard unsaved changes?")) return;
+	const handleCancel = async () => {
+		if (isDirty && !(await confirmDiscard())) return;
 		onCancel();
 	};
 
@@ -239,14 +240,16 @@ export default function TriggerEditor({
 
 	const handleDelete = async () => {
 		if (!trigger) return;
-		if (!confirm("Are you sure you want to delete this trigger?")) return;
 		setError(null);
-		try {
-			await deleteTrigger(trigger.id);
-			router.push("/triggers");
-		} catch (err) {
-			setError(getApiErrorMessage(err, "Failed to delete the trigger."));
-		}
+		const deleted = await confirmDialog({
+			title: `Delete ${trigger.name}?`,
+			description: "Its scheduled runs stop. Threads it already created stay.",
+			confirmLabel: "Delete trigger",
+			destructive: true,
+			errorMessage: "Failed to delete the trigger.",
+			onConfirm: () => deleteTrigger(trigger.id),
+		});
+		if (deleted) router.push("/triggers");
 	};
 
 	// The saved model is off the whitelist: scheduled runs are being skipped.
@@ -296,7 +299,12 @@ export default function TriggerEditor({
 					)}
 					{!readOnly && isDirty && trigger && <RailUnsaved />}
 					{!readOnly && (
-						<RailAction disabled={isSaving} onClick={handleCancel}>
+						<RailAction
+							disabled={isSaving}
+							onClick={() => {
+								void handleCancel();
+							}}
+						>
 							<X className="size-[14px]" />
 							Cancel
 						</RailAction>

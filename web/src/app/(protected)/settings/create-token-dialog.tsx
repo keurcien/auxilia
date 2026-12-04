@@ -1,15 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { Modal, ModalAction, ModalField, ModalInput } from "@/components/ui/modal";
 import * as authApi from "@/lib/api/resources/auth";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import type { PersonalAccessToken } from "@/types/auth";
@@ -33,8 +25,7 @@ export default function CreateTokenDialog({
 	const [isLoading, setIsLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
-	const handleSubmit = async (e: React.FormEvent) => {
-		e.preventDefault();
+	const handleSubmit = async () => {
 		setError(null);
 		setIsLoading(true);
 
@@ -58,63 +49,45 @@ export default function CreateTokenDialog({
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={handleClose}>
-			<DialogContent className="sm:max-w-[560px]">
-				<DialogHeader>
-					<DialogTitle>Generate a token</DialogTitle>
-					<DialogDescription>
-						The token acts as you. You&apos;ll see it once — store it in the
-						service that needs it.
-					</DialogDescription>
-				</DialogHeader>
-
-				<form
-					onSubmit={(e) => {
-						void handleSubmit(e);
+		<Modal
+			open={open}
+			onOpenChange={handleClose}
+			title="Generate a token"
+			description="The token acts as you. You'll see it once — store it in the service that needs it."
+			error={error}
+			busy={isLoading}
+			onSubmit={() => {
+				void handleSubmit();
+			}}
+			actions={
+				<>
+					<ModalAction
+						variant="cancel"
+						onClick={() => {
+							handleClose(false);
+						}}
+					>
+						Cancel
+					</ModalAction>
+					<ModalAction variant="primary" type="submit" disabled={isLoading || !name.trim()}>
+						{isLoading ? "Creating…" : "Create token"}
+					</ModalAction>
+				</>
+			}
+		>
+			<ModalField label="Name" htmlFor="token-name">
+				<ModalInput
+					id="token-name"
+					type="text"
+					autoFocus
+					placeholder="e.g. n8n integration"
+					value={name}
+					onChange={(e) => {
+						setName(e.target.value);
 					}}
-					className="flex flex-col gap-5"
-				>
-					{error && (
-						<div className="rounded-[18px] bg-[#FBEFED] px-3.5 py-2.5 text-[13px] font-medium text-[#B04A3A] dark:bg-[#B04A3A]/10">
-							{error}
-						</div>
-					)}
-
-					<div className="flex flex-col gap-[7px]">
-						<label
-							htmlFor="token-name"
-							className="text-[13px] font-semibold text-ink dark:text-panel-button"
-						>
-							Name
-						</label>
-						<input
-							id="token-name"
-							type="text"
-							placeholder="e.g. n8n integration"
-							value={name}
-							onChange={(e) => {
-								setName(e.target.value);
-							}}
-							required
-							className="w-full rounded-lg border border-input bg-card px-3 py-[9px] text-[13.5px] font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
-						/>
-					</div>
-
-					<DialogFooter>
-						<DialogButton
-							variant="outline"
-							onClick={() => {
-								handleClose(false);
-							}}
-						>
-							Cancel
-						</DialogButton>
-						<DialogButton type="submit" disabled={isLoading || !name.trim()}>
-							{isLoading ? "Creating…" : "Create token"}
-						</DialogButton>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+					required
+				/>
+			</ModalField>
+		</Modal>
 	);
 }

@@ -24,7 +24,7 @@ interface AgentSubagentListProps {
 	onChange?: (subagentIds: string[]) => void;
 	/** Asked before a row navigates away to the subagent's page; return false
 	 * to stay (the editor uses it to guard an unsaved draft). */
-	confirmLeave?: () => boolean;
+	confirmLeave?: () => boolean | Promise<boolean>;
 }
 
 export default function AgentSubagentList({

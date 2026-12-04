@@ -1,15 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { Modal, ModalAction, ModalList, ModalRow, ModalText } from "@/components/ui/modal";
 import type { BoundAgent } from "@/types/agents";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 
@@ -25,6 +18,11 @@ interface ResourceInUseDialogProps {
 	consequence: string;
 	/** Detach the resource from all listed agents, then delete it. */
 	onConfirm: () => Promise<void>;
+}
+
+/** "Sandbox" → "sandbox", but "MCP server" stays as written. */
+function inSentence(label: string): string {
+	return /^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
 }
 
 export default function ResourceInUseDialog({
@@ -53,8 +51,13 @@ export default function ResourceInUseDialog({
 		try {
 			await onConfirm();
 			onOpenChange(false);
-		} catch {
-			setError(`Could not delete the ${resourceLabel.toLowerCase()}. Please try again.`);
+		} catch (err) {
+			setError(
+				getApiErrorMessage(
+					err,
+					`Could not delete the ${inSentence(resourceLabel)}. Please try again.`,
+				),
+			);
 		} finally {
 			setIsDeleting(false);
 		}
@@ -62,66 +65,60 @@ export default function ResourceInUseDialog({
 
 	if (!resourceName) return null;
 
+	const count = agents.length;
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[480px]">
-				<DialogHeader>
-					<DialogTitle>{resourceLabel} in use</DialogTitle>
-					<DialogDescription>
-						&ldquo;{resourceName}&rdquo; can&apos;t be removed — it&apos;s
-						still enabled on {agents.length === 1 ? "this agent" : "these agents"}:
-					</DialogDescription>
-				</DialogHeader>
-
-				{error && (
-					<div className="rounded-[18px] bg-[#FBEFED] px-3.5 py-2.5 text-[13px] font-medium text-[#B04A3A] dark:bg-[#B04A3A]/10">
-						{error}
-					</div>
-				)}
-
-				<div className="max-h-[240px] overflow-y-auto rounded-[18px] border border-hairline dark:border-white/10 [scrollbar-width:thin]">
-					{agents.map((agent) => (
-						<div
-							key={agent.id}
-							className="flex items-center gap-2.5 border-b border-hairline px-3.5 py-2.5 last:border-b-0 dark:border-white/5"
-						>
-							<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
-							<span className="truncate text-[13.5px] font-semibold text-foreground">
-								{agent.name}
-							</span>
-						</div>
-					))}
-				</div>
-
-				<p className="text-[13px] leading-[1.55] text-subtle dark:text-panel-body">
-					Removing it will detach the {resourceLabel.toLowerCase()} from{" "}
-					{agents.length === 1 ? "this agent" : `these ${agents.length} agents`}{" "}
-					— {consequence}. Threads are unaffected.
-				</p>
-
-				<DialogFooter>
-					<DialogButton
-						variant="outline"
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			size="sm"
+			busy={isDeleting}
+			title={`${resourceLabel} in use`}
+			description={
+				<>
+					&ldquo;{resourceName}&rdquo; is still enabled on{" "}
+					{count === 1 ? "this agent" : `these ${count} agents`}.
+				</>
+			}
+			error={error}
+			actions={
+				<>
+					<ModalAction
+						variant="cancel"
+						disabled={isDeleting}
 						onClick={() => {
 							onOpenChange(false);
 						}}
 					>
 						Cancel
-					</DialogButton>
-					<button
-						type="button"
+					</ModalAction>
+					<ModalAction
+						variant="destructive"
 						disabled={isDeleting}
 						onClick={() => {
 							void handleConfirm();
 						}}
-						className="inline-flex cursor-pointer items-center justify-center rounded-full bg-[#B04A3A] px-4 py-2 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-50"
 					>
 						{isDeleting
 							? "Removing…"
-							: `Detach from ${agents.length === 1 ? "1 agent" : `${agents.length} agents`} & delete`}
-					</button>
-				</DialogFooter>
-			</DialogContent>
-		</Dialog>
+							: `Detach from ${count === 1 ? "1 agent" : `${count} agents`} and delete`}
+					</ModalAction>
+				</>
+			}
+		>
+			<ModalList>
+				{agents.map((agent) => (
+					<ModalRow
+						key={agent.id}
+						figure={<AgentAvatar color={agent.color} emoji={agent.emoji} size="sm" />}
+						title={agent.name}
+					/>
+				))}
+			</ModalList>
+			<ModalText>
+				Deleting it detaches the {inSentence(resourceLabel)} from{" "}
+				{count === 1 ? "this agent" : `these ${count} agents`} — {consequence}.
+				Threads are unaffected.
+			</ModalText>
+		</Modal>
 	);
 }

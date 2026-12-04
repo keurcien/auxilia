@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
 import { Agent } from "@/types/agents";
 import { useAgentsStore } from "@/stores/agents-store";
-import AgentDialogShell from "@/app/(protected)/agents/components/agent-dialog-shell";
-import { DialogButton } from "@/components/ui/dialog";
+import { getApiErrorMessage } from "@/lib/api/errors";
+import { AgentAvatar } from "@/components/ui/agent-avatar";
+import { Modal, ModalAction, ModalText } from "@/components/ui/modal";
 
 interface ArchivedAgentDialogProps {
 	agent: Agent;
@@ -14,6 +14,7 @@ interface ArchivedAgentDialogProps {
 	onRemoved: (agentId: string) => void;
 }
 
+/** An archived agent: restore it, or (after a second step) delete it for good. */
 export default function ArchivedAgentDialog({
 	agent,
 	onClose,
@@ -21,101 +22,98 @@ export default function ArchivedAgentDialog({
 }: ArchivedAgentDialogProps) {
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState<string | null>(null);
 	const restoreAgent = useAgentsStore((state) => state.restoreAgent);
 	const permanentlyDeleteAgent = useAgentsStore(
 		(state) => state.permanentlyDeleteAgent,
 	);
 
-	const handleRestore = async () => {
+	const run = async (action: () => Promise<void>, failure: string) => {
 		setBusy(true);
+		setError(null);
 		try {
-			await restoreAgent(agent.id);
+			await action();
 			onRemoved(agent.id);
 			onClose();
-		} catch (error) {
-			console.error("Error restoring agent:", error);
-			alert("Failed to restore agent. Please try again.");
-			setBusy(false);
-		}
-	};
-
-	const handleDelete = async () => {
-		setBusy(true);
-		try {
-			await permanentlyDeleteAgent(agent.id);
-			onRemoved(agent.id);
-			onClose();
-		} catch (error) {
-			console.error("Error deleting agent:", error);
-			alert("Failed to delete agent. Please try again.");
+		} catch (err) {
+			console.error(failure, err);
+			setError(getApiErrorMessage(err, failure));
 			setBusy(false);
 		}
 	};
 
 	return (
-		<AgentDialogShell
-			agent={agent}
-			subtitle="Archived"
-			onClose={onClose}
-			closeDisabled={busy}
-		>
-			{confirmingDelete ? (
-				<>
-					<div className="mb-5 flex items-start gap-2.5 rounded-[18px] bg-[#FBEFED] px-4 py-3 text-[13px] leading-[1.55] text-[#B04A3A] dark:bg-[#B04A3A]/10">
-						<TriangleAlert className="mt-0.5 size-4 shrink-0" />
-						<span>
-							This permanently deletes the agent, its tool connections, and
-							every chat thread that used it. This cannot be undone.
-						</span>
-					</div>
-					<div className="flex justify-end gap-2">
-						<DialogButton
-							variant="outline"
+		<Modal
+			open
+			onOpenChange={(next) => {
+				if (!next) onClose();
+			}}
+			size="sm"
+			busy={busy}
+			figure={<AgentAvatar color={agent.color} emoji={agent.emoji} size="md" />}
+			title={agent.name}
+			description="Archived"
+			error={error}
+			actions={
+				confirmingDelete ? (
+					<>
+						<ModalAction
+							variant="cancel"
 							disabled={busy}
 							onClick={() => {
 								setConfirmingDelete(false);
+								setError(null);
 							}}
 						>
-							Cancel
-						</DialogButton>
-						<DialogButton
+							Back
+						</ModalAction>
+						<ModalAction
 							variant="destructive"
 							disabled={busy}
 							onClick={() => {
-								void handleDelete();
+								void run(
+									() => permanentlyDeleteAgent(agent.id),
+									"Could not delete the agent. Please try again.",
+								);
 							}}
 						>
 							{busy ? "Deleting…" : "Delete permanently"}
-						</DialogButton>
-					</div>
-				</>
-			) : (
-				<>
-					<p className="mb-5 text-[13.5px] leading-[1.6] text-body dark:text-panel-body">
-						Restore this agent to make it available again, or delete it
-						permanently to remove it and all of its chat history.
-					</p>
-					<div className="flex justify-end gap-2">
-						<button
+						</ModalAction>
+					</>
+				) : (
+					<>
+						<ModalAction
+							variant="destructive"
 							disabled={busy}
-							className="cursor-pointer rounded-full border border-input px-[18px] py-2 text-[13px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-[#B04A3A]/10"
+							className="mr-auto"
 							onClick={() => {
 								setConfirmingDelete(true);
+								setError(null);
 							}}
 						>
-							Delete permanently
-						</button>
-						<DialogButton
+							Delete permanently…
+						</ModalAction>
+						<ModalAction
+							variant="primary"
 							disabled={busy}
 							onClick={() => {
-								void handleRestore();
+								void run(
+									() => restoreAgent(agent.id),
+									"Could not restore the agent. Please try again.",
+								);
 							}}
 						>
 							{busy ? "Restoring…" : "Restore"}
-						</DialogButton>
-					</div>
-				</>
-			)}
-		</AgentDialogShell>
+						</ModalAction>
+					</>
+				)
+			}
+		>
+			<ModalText>
+				{confirmingDelete
+					? "This deletes the agent, its tool connections and every chat thread that used it. It can't be undone."
+					: "Restore it to make it available again, or delete it with all of its chat history."}
+			</ModalText>
+		</Modal>
 	);
 }

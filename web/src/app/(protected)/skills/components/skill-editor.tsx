@@ -13,7 +13,7 @@ import {
 	Unplug,
 	X,
 } from "lucide-react";
-import ConfirmDialog from "@/components/ui/confirm-dialog";
+import ConfirmDialog, { confirmDiscard } from "@/components/ui/confirm-dialog";
 import {
 	DOCUMENT_COLUMN,
 	DocumentPage,
@@ -228,8 +228,8 @@ export default function SkillEditor({
 		}
 	};
 
-	const handleCancel = () => {
-		if (isDirty && !confirm("Discard unsaved changes?")) return;
+	const handleCancel = async () => {
+		if (isDirty && !(await confirmDiscard())) return;
 		onCancel();
 	};
 
@@ -302,7 +302,12 @@ export default function SkillEditor({
 					)}
 					{!readOnly && isDirty && skill && <RailUnsaved />}
 					{!readOnly && (
-						<RailAction disabled={isSaving} onClick={handleCancel}>
+						<RailAction
+							disabled={isSaving}
+							onClick={() => {
+								void handleCancel();
+							}}
+						>
 							<X className="size-[14px]" />
 							Cancel
 						</RailAction>

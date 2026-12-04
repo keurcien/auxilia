@@ -11,6 +11,7 @@ import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
 import * as authApi from "@/lib/api/resources/auth";
 import { useQueryParamState } from "@/hooks/use-query-param-state";
 import { useUserStore } from "@/stores/user-store";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 function formatDate(dateStr: string): string {
 	return new Date(dateStr)
@@ -132,25 +133,25 @@ export default function SettingsPage() {
 	}, [isAdmin]);
 
 	const handleDelete = async (token: PersonalAccessToken) => {
-		const confirmed = window.confirm(
-			"Are you sure you want to revoke this token? Any services using it will lose access.",
-		);
-		if (!confirmed) return;
-
-		try {
-			await authApi.deleteToken(token.id);
-			setTokens((prev) => prev.filter((t) => t.id !== token.id));
-		} catch (error: unknown) {
-			if (
-				error instanceof Object &&
-				"status" in error &&
-				error.status === 403
-			) {
-				setErrorDialogOpen(true);
-			} else {
-				console.error("Error deleting token:", error);
-			}
-		}
+		await confirmDialog({
+			title: `Revoke ${token.name}?`,
+			description: "Any service using this token loses access at once.",
+			confirmLabel: "Revoke token",
+			destructive: true,
+			errorMessage: "Could not revoke the token. Please try again.",
+			onConfirm: async () => {
+				try {
+					await authApi.deleteToken(token.id);
+				} catch (error: unknown) {
+					if (error instanceof Object && "status" in error && error.status === 403) {
+						setErrorDialogOpen(true);
+						return;
+					}
+					throw error;
+				}
+				setTokens((prev) => prev.filter((t) => t.id !== token.id));
+			},
+		});
 	};
 
 	const tokenColumns: DataTableColumn<PersonalAccessToken>[] = [

@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
-import { Plus } from "lucide-react";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { MCPServer } from "@/types/mcp-servers";
@@ -12,14 +11,10 @@ import {
 	SANDBOX_PROVIDER_ICONS,
 	SANDBOX_PROVIDER_LABELS,
 } from "@/lib/sandbox-providers";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { ModalList, ModalSectionLabel } from "@/components/ui/modal";
+import { AddDialog, AddDialogRow } from "./add-dialog";
+
+const MCP_ICON = "https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png";
 
 interface AddAgentToolDialogProps {
 	open: boolean;
@@ -36,131 +31,30 @@ interface AddAgentToolDialogProps {
 	onAddSandbox: (sandboxId: string) => void;
 }
 
-interface AvailableMCPServerCardProps {
-	server: MCPServer;
-	onAdd: (serverId: string) => void;
-}
-
-function AvailableMCPServerCard({ server, onAdd }: AvailableMCPServerCardProps) {
+function ToolIcon({ src, alt }: { src: string; alt: string }) {
 	return (
-		<div className="flex items-center gap-3 rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10">
-			<Image
-				unoptimized
-				src={
-					server.iconUrl ??
-					"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png"
-				}
-				alt={server.name}
-				width={24}
-				height={24}
-				className="shrink-0 rounded-md"
-			/>
-			<div className="min-w-0 flex-1">
-				<h3 className="truncate text-[13.5px] font-semibold text-ink dark:text-panel-button">
-					{server.name}
-				</h3>
-			</div>
-			<button
-				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
-				onClick={() => {
-					onAdd(server.id);
-				}}
-				aria-label={`Add ${server.name}`}
-			>
-				<Plus className="size-3.5" />
-			</button>
-		</div>
+		<span className="flex size-9 items-center justify-center rounded-full bg-raised shadow-pill">
+			<Image unoptimized src={src} alt={alt} width={18} height={18} className="rounded-[3px] object-contain" />
+		</span>
 	);
 }
 
-function AvailableSandboxCard({
-	sandbox,
-	onAdd,
-}: {
-	sandbox: Sandbox;
-	onAdd: (sandboxId: string) => void;
-}) {
-	return (
-		<div className="flex items-center gap-3 rounded-[18px] bg-card shadow-card px-4 py-3 transition-colors hover:bg-sidebar dark:bg-white/5 dark:hover:bg-white/10">
-			<Image
-				unoptimized
-				src={SANDBOX_PROVIDER_ICONS[sandbox.provider]}
-				alt={SANDBOX_PROVIDER_LABELS[sandbox.provider]}
-				width={24}
-				height={24}
-				className="shrink-0 rounded-md"
-			/>
-			<div className="min-w-0 flex-1">
-				<h3 className="truncate text-[13.5px] font-semibold text-ink dark:text-panel-button">
-					{sandbox.name}
-				</h3>
-				<span className="text-xs font-medium text-meta capitalize dark:text-panel-dim">
-					{SANDBOX_PROVIDER_LABELS[sandbox.provider]}
-				</span>
-			</div>
-			<button
-				className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border border-input text-label outline-none transition-colors hover:border-border-hover hover:text-ink focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:border-white/10 dark:hover:bg-white/10 dark:hover:text-panel-button"
-				onClick={() => {
-					onAdd(sandbox.id);
-				}}
-				aria-label={`Add ${sandbox.name}`}
-			>
-				<Plus className="size-3.5" />
-			</button>
-		</div>
-	);
-}
-
-function SandboxSection({
-	sandboxes,
-	attachedSandboxIds,
+export default function AddAgentToolDialog({
+	open,
 	onOpenChange,
-	onAddSandbox,
-}: {
-	sandboxes: Sandbox[];
-	attachedSandboxIds: string[];
-	onOpenChange: (open: boolean) => void;
-	onAddSandbox: (sandboxId: string) => void;
-}) {
-	// One sandbox per agent: once one is attached the section disappears.
-	if (attachedSandboxIds.length > 0 || sandboxes.length === 0) return null;
-
-	return (
-		<div>
-			<h3 className="mb-3 text-[12.5px] font-medium text-label dark:text-panel-dim">
-				Sandboxes
-			</h3>
-			<div className="content-start grid md:grid-cols-2 grid-cols-1 gap-x-2.5 gap-y-2">
-				{sandboxes.map((sandbox) => (
-					<AvailableSandboxCard
-						key={sandbox.id}
-						sandbox={sandbox}
-						onAdd={(sandboxId) => {
-							onAddSandbox(sandboxId);
-							onOpenChange(false);
-						}}
-					/>
-				))}
-			</div>
-		</div>
-	);
-}
-
-function MCPServerSection({
 	attachedServerIds,
-	onOpenChange,
+	attachedSandboxIds,
+	sandboxes,
 	onAddServer,
-}: {
-	attachedServerIds: string[];
-	onOpenChange: (open: boolean) => void;
-	onAddServer: (serverId: string) => void;
-}) {
-	const router = useRouter();
+	onAddSandbox,
+}: AddAgentToolDialogProps) {
+	const [search, setSearch] = useState("");
 	const [allServers, setAllServers] = useState<MCPServer[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [loadError, setLoadError] = useState<string | null>(null);
 
 	useEffect(() => {
+		if (!open) return;
 		mcpServersApi
 			.listMcpServers()
 			.then((servers) => {
@@ -176,16 +70,30 @@ function MCPServerSection({
 			.finally(() => {
 				setIsLoading(false);
 			});
-	}, []);
+	}, [open]);
 
 	const availableServers = useMemo(() => {
 		const enabledIds = new Set(attachedServerIds);
 		return allServers.filter((server) => !enabledIds.has(server.id));
 	}, [allServers, attachedServerIds]);
 
+	// One sandbox per agent: once one is attached the section disappears.
+	const availableSandboxes = attachedSandboxIds.length > 0 ? [] : sandboxes;
+
+	const term = search.trim().toLowerCase();
+	const servers = term
+		? availableServers.filter(
+				(s) =>
+					s.name.toLowerCase().includes(term) ||
+					(s.description?.toLowerCase().includes(term) ?? false),
+			)
+		: availableServers;
+	const sandboxRows = term
+		? availableSandboxes.filter((s) => s.name.toLowerCase().includes(term))
+		: availableSandboxes;
+
 	const handleServerAdded = (addedServerId: string) => {
 		onAddServer(addedServerId);
-
 		// Close once the last available server has been added — nothing is left to pick.
 		const wasLastAvailable =
 			availableServers.length === 1 && availableServers[0].id === addedServerId;
@@ -194,103 +102,94 @@ function MCPServerSection({
 		}
 	};
 
-	if (isLoading) {
-		return (
-			<div>
-				<h3 className="mb-3 text-[12.5px] font-medium text-label dark:text-panel-dim">
-					MCP servers
-				</h3>
-				<div className="content-start grid md:grid-cols-2 grid-cols-1 gap-x-2.5 gap-y-2">
-					{[0, 1].map((i) => (
-						<div key={i} className="h-[50px] animate-pulse rounded-[18px] border border-hairline bg-sidebar dark:border-white/10 dark:bg-white/5" />
-					))}
-				</div>
-			</div>
-		);
-	}
+	const serverEmpty = loadError ? (
+		<p className="py-3 text-sm text-destructive" role="alert">
+			{loadError} Close and reopen this dialog to try again.
+		</p>
+	) : allServers.length === 0 ? (
+		<p className="py-3 text-[13.5px] text-muted-foreground">
+			No MCP servers in the workspace yet.{" "}
+			<Link href="/mcp-servers/add" className="font-medium text-petrol hover:underline dark:text-panel-terminal">
+				Add an MCP server
+			</Link>
+		</p>
+	) : availableServers.length === 0 ? (
+		<p className="py-3 text-[13.5px] text-muted-foreground">
+			All workspace servers are already enabled for this agent.
+		</p>
+	) : null;
+
+	const nothingMatches = Boolean(term) && servers.length === 0 && sandboxRows.length === 0;
 
 	return (
-		<div>
-			<h3 className="mb-3 text-[12.5px] font-medium text-label dark:text-panel-dim animate-in fade-in duration-300">
-				MCP servers
-			</h3>
-			{loadError ? (
-				<p className="text-sm text-destructive" role="alert">
-					{loadError} Close and reopen this dialog to try again.
-				</p>
-			) : availableServers.length > 0 ? (
-				<div className="content-start grid md:grid-cols-2 grid-cols-1 gap-x-2.5 gap-y-2 animate-in fade-in duration-300">
-					{availableServers.map((server, i) => (
-						<div
-							key={server.id}
-							className="animate-in fade-in slide-in-from-bottom-3 duration-400"
-							style={{ animationDelay: `${i * 50}ms`, animationFillMode: "both" }}
-						>
-							<AvailableMCPServerCard
-								server={server}
-								onAdd={handleServerAdded}
-							/>
-						</div>
+		<AddDialog
+			open={open}
+			onOpenChange={onOpenChange}
+			title="Add tool"
+			description="Give this agent an MCP server's tools, or a sandbox to run code in."
+			searchPlaceholder="Search tools"
+			search={search}
+			onSearchChange={setSearch}
+			isEmpty={nothingMatches}
+			empty="No tool by that name."
+			grouped
+		>
+			{isLoading ? (
+				<div className="flex flex-col gap-3 pt-1" aria-hidden="true">
+					{[0, 1, 2].map((i) => (
+						<div key={i} className="h-10 animate-pulse rounded-xl bg-foreground/[0.04]" />
 					))}
 				</div>
 			) : (
-				<div className="text-center py-6 animate-in fade-in duration-300">
-					{allServers.length === 0 ? (
-						<>
-							<p className="mb-4 text-center text-[13px] text-label dark:text-panel-dim">
-								No MCP servers found. Start by adding a MCP server to your
-								workspace.
-							</p>
-							<DialogButton
-								variant="outline"
-								onClick={() => { router.push("/mcp-servers"); }}
-							>
-								Add MCP server
-							</DialogButton>
-						</>
-					) : (
-						<p className="text-[13px] text-label dark:text-panel-dim">
-							All workspace servers are already enabled for this agent.
-						</p>
+				<>
+					{(servers.length > 0 || !term) && (
+						<section>
+							<ModalSectionLabel>MCP servers</ModalSectionLabel>
+							{servers.length > 0 ? (
+								<ModalList>
+									{servers.map((server) => (
+										<AddDialogRow
+											key={server.id}
+											figure={<ToolIcon src={server.iconUrl ?? MCP_ICON} alt={server.name} />}
+											title={server.name}
+											subtitle={server.description}
+											onAdd={() => {
+												handleServerAdded(server.id);
+											}}
+										/>
+									))}
+								</ModalList>
+							) : (
+								serverEmpty
+							)}
+						</section>
 					)}
-				</div>
+					{sandboxRows.length > 0 && (
+						<section>
+							<ModalSectionLabel>Sandboxes</ModalSectionLabel>
+							<ModalList>
+								{sandboxRows.map((sandbox) => (
+									<AddDialogRow
+										key={sandbox.id}
+										figure={
+											<ToolIcon
+												src={SANDBOX_PROVIDER_ICONS[sandbox.provider]}
+												alt={SANDBOX_PROVIDER_LABELS[sandbox.provider]}
+											/>
+										}
+										title={sandbox.name}
+										subtitle={sandbox.description ?? SANDBOX_PROVIDER_LABELS[sandbox.provider]}
+										onAdd={() => {
+											onAddSandbox(sandbox.id);
+											onOpenChange(false);
+										}}
+									/>
+								))}
+							</ModalList>
+						</section>
+					)}
+				</>
 			)}
-		</div>
-	);
-}
-
-export default function AddAgentToolDialog({
-	open,
-	onOpenChange,
-	attachedServerIds,
-	attachedSandboxIds,
-	sandboxes,
-	onAddServer,
-	onAddSandbox,
-}: AddAgentToolDialogProps) {
-	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[560px]">
-				<DialogHeader>
-					<DialogTitle>Add tool</DialogTitle>
-					<DialogDescription>
-						Extend your agent&apos;s capabilities
-					</DialogDescription>
-				</DialogHeader>
-				<div className="overflow-y-auto max-h-[450px] space-y-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-					<MCPServerSection
-						attachedServerIds={attachedServerIds}
-						onOpenChange={onOpenChange}
-						onAddServer={onAddServer}
-					/>
-					<SandboxSection
-						sandboxes={sandboxes}
-						attachedSandboxIds={attachedSandboxIds}
-						onOpenChange={onOpenChange}
-						onAddSandbox={onAddSandbox}
-					/>
-				</div>
-			</DialogContent>
-		</Dialog>
+		</AddDialog>
 	);
 }

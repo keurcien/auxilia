@@ -28,6 +28,7 @@ import {
 } from "@/components/layout/subpage-header";
 import { isOfficialIcon } from "../lib/constants";
 import { useConnectionTest } from "../lib/use-connection-test";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 const AUTH_TYPE_LABELS: Record<MCPServer["authType"], string> = {
 	none: "None",
@@ -307,12 +308,13 @@ export default function MCPServerDetail({
 	// Shared by the header ⋮ menu, the edit footer, and the connected-users
 	// panel ("Reset all connections"). Returns true when the reset ran.
 	const handleReset = async (): Promise<boolean> => {
-		if (
-			!window.confirm(
-				"This will revoke all user connections to this MCP server. Users will need to re-authenticate. Continue?",
-			)
-		)
-			return false;
+		if (!(await confirmDialog({
+				title: "Reset all connections?",
+				description:
+					"Every user's connection to this MCP server is revoked. They'll need to sign in again to use it.",
+				confirmLabel: "Reset connections",
+				destructive: true,
+			}))) return false;
 		setSubmitError(null);
 		setIsResetting(true);
 		try {

@@ -27,6 +27,7 @@ import { MCPServer } from "@/types/mcp-servers";
 import { authTypeLabel } from "./auth-type-badge";
 import { ServerIconTile } from "./server-icon-tile";
 import { useConnectionTest } from "../lib/use-connection-test";
+import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 // The agents list's language: rows straight on the page, split by
 // hairlines, no card.
@@ -140,12 +141,13 @@ export default function MCPServerList({
 	};
 
 	const handleReset = async (server: MCPServer) => {
-		if (
-			!window.confirm(
-				"This will revoke all user connections to this MCP server. Users will need to re-authenticate. Continue?",
-			)
-		)
-			return;
+		if (!(await confirmDialog({
+				title: "Reset all connections?",
+				description:
+					"Every user's connection to this MCP server is revoked. They'll need to sign in again to use it.",
+				confirmLabel: "Reset connections",
+				destructive: true,
+			}))) return;
 		// A stale failure banner must not outlive the next action.
 		setActionError(null);
 		try {

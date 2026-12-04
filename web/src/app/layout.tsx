@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Figtree, Google_Sans_Flex, IBM_Plex_Mono, Rubik } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
+import { DialogHost } from "@/components/ui/confirm-dialog";
 import { AgentAvatarDefs } from "@/components/ui/agent-avatar";
 import "./globals.css";
 
@@ -59,6 +60,7 @@ export default function RootLayout({
 					<AgentAvatarDefs />
 					{children}
 					<Toaster />
+					<DialogHost />
 				</ThemeProvider>
 			</body>
 		</html>

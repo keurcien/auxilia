@@ -26,6 +26,7 @@ import { useAgentsStore } from "@/stores/agents-store";
 import { useTriggersStore } from "@/stores/triggers-store";
 import type { Agent } from "@/types/agents";
 import type { Trigger } from "@/types/triggers";
+import { confirmDialog, messageDialog } from "@/components/ui/confirm-dialog";
 
 const GRID =
 	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_128px_168px_148px_32px]";
@@ -97,12 +98,14 @@ export default function TriggerList({
 		: triggers;
 
 	const handleDelete = (id: string) => {
-		if (!confirm("Are you sure you want to delete this trigger?")) {
-			return;
-		}
-		deleteTrigger(id).catch((error: unknown) => {
-			console.error("Error deleting trigger:", error);
-			alert("Failed to delete trigger. Please try again.");
+		const trigger = triggers.find((t) => t.id === id);
+		void confirmDialog({
+			title: trigger ? `Delete ${trigger.name}?` : "Delete this trigger?",
+			description: "Its scheduled runs stop. Threads it already created stay.",
+			confirmLabel: "Delete trigger",
+			destructive: true,
+			errorMessage: "Failed to delete the trigger. Please try again.",
+			onConfirm: () => deleteTrigger(id),
 		});
 	};
 
@@ -196,7 +199,10 @@ function TriggerRow({
 	const handleRunNow = () => {
 		runTrigger(trigger).catch((error: unknown) => {
 			console.error("Error running trigger:", error);
-			alert(getApiErrorMessage(error, "Failed to run the trigger. Please try again."));
+			void messageDialog({
+				title: "Couldn't run the trigger",
+				description: getApiErrorMessage(error, "Failed to run the trigger. Please try again."),
+			});
 		});
 	};
 
@@ -204,7 +210,10 @@ function TriggerRow({
 		updateTrigger(trigger.id, { isActive: !trigger.isActive }).catch(
 			(error: unknown) => {
 				console.error("Error updating trigger:", error);
-				alert("Failed to update trigger. Please try again.");
+				void messageDialog({
+					title: trigger.isActive ? "Couldn't pause the trigger" : "Couldn't resume the trigger",
+					description: getApiErrorMessage(error, "Failed to update the trigger. Please try again."),
+				});
 			},
 		);
 	};

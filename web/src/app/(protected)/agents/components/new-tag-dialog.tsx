@@ -1,15 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-	Dialog,
-	DialogButton,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
+import { Modal, ModalAction, ModalField, ModalInput } from "@/components/ui/modal";
 import * as agentsApi from "@/lib/api/resources/agents";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { AgentTag } from "@/types/agents";
@@ -42,8 +34,7 @@ export default function NewTagDialog({
 		}
 	}, [open, tag]);
 
-	const handleSubmit = async (e: React.FormEvent) => {
-		e.preventDefault();
+	const handleSubmit = async () => {
 		const trimmed = name.trim();
 		if (!trimmed) return;
 		setError(null);
@@ -63,62 +54,44 @@ export default function NewTagDialog({
 	};
 
 	return (
-		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className="sm:max-w-[560px]">
-				<DialogHeader>
-					<DialogTitle>{isEdit ? "Edit tag" : "New tag"}</DialogTitle>
-					<DialogDescription>
-						Group agents under a section in the gallery
-					</DialogDescription>
-				</DialogHeader>
-
-				<form
-					onSubmit={(e) => {
-						void handleSubmit(e);
+		<Modal
+			open={open}
+			onOpenChange={onOpenChange}
+			title={isEdit ? "Edit tag" : "New tag"}
+			description="Group agents under a section in the gallery."
+			error={error}
+			busy={isSubmitting}
+			onSubmit={() => {
+				void handleSubmit();
+			}}
+			actions={
+				<>
+					<ModalAction
+						variant="cancel"
+						onClick={() => {
+							onOpenChange(false);
+						}}
+					>
+						Cancel
+					</ModalAction>
+					<ModalAction variant="primary" type="submit" disabled={isSubmitting || !name.trim()}>
+						{isSubmitting ? "Saving…" : isEdit ? "Save" : "Create tag"}
+					</ModalAction>
+				</>
+			}
+		>
+			<ModalField label="Name" htmlFor="tag-name">
+				<ModalInput
+					id="tag-name"
+					type="text"
+					autoFocus
+					placeholder="e.g. Productivity"
+					value={name}
+					onChange={(e) => {
+						setName(e.target.value);
 					}}
-					className="flex flex-col gap-5"
-				>
-					{error && (
-						<div className="rounded-[18px] bg-[#FBEFED] px-3.5 py-2.5 text-[13px] font-medium text-[#B04A3A] dark:bg-[#B04A3A]/10">
-							{error}
-						</div>
-					)}
-
-					<div className="flex flex-col gap-[7px]">
-						<label
-							htmlFor="tag-name"
-							className="text-[13px] font-semibold text-ink dark:text-panel-button"
-						>
-							Name
-						</label>
-						<input
-							id="tag-name"
-							type="text"
-							autoFocus
-							placeholder="e.g. Productivity"
-							value={name}
-							onChange={(e) => {
-								setName(e.target.value);
-							}}
-							className="w-full rounded-lg border border-input bg-card px-3 py-[9px] text-[13.5px] font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]"
-						/>
-					</div>
-
-					<DialogFooter>
-						<DialogButton
-							variant="outline"
-							onClick={() => {
-								onOpenChange(false);
-							}}
-						>
-							Cancel
-						</DialogButton>
-						<DialogButton type="submit" disabled={isSubmitting || !name.trim()}>
-							{isSubmitting ? "Saving…" : isEdit ? "Save" : "Create tag"}
-						</DialogButton>
-					</DialogFooter>
-				</form>
-			</DialogContent>
-		</Dialog>
+				/>
+			</ModalField>
+		</Modal>
 	);
 }

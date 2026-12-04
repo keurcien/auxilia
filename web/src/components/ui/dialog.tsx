@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { cva, type VariantProps } from "class-variance-authority";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -88,16 +87,6 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="dialog-footer"
-			className={cn("flex flex-row justify-end gap-2", className)}
-			{...props}
-		/>
-	);
-}
-
 function DialogTitle({
 	className,
 	...props
@@ -130,49 +119,10 @@ function DialogDescription({
 	);
 }
 
-const dialogButtonVariants = cva(
-	"inline-flex cursor-pointer items-center justify-center gap-2 rounded-full min-h-10 px-5 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
-	{
-		variants: {
-			variant: {
-				primary:
-					"accent-gloss transition-[filter] hover:brightness-110",
-				outline:
-					"bg-track text-ink transition-colors hover:bg-track/70 dark:text-panel-button",
-				destructive:
-					"bg-[#B04A3A] text-white transition-opacity hover:opacity-90",
-			},
-		},
-		defaultVariants: {
-			variant: "primary",
-		},
-	},
-);
-
-/** Footer action for dialogs: outline Cancel + petrol primary; destructive
- * confirms are a #B04A3A fill (spec: never a bare red text button). */
-function DialogButton({
-	className,
-	variant,
-	type = "button",
-	...props
-}: React.ComponentProps<"button"> & VariantProps<typeof dialogButtonVariants>) {
-	return (
-		<button
-			data-slot="dialog-button"
-			type={type}
-			className={cn(dialogButtonVariants({ variant }), className)}
-			{...props}
-		/>
-	);
-}
-
 export {
 	Dialog,
-	DialogButton,
 	DialogContent,
 	DialogDescription,
-	DialogFooter,
 	DialogHeader,
 	DialogTitle,
 	DialogTrigger,
