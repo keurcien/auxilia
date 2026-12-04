@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { FileText, X } from "lucide-react";
-import { CAPABILITY_LIST, CapabilityEmpty, CapabilitySection } from "./capability-section";
+import { X } from "lucide-react";
+import { SECTION_LIST, SectionEmpty, DocumentSection } from "@/components/editor/document-section";
 import { AddDialog, AddDialogRow } from "./add-dialog";
+import { SkillMark } from "@/app/(protected)/skills/components/skill-mark";
 import { SkillRequirementChip } from "@/app/(protected)/skills/components/skill-requirement-chip";
 import { useSkillsStore } from "@/stores/skills-store";
 import type { AgentSkill } from "@/types/skills";
@@ -75,7 +76,7 @@ export default function AgentSkillList({
 	}, [available, search]);
 
 	return (
-		<CapabilitySection
+		<DocumentSection
 			id="skills"
 			title="Skills"
 			action={
@@ -91,7 +92,7 @@ export default function AgentSkillList({
 		>
 
 			{enabled.length > 0 ? (
-				<div className={CAPABILITY_LIST}>
+				<div className={SECTION_LIST}>
 					{enabled.map((skill) => {
 						const scriptsInactive = skill.scriptCount > 0 && !runsCode;
 						return (
@@ -100,7 +101,7 @@ export default function AgentSkillList({
 								className="py-3"
 							>
 								<div className="flex items-center gap-3">
-									<SkillMark size="size-[26px]" />
+									<SkillMark className="size-[26px]" />
 									<div className="min-w-0 flex-1">
 										<div className="flex min-w-0 items-center gap-2">
 											<Link
@@ -161,7 +162,7 @@ export default function AgentSkillList({
 					})}
 				</div>
 			) : (
-				<CapabilityEmpty>No skills enabled</CapabilityEmpty>
+				<SectionEmpty>No skills enabled</SectionEmpty>
 			)}
 
 			{!readOnly && (
@@ -195,7 +196,7 @@ export default function AgentSkillList({
 					{candidates.map((candidate) => (
 						<AddDialogRow
 							key={candidate.id}
-							figure={<SkillMark size="size-9" />}
+							figure={<SkillMark className="size-9" />}
 							title={candidate.name}
 							meta={<SkillRequirementChip scriptCount={candidate.scriptCount} />}
 							subtitle={candidate.description}
@@ -214,18 +215,7 @@ export default function AgentSkillList({
 					))}
 				</AddDialog>
 			)}
-		</CapabilitySection>
+		</DocumentSection>
 	);
 }
 
-/** A skill's figure: a page on a petrol disc. */
-function SkillMark({ size }: { size: string }) {
-	return (
-		<span
-			aria-hidden="true"
-			className={`flex ${size} shrink-0 items-center justify-center rounded-full border border-input bg-petrol-tint text-petrol dark:border-white/10 dark:bg-white/10`}
-		>
-			<FileText className="size-3.5" />
-		</span>
-	);
-}

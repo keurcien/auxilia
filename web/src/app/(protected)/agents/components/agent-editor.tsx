@@ -6,11 +6,8 @@ import {
 	useRef,
 	useEffect,
 	useLayoutEffect,
-	type KeyboardEvent,
 	type RefObject,
-	type MouseEvent as ReactMouseEvent,
 } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
 import {
@@ -35,8 +32,16 @@ import AgentSharingSection, {
 	type AgentSharingHandle,
 } from "./agent-sharing-section";
 import AgentLangfusePanel from "./agent-langfuse-panel";
-import { AgentSectionNav, type EditorSection } from "./agent-section-nav";
-import { MessageResponse } from "@/components/ai-elements/message";
+import { SectionNav, type EditorSection } from "@/components/editor/section-nav";
+import {
+	DOCUMENT_COLUMN,
+	DocumentPage,
+	RailAction,
+	RailUnsaved,
+} from "@/components/editor/document-page";
+import { DocumentIdentity } from "@/components/editor/document-identity";
+import { DocumentSection, SECTION_ACTION } from "@/components/editor/document-section";
+import { MarkdownField } from "@/components/editor/markdown-field";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import * as langfuseApi from "@/lib/api/resources/langfuse";
 import { toast } from "sonner";
@@ -58,78 +63,6 @@ import {
 	isFormDirty,
 	toPayload,
 } from "../lib/agent-form";
-
-// Header actions: white pills on the glass, one petrol primary.
-// Header actions are text, not buttons: no fill, no border, an underline on
-// hover — the same treatment as the pages' "New …" actions. The primary one
-// (Test in chat, Save) is told apart by colour alone.
-const HEADER_ACTION =
-	"inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md text-sm underline-offset-[5px] transition-opacity hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 active:opacity-70 disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline";
-const SECONDARY_ACTION = cn(HEADER_ACTION, "font-medium text-foreground");
-const PRIMARY_ACTION = cn(
-	HEADER_ACTION,
-	"font-semibold text-petrol dark:text-panel-terminal",
-);
-
-// Edit mode keeps the read view's type and place: the name and description
-// stay where they read, tint on hover with a pencil, and take a soft field
-// on focus. Negative margins cancel the padding the tint needs, so the text
-// itself never moves.
-const INLINE_FIELD =
-	"group/field relative -mx-4 -my-1 inline-flex max-w-[calc(100%+2rem)] cursor-text items-center self-start rounded-md px-4 py-1 transition-colors hover:bg-foreground/[0.04] focus-within:bg-foreground/[0.04] dark:hover:bg-white/[0.05] dark:focus-within:bg-white/[0.05]";
-// Hugs its text so the pencil sits beside the words; full width where the
-// browser can't size a field to its content.
-const INLINE_INPUT =
-	"field-sizing-content min-w-[8ch] max-w-full bg-transparent p-0 outline-none placeholder:text-muted-foreground/70 supports-[not_(field-sizing:content)]:w-full";
-// Outside the field, so the tint keeps equal room on both sides of the text.
-const INLINE_PENCIL =
-	"pointer-events-none absolute left-full top-1/2 ml-2 size-3.5 -translate-y-1/2 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/field:opacity-100 group-focus-within/field:opacity-0!";
-
-const blurOnEnterOrEscape = (e: KeyboardEvent<HTMLInputElement>) => {
-	if (e.key === "Enter" || e.key === "Escape") e.currentTarget.blur();
-};
-
-/**
- * Where a click on the rendered instructions lands in the raw markdown, so
- * the textarea opens with the caret under the pointer. Maps the clicked text
- * node back into the source (rendered text mostly appears verbatim there);
- * null when it can't, and the caller falls back to the start.
- */
-function caretInSource(x: number, y: number, source: string): number | null {
-	let node: Node | null = null;
-	let offset = 0;
-	if ("caretPositionFromPoint" in document) {
-		const pos = document.caretPositionFromPoint(x, y);
-		node = pos?.offsetNode ?? null;
-		offset = pos?.offset ?? 0;
-	} else if ("caretRangeFromPoint" in document) {
-		const range = (document as Document).caretRangeFromPoint(x, y);
-		node = range?.startContainer ?? null;
-		offset = range?.startOffset ?? 0;
-	}
-	if (node?.nodeType !== Node.TEXT_NODE) return null;
-	const text = node.textContent ?? "";
-	const at = source.indexOf(text);
-	if (at !== -1) return at + offset;
-	// The node was reshaped (inline code, escapes): match the words before the caret.
-	const before = text.slice(Math.max(0, offset - 40), offset);
-	const near = before ? source.indexOf(before) : -1;
-	return near === -1 ? null : near + before.length;
-}
-
-/**
- * How far a glyph's ink starts to the right of its box, in px. Large type
- * carries a visible side bearing (a 44px "D" starts ~4px in, an 18px "A"
- * ~0px), so a title and the line above it look misaligned at the same x.
- */
-function inkInset(char: string, el: HTMLElement): number {
-	if (!char) return 0;
-	const ctx = document.createElement("canvas").getContext("2d");
-	if (!ctx) return 0;
-	const cs = getComputedStyle(el);
-	ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-	return -ctx.measureText(char).actualBoundingBoxLeft;
-}
 
 const slugify = (name: string) =>
 	name.trim().toLowerCase().replace(/\s+/g, "-") || "…";
@@ -263,20 +196,8 @@ export default function AgentEditor({
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [showEmojiPicker, setShowEmojiPicker] = useState(false);
-	// Optical alignment: the title's first letter is pulled left by the
-	// difference between its side bearing and the description's, so their
-	// ink lines up. Measured per letter (an "A" title needs none).
-	// Applied as a translate, not a margin: a margin would take the width
-	// from the name field and clip its last letter.
+	// Watched by the page's rail: it takes the name once the title scrolls away.
 	const titleRef = useRef<HTMLElement | null>(null);
-	const descriptionRef = useRef<HTMLElement | null>(null);
-	const [titleNudge, setTitleNudge] = useState(0);
-	// Edit mode shows the instructions rendered, as in read mode, until they
-	// are clicked; the create page starts on the textarea (nothing to read).
-	const [editingInstructions, setEditingInstructions] = useState(!agent);
-	const instructionsRef = useRef<HTMLTextAreaElement>(null);
-	// Caret index for the textarea about to open; null = from the keyboard.
-	const pendingCaret = useRef<number | null>(null);
 	// The "Add tool" dialog is controlled here so the Skills section can
 	// open it ("Turn on code execution") on a skill whose scripts need one.
 	const [addToolOpen, setAddToolOpen] = useState(false);
@@ -328,29 +249,12 @@ export default function AgentEditor({
 	const isDirtyRef = useRef(isDirty);
 	const scrollRef = useRef<HTMLDivElement>(null);
 	isDirtyRef.current = isDirty;
-	// The action rail docks into a glass pill once the page leaves the top,
-	// and takes the agent's name once the title has scrolled under it.
-	const railRef = useRef<HTMLDivElement>(null);
-	const [railDocked, setRailDocked] = useState(false);
-	const [railShowsName, setRailShowsName] = useState(false);
+	// Where the reader is, kept for the next mode switch.
 	useEffect(() => {
 		const root = scrollRef.current;
-		if (!root) return;
+		if (!root || !scrollAnchor) return;
 		const update = () => {
-			setRailDocked(root.scrollTop > 4);
-			if (scrollAnchor) scrollAnchor.current = readScrollAnchor(root, sections);
-			const title = titleRef.current;
-			const rail = railRef.current;
-			setRailShowsName(
-				Boolean(
-					title &&
-						rail &&
-						// Once the title has all but left the page, not while it still
-						// shares the rail's line: the name hands over, never repeats.
-						title.getBoundingClientRect().bottom <
-							rail.getBoundingClientRect().top,
-				),
-			);
+			scrollAnchor.current = readScrollAnchor(root, sections);
 		};
 		update();
 		root.addEventListener("scroll", update, { passive: true });
@@ -442,48 +346,6 @@ export default function AgentEditor({
 		};
 	}, [isDirty]);
 
-	// Open the textarea where the reader clicked, without scrolling the page:
-	// the text under the pointer stays under the pointer.
-	useEffect(() => {
-		if (!editingInstructions || !agent) return;
-		const el = instructionsRef.current;
-		if (!el) return;
-		const caret = pendingCaret.current;
-		pendingCaret.current = null;
-		el.focus({ preventScroll: caret !== null });
-		const at = caret ?? 0;
-		el.setSelectionRange(at, at);
-	}, [editingInstructions, agent]);
-
-	const openInstructionsAt = (event: ReactMouseEvent<HTMLDivElement>) => {
-		// Links in the instructions stay links.
-		if ((event.target as HTMLElement).closest("a")) return;
-		pendingCaret.current = caretInSource(
-			event.clientX,
-			event.clientY,
-			form.instructions,
-		);
-		setEditingInstructions(true);
-	};
-
-	const titleChar = form.name.trim().charAt(0);
-	const descriptionChar = form.description.trim().charAt(0);
-	useEffect(() => {
-		let cancelled = false;
-		// Measure once the web font is in, or the fallback's metrics leak in.
-		void document.fonts.ready.then(() => {
-			const title = titleRef.current;
-			if (cancelled || !title) return;
-			const description = descriptionRef.current;
-			const nudge =
-				inkInset(titleChar, title) -
-				(description ? inkInset(descriptionChar, description) : 0);
-			setTitleNudge(Math.max(0, Math.round(nudge * 10) / 10));
-		});
-		return () => {
-			cancelled = true;
-		};
-	}, [titleChar, descriptionChar, readOnly]);
 
 	const handleEmojiClick = (emojiData: EmojiClickData) => {
 		setField("emoji", emojiData.emoji);
@@ -561,279 +423,174 @@ export default function AgentEditor({
 		}
 	};
 
-	return (
-		<div
-			ref={scrollRef}
-			className={`@container flex h-full min-w-0 flex-1 flex-col gap-6 overflow-y-auto px-4 pt-5 pb-9 sm:px-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${animateIn ? "animate-in fade-in duration-300" : ""}`}>
-			{/* Action rail. A zero-height sticky row, so at rest the actions sit
-			    on the breadcrumb's line exactly where a header would put them.
-			    Once the page scrolls they dock into a glass pill pinned to the
-			    panel's top edge; when the title passes beneath, the agent's
-			    name slides in ahead of them. */}
-			<div className="pointer-events-none sticky top-0 z-20 -mb-6 flex h-0 shrink-0 justify-end">
-				<div
-					ref={railRef}
-					data-docked={railDocked}
-					className="pointer-events-auto -mt-2 -mr-6 flex h-[52px] items-center rounded-[20px] border border-transparent px-6 transition-[background,border-color,box-shadow,backdrop-filter] duration-300 ease-out data-[docked=true]:glass-rail"
-				>
-					<div
-						aria-hidden={!railShowsName}
-						data-show={railShowsName}
-						className="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] data-[show=true]:grid-cols-[1fr] data-[show=true]:opacity-100"
-					>
-						<div className="min-w-0 overflow-hidden">
+	const figure = (
+		<>
+			<button
+				type="button"
+				disabled={readOnly}
+				title={readOnly ? undefined : "Change look"}
+				aria-label="Change look"
+				onClick={() => {
+					setShowEmojiPicker(!showEmojiPicker);
+				}}
+				className="block cursor-pointer rounded-3xl transition-transform hover:scale-[1.03] disabled:cursor-default disabled:hover:scale-100"
+			>
+				<AgentAvatar color={form.color} emoji={form.emoji} size="hero" motion />
+			</button>
+			{!readOnly && (
+				<span className="pointer-events-none absolute bottom-0 right-1 flex size-8 items-center justify-center rounded-full bg-raised shadow-pill">
+					<Pencil className="size-3.5 text-foreground" />
+				</span>
+			)}
+			{showEmojiPicker && (
+				<div ref={emojiPickerRef} className="absolute left-0 top-full z-50 mt-2">
+					<EmojiPicker
+						onEmojiClick={handleEmojiClick}
+						theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
+						skinTonesDisabled
+						previewConfig={{ showPreview: false }}
+					/>
+					<div className="flex items-center justify-center gap-2 rounded-b-lg bg-card px-3 py-2.5 shadow-card">
+						{AGENT_COLORS.map((c) => (
 							<button
+								key={c}
 								type="button"
-								tabIndex={railShowsName ? 0 : -1}
-								title="Back to top"
+								aria-label={`Colour ${c}`}
 								onClick={() => {
-									const reduce = window.matchMedia(
-										"(prefers-reduced-motion: reduce)",
-									).matches;
-									scrollRef.current?.scrollTo({
-										top: 0,
-										behavior: reduce ? "auto" : "smooth",
-									});
+									setField("color", c);
 								}}
-								className="mr-5 flex cursor-pointer items-center gap-2 whitespace-nowrap border-r border-hover pr-5 dark:border-white/10"
-							>
-								<AgentAvatar color={form.color} emoji={form.emoji} size="2xs" />
-								<span className="max-w-[240px] truncate text-sm font-medium text-foreground">
-									{form.name}
-								</span>
-							</button>
-						</div>
-					</div>
-					<div className="flex shrink-0 items-center gap-x-6">
-							{/* Reading: archive, history, Edit, Test in chat. Editing: Cancel and Save where
-							    Edit was, and nothing else — the rest returns once you finish. */}
-							{readOnly && agent && canManageAgent && (
-								<>
-									<button
-										type="button"
-										onClick={() => {
-											void handleArchive();
-										}}
-										className={SECONDARY_ACTION}
-									>
-										<ArchiveIcon className="size-[14px]" />
-										Archive
-									</button>
-									<button
-										type="button"
-										onClick={() => {
-											router.push(`/agents/${agent.id}/threads`);
-										}}
-										className={SECONDARY_ACTION}
-									>
-										<History className="size-[14px]" />
-										History
-									</button>
-								</>
-							)}
-							{readOnly && onEdit && (
-								<button type="button" onClick={onEdit} className={SECONDARY_ACTION}>
-									<Pencil className="size-[14px]" />
-									Edit
-								</button>
-							)}
-							{readOnly && agent && (
-								<button
-									type="button"
-									title="Opens the real chat with the saved configuration"
-									onClick={() => {
-										router.push(`/agents/${agent.id}/chat`);
-									}}
-									className={PRIMARY_ACTION}
-								>
-									<Play className="size-[13px]" fill="currentColor" />
-									Test in chat
-								</button>
-							)}
-							{!readOnly && isDirty && agent && (
-								<span className="text-[13px] font-medium text-warning">
-									Unsaved
-								</span>
-							)}
-							{!readOnly && (
-								<button
-									type="button"
-									disabled={isSaving}
-									onClick={handleDiscard}
-									className={SECONDARY_ACTION}
-								>
-									<X className="size-[14px]" />
-									Cancel
-								</button>
-							)}
-							{!readOnly && (
-								<button
-									type="button"
-									disabled={isSaving || !canSave || Boolean(agent && !isDirty)}
-									onClick={() => {
-										void handleSave();
-									}}
-									className={PRIMARY_ACTION}
-								>
-									<Check className="size-[14px]" />
-									{isSaving ? "Saving…" : agent ? "Save" : "Create agent"}
-								</button>
-							)}
+								style={{ backgroundColor: c }}
+								className={`size-7 cursor-pointer rounded-full transition-transform hover:scale-110 ${
+									form.color === c ? "ring-2 ring-meta ring-offset-2" : ""
+								}`}
+							/>
+						))}
 					</div>
 				</div>
-			</div>
+			)}
+		</>
+	);
 
-			{/* Breadcrumb: stays in the page and scrolls away with it. */}
-			<header className="flex min-h-9 shrink-0 items-center pl-12 md:pl-0">
-				<span className="min-w-0 truncate tabular-nums text-[13px] text-muted-foreground">
-					<Link href="/agents" className="transition-colors hover:text-petrol">
-						agents
-					</Link>{" "}
-					/{" "}
-					<span className="font-medium text-foreground">
-						{slugify(form.name)}
-					</span>
-				</span>
-			</header>
-
+	return (
+		<DocumentPage
+			scrollRef={scrollRef}
+			titleRef={titleRef}
+			animateIn={animateIn}
+			parent={{ label: "agents", href: "/agents" }}
+			current={slugify(form.name)}
+			identity={
+				<>
+					<AgentAvatar color={form.color} emoji={form.emoji} size="2xs" />
+					<span>{form.name}</span>
+				</>
+			}
+			actions={
+				<>
+					{/* Reading: archive, history, Edit, Test in chat. Editing: Cancel and Save where
+					    Edit was, and nothing else — the rest returns once you finish. */}
+					{readOnly && agent && canManageAgent && (
+						<>
+							<RailAction
+								onClick={() => {
+									void handleArchive();
+								}}
+							>
+								<ArchiveIcon className="size-[14px]" />
+								Archive
+							</RailAction>
+							<RailAction
+								onClick={() => {
+									router.push(`/agents/${agent.id}/threads`);
+								}}
+							>
+								<History className="size-[14px]" />
+								History
+							</RailAction>
+						</>
+					)}
+					{readOnly && onEdit && (
+						<RailAction onClick={onEdit}>
+							<Pencil className="size-[14px]" />
+							Edit
+						</RailAction>
+					)}
+					{readOnly && agent && (
+						<RailAction
+							primary
+							title="Opens the real chat with the saved configuration"
+							onClick={() => {
+								router.push(`/agents/${agent.id}/chat`);
+							}}
+						>
+							<Play className="size-[13px]" fill="currentColor" />
+							Test in chat
+						</RailAction>
+					)}
+					{!readOnly && isDirty && agent && <RailUnsaved />}
+					{!readOnly && (
+						<RailAction disabled={isSaving} onClick={handleDiscard}>
+							<X className="size-[14px]" />
+							Cancel
+						</RailAction>
+					)}
+					{!readOnly && (
+						<RailAction
+							primary
+							disabled={isSaving || !canSave || Boolean(agent && !isDirty)}
+							onClick={() => {
+								void handleSave();
+							}}
+						>
+							<Check className="size-[14px]" />
+							{isSaving ? "Saving…" : agent ? "Save" : "Create agent"}
+						</RailAction>
+					)}
+				</>
+			}
+		>
 			{error && (
-				<div className="mx-auto w-full max-w-3xl shrink-0 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13.5px] text-destructive">
+				<div className={cn(DOCUMENT_COLUMN, "shrink-0 rounded-[18px] bg-destructive/10 px-4 py-3 text-[13.5px] text-destructive")}>
 					{error}
 				</div>
 			)}
 
-			{/* Identity: the agent's figure beside its description and name.
-			    Identity and configuration share one centred column, a page you
-			    read top to bottom; the action bar above stays full width. */}
-			<div className="mx-auto flex w-full max-w-3xl shrink-0 flex-wrap items-center gap-6">
-				<div className="relative shrink-0">
-					<button
-						type="button"
-						disabled={readOnly}
-						title={readOnly ? undefined : "Change look"}
-						aria-label="Change look"
-						onClick={() => {
-							setShowEmojiPicker(!showEmojiPicker);
-						}}
-						className="block cursor-pointer rounded-3xl transition-transform hover:scale-[1.03] disabled:cursor-default disabled:hover:scale-100"
-					>
-						<AgentAvatar
-							color={form.color}
-							emoji={form.emoji}
-							size="hero"
-							motion
-						/>
-					</button>
-					{!readOnly && (
-						<span className="pointer-events-none absolute bottom-0 right-1 flex size-8 items-center justify-center rounded-full bg-raised shadow-pill">
-							<Pencil className="size-3.5 text-foreground" />
-						</span>
-					)}
-					{showEmojiPicker && (
-						<div
-							ref={emojiPickerRef}
-							className="absolute left-0 top-full z-50 mt-2"
-						>
-							<EmojiPicker
-								onEmojiClick={handleEmojiClick}
-								theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
-								skinTonesDisabled
-								previewConfig={{ showPreview: false }}
-							/>
-							<div className="flex items-center justify-center gap-2 rounded-b-lg bg-card px-3 py-2.5 shadow-card">
-								{AGENT_COLORS.map((c) => (
-									<button
-										key={c}
-										type="button"
-										aria-label={`Colour ${c}`}
-										onClick={() => {
-											setField("color", c);
-										}}
-										style={{ backgroundColor: c }}
-										className={`size-7 cursor-pointer rounded-full transition-transform hover:scale-110 ${
-											form.color === c ? "ring-2 ring-meta ring-offset-2" : ""
-										}`}
-									/>
-								))}
-							</div>
-						</div>
-					)}
-				</div>
-				{readOnly ? (
-					// Most viewers never edit — the identity reads as plain text,
-					// no input chrome.
-					<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
-						{form.description && (
-							<p
-								ref={(el) => {
-									descriptionRef.current = el;
-								}}
-								className="text-lg leading-6 text-muted-foreground text-pretty"
-							>
-								{form.description}
-							</p>
-						)}
-						<h1
-							ref={(el) => {
-								titleRef.current = el;
-							}}
-							style={{ translate: `${-titleNudge}px 0` }}
-							className="font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground text-balance"
-						>
-							{form.name}
-						</h1>
-						{/* Read mode: the tag as plain text on its chip; edit mode makes it a picker. */}
+			{/* Identity and configuration share one centred column, a page you
+			    read top to bottom; the action rail above stays full width. */}
+			<div className={DOCUMENT_COLUMN}>
+				<DocumentIdentity
+					figure={figure}
+					name={form.name}
+					description={form.description}
+					titleRef={titleRef}
+					onNameChange={
+						readOnly
+							? undefined
+							: (name) => {
+									setField("name", name);
+								}
+					}
+					onDescriptionChange={
+						readOnly
+							? undefined
+							: (description) => {
+									setField("description", description);
+								}
+					}
+					nameLabel="Agent name"
+					namePlaceholder="Agent name"
+					descriptionPlaceholder="Describe what this agent does"
+					nameInputProps={{ maxLength: 255 }}
+					descriptionInputProps={{ maxLength: 255 }}
+				>
+					{readOnly ? (
+						// Read mode: the tag as plain text on its chip; edit mode makes it a picker.
 						<TagChip
 							size="md"
 							className={cn("self-start", !agent?.tag && "text-muted-foreground")}
 						>
 							{agent?.tag?.name ?? "No tag"}
 						</TagChip>
-					</div>
-				) : (
-					// Same type, size and place as the read view above.
-					<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
-						<label className={INLINE_FIELD}>
-							<input
-								type="text"
-								maxLength={255}
-								value={form.description}
-								onChange={(e) => {
-									setField("description", e.target.value);
-								}}
-								onKeyDown={blurOnEnterOrEscape}
-								aria-label="Description"
-								ref={(el) => {
-									descriptionRef.current = el;
-								}}
-								placeholder="Describe what this agent does"
-								className={cn(INLINE_INPUT, "h-6 text-lg leading-6 text-muted-foreground")}
-							/>
-							<Pencil aria-hidden="true" className={INLINE_PENCIL} />
-						</label>
-						{/* The title's tint gets room in proportion to its size. */}
-						<label className={INLINE_FIELD}>
-							<input
-								type="text"
-								maxLength={255}
-								value={form.name}
-								onChange={(e) => {
-									setField("name", e.target.value);
-								}}
-								onKeyDown={blurOnEnterOrEscape}
-								aria-label="Agent name"
-								ref={(el) => {
-									titleRef.current = el;
-								}}
-								style={{ translate: `${-titleNudge}px 0` }}
-								placeholder="Agent name"
-								className={cn(
-									INLINE_INPUT,
-									"h-12 font-display text-[44px] font-medium leading-[48px] tracking-[-0.035em] text-foreground",
-								)}
-							/>
-							<Pencil aria-hidden="true" className={cn(INLINE_PENCIL, "size-4")} />
-						</label>
+					) : (
 						<button
 							type="button"
 							onClick={() => {
@@ -850,28 +607,30 @@ export default function AgentEditor({
 							{draftTag?.name ?? "No tag"}
 							<ChevronDown className="size-3.5 text-muted-foreground" />
 						</button>
-					</div>
-				)}
+					)}
+				</DocumentIdentity>
 			</div>
 
 			{/* The agent's configuration — everything Edit and Save act on —
 			    as one vertical flow: instructions, then what it can use. */}
-			<div className="relative mx-auto flex w-full max-w-3xl shrink-0 flex-col gap-10">
+			<div className={cn(DOCUMENT_COLUMN, "relative flex shrink-0 flex-col gap-10")}>
 				{/* Long instructions push the rest out of view: a table of
 				    contents in the left margin, when there is room for one. */}
 				<div className="absolute inset-y-0 right-full mr-12 hidden w-32 @6xl:block">
-					<AgentSectionNav sections={sections} scrollRef={scrollRef} />
+					<SectionNav sections={sections} scrollRef={scrollRef} />
 				</div>
-				<main id="instructions" className="flex min-w-0 scroll-mt-20 flex-col gap-2.5">
-					<div className="flex min-h-8 items-center justify-between gap-3">
-						<h2 className="text-sm font-semibold text-foreground">Instructions</h2>
-						{showVersions && (
+				<DocumentSection
+					as="main"
+					id="instructions"
+					title="Instructions"
+					aside={
+						showVersions && (
 							<button
 								type="button"
 								onClick={() => {
 									setVersionsOpen(true);
 								}}
-								className="-mr-2 flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold text-petrol transition-colors hover:bg-petrol-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 dark:text-panel-terminal dark:hover:bg-white/10"
+								className={cn(SECTION_ACTION, "gap-1.5")}
 							>
 								<History className="size-3.5" />
 								Versions
@@ -883,60 +642,23 @@ export default function AgentEditor({
 									/>
 								)}
 							</button>
-						)}
-					</div>
-					{readOnly ? (
-						form.instructions ? (
-							<MessageResponse className="text-[15px] leading-[1.65] text-foreground">
-								{form.instructions}
-							</MessageResponse>
-						) : (
-							<p className="text-[13px] text-muted-foreground">No instructions yet.</p>
 						)
-					) : editingInstructions || !form.instructions ? (
-						<textarea
-							ref={instructionsRef}
-							value={form.instructions}
-							onChange={(e) => {
-								setField("instructions", e.target.value);
-							}}
-							onBlur={() => {
-								if (agent && form.instructions.trim()) {
-									setEditingInstructions(false);
-								}
-							}}
-							onKeyDown={(e) => {
-								if (e.key === "Escape") e.currentTarget.blur();
-							}}
-							aria-label="Instructions"
-							placeholder="Enter instructions for your agent…"
-							// The rendered text's metrics and place: opening it only adds
-							// the tint and a caret. Grows with the text (no inner scroll).
-							className="-mx-4 -my-3 block field-sizing-content min-h-[200px] w-[calc(100%+2rem)] resize-none rounded-md bg-foreground/[0.035] px-4 py-3 text-[15px] leading-[1.65] text-foreground outline-none placeholder:text-muted-foreground dark:bg-white/[0.04] [scrollbar-width:thin]"
-						/>
-					) : (
-						// Reads exactly like read mode; a hover tint says it's
-						// editable, a click opens the textarea with the caret where
-						// the pointer was.
-						// Keyboard path: Tab to it, Enter opens the textarea.
-						<div
-							role="button"
-							tabIndex={0}
-							aria-label="Edit instructions"
-							onClick={openInstructionsAt}
-							onKeyDown={(e) => {
-								if (e.key === "Enter" || e.key === " ") {
-									e.preventDefault();
-									setEditingInstructions(true);
-								}
-							}}
-							className="-mx-4 -my-3 cursor-text outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 rounded-md px-4 py-3 transition-colors hover:bg-foreground/[0.035] dark:hover:bg-white/[0.04]"
-						>
-							<MessageResponse className="text-[15px] leading-[1.65] text-foreground">
-								{form.instructions}
-							</MessageResponse>
-						</div>
-					)}
+					}
+				>
+					<MarkdownField
+						value={form.instructions}
+						onChange={
+							readOnly
+								? undefined
+								: (instructions) => {
+										setField("instructions", instructions);
+									}
+						}
+						startOpen={!agent}
+						ariaLabel="Instructions"
+						placeholder="Enter instructions for your agent…"
+						emptyText="No instructions yet."
+					/>
 					{showLangfuseHint && (
 						<p className="text-[13px] text-muted-foreground">
 							These instructions have diverged from the Langfuse production
@@ -952,7 +674,7 @@ export default function AgentEditor({
 							</button>
 						</p>
 					)}
-				</main>
+				</DocumentSection>
 
 				{/* What the agent can use. */}
 				<aside
@@ -1076,6 +798,6 @@ export default function AgentEditor({
 					</DialogContent>
 				</Dialog>
 			)}
-		</div>
+		</DocumentPage>
 	);
 }

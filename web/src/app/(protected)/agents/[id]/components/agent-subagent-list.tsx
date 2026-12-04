@@ -11,7 +11,7 @@ import {
 	useOpenAgentEditor,
 } from "@/hooks/use-open-agent-editor";
 import AddAgentSubagentDialog from "./add-agent-subagent-dialog";
-import { CAPABILITY_LIST, CapabilityEmpty, CapabilitySection } from "./capability-section";
+import { SECTION_LIST, SectionEmpty, DocumentSection } from "@/components/editor/document-section";
 
 interface AgentSubagentListProps {
 	agentId: string;
@@ -79,19 +79,19 @@ export default function AgentSubagentList({
 
 	if (isSubagent) {
 		return (
-			<CapabilitySection id="subagents" title="Subagents">
+			<DocumentSection id="subagents" title="Subagents">
 				<div className="flex items-start gap-2.5">
 					<Info className="mt-px size-4 shrink-0 text-muted-foreground" />
 					<p className="text-[13px] text-muted-foreground">
 						This agent is already used as a subagent, it cannot have subagents.
 					</p>
 				</div>
-			</CapabilitySection>
+			</DocumentSection>
 		);
 	}
 
 	return (
-		<CapabilitySection
+		<DocumentSection
 			id="subagents"
 			title="Subagents"
 			action={
@@ -106,7 +106,7 @@ export default function AgentSubagentList({
 			}
 		>
 			{subagents.length > 0 ? (
-				<div className={CAPABILITY_LIST}>
+				<div className={SECTION_LIST}>
 					{subagents.map((sub) => (
 						// The row itself is inert; the link and the remove control
 						// are siblings so neither nests inside the other. The link
@@ -161,7 +161,7 @@ export default function AgentSubagentList({
 					))}
 				</div>
 			) : (
-				<CapabilityEmpty>No subagents configured</CapabilityEmpty>
+				<SectionEmpty>No subagents configured</SectionEmpty>
 			)}
 
 			{!readOnly && (
@@ -180,6 +180,6 @@ export default function AgentSubagentList({
 				title="No access"
 				message={AGENT_EDITOR_FORBIDDEN_MESSAGE}
 			/>
-		</CapabilitySection>
+		</DocumentSection>
 	);
 }

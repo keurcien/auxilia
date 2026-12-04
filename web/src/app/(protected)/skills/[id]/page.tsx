@@ -22,7 +22,14 @@ export default function SkillPage() {
 	const error = failed?.id === id ? failed.message : null;
 	// `?edit=1` (the library's row menu) opens straight in edit mode; a
 	// viewer who can't edit falls back to read mode below.
-	const [editing, setEditing] = useState(searchParams.get("edit") === "1");
+	const [editing, setEditingState] = useState(searchParams.get("edit") === "1");
+	// The editor remounts on every mode switch (a fresh draft snapshot); the
+	// page is already on screen then, so the entrance fade is not replayed.
+	const [switched, setSwitched] = useState(false);
+	const setEditing = (next: boolean) => {
+		setSwitched(true);
+		setEditingState(next);
+	};
 
 	useEffect(() => {
 		let current = true;
@@ -64,6 +71,7 @@ export default function SkillPage() {
 			key={`${skill.id}:${skill.revision}:${canEdit ? "edit" : "read"}`}
 			skill={skill}
 			readOnly={!canEdit}
+			animateIn={!switched}
 			onEdit={
 				skill.canEdit
 					? () => {

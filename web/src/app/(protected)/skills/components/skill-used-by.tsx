@@ -3,43 +3,49 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
+import {
+	DocumentSection,
+	SECTION_LIST,
+	SectionEmpty,
+} from "@/components/editor/document-section";
 import type { BoundAgent } from "@/types/agents";
 
 /**
- * The agents a skill is enabled on, as a right-panel block of the skill
- * page. Each row opens the agent — where the skill is disabled, and where
- * code execution is turned on if its scripts need it.
+ * The agents a skill is enabled on, as a section of the skill page. Each
+ * row opens the agent — where the skill is disabled, and where code
+ * execution is turned on if its scripts need it.
  */
-export default function SkillUsedBy({ agents }: { agents: BoundAgent[] }) {
+export default function SkillUsedBy({
+	id,
+	agents,
+}: {
+	/** Anchor for the page's section nav. */
+	id?: string;
+	agents: BoundAgent[];
+}) {
 	return (
-		<div className="mt-8 flex flex-col">
-			<div className="mb-3 flex min-h-[24px] shrink-0 items-center justify-between">
-				<span className="text-[12.5px] font-medium text-label dark:text-muted-foreground">
-					Used by{" "}
-					<span className="tracking-normal text-meta dark:text-panel-dim">{agents.length}</span>
-				</span>
-			</div>
+		<DocumentSection id={id} title="Used by" count={agents.length}>
 			{agents.length === 0 ? (
-				<div className="rounded-[18px] border border-dashed border-input px-4 py-6 text-center text-[13px] text-meta dark:text-panel-dim">
+				<SectionEmpty>
 					Not enabled on any agent yet. Add it from an agent&apos;s Skills section.
-				</div>
+				</SectionEmpty>
 			) : (
-				<div className="overflow-hidden rounded-[18px] bg-card shadow-card">
+				<div className={SECTION_LIST}>
 					{agents.map((agent) => (
 						<Link
 							key={agent.id}
 							href={`/agents/${agent.id}`}
-							className="flex items-center gap-3 border-b border-hairline px-4 py-2.5 transition-colors last:border-b-0 hover:bg-sidebar dark:border-white/5 dark:hover:bg-white/5"
+							className="group flex items-center gap-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-petrol/40"
 						>
 							<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
-							<span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+							<span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground group-hover:underline">
 								{agent.name}
 							</span>
-							<ChevronRight className="size-3.5 shrink-0 text-faint dark:text-panel-dim" />
+							<ChevronRight className="size-3.5 shrink-0 text-faint transition-transform group-hover:translate-x-0.5 dark:text-panel-dim" />
 						</Link>
 					))}
 				</div>
 			)}
-		</div>
+		</DocumentSection>
 	);
 }

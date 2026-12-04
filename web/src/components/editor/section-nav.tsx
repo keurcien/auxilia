@@ -6,11 +6,11 @@ import { cn } from "@/lib/utils";
 export type EditorSection = { id: string; label: string };
 
 /**
- * The editor's table of contents: sticks in the margin left of the
- * configuration column, so long instructions never hide that the agent has
- * tools, skills and subagents below. Marks the section being read.
+ * A document page's table of contents: sticks in the margin left of the
+ * central column, so long instructions never hide the sections below
+ * them (tools, files…). Marks the section being read.
  */
-export function AgentSectionNav({
+export function SectionNav({
 	sections,
 	scrollRef,
 }: {
@@ -40,7 +40,10 @@ export function AgentSectionNav({
 				const el = document.getElementById(id);
 				if (el && el.getBoundingClientRect().top <= line) current = id;
 			}
-			if (root.scrollTop + root.clientHeight >= root.scrollHeight - 2) {
+			// Only on a page that scrolls: one that fits shows every section
+			// at once, and the first is still the one being read.
+			const scrolls = root.scrollHeight > root.clientHeight + 2;
+			if (scrolls && root.scrollTop + root.clientHeight >= root.scrollHeight - 2) {
 				current = sections[sections.length - 1]?.id;
 			}
 			setActive(current);

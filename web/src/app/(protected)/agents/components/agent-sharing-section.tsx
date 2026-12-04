@@ -16,9 +16,9 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import AddAgentAccessDialog from "./add-agent-access-dialog";
 import type { Team as WorkspaceTeam, User as WorkspaceUser } from "@/types/users";
 import {
-	CAPABILITY_LIST,
-	CapabilitySection,
-} from "../[id]/components/capability-section";
+	SECTION_LIST,
+	DocumentSection,
+} from "@/components/editor/document-section";
 
 type PermissionLevel = agentsApi.GrantLevel;
 type PermissionRow = agentsApi.AgentPermissionRow;
@@ -169,7 +169,7 @@ export default function AgentSharingSection({
 	};
 
 	return (
-		<CapabilitySection
+		<DocumentSection
 			id="access"
 			title="Access"
 			action={
@@ -186,7 +186,7 @@ export default function AgentSharingSection({
 			{isLoading ? (
 				<p className="text-[13px] text-muted-foreground">Loading…</p>
 			) : (
-				<div className={CAPABILITY_LIST}>
+				<div className={SECTION_LIST}>
 					{owner && (
 						<div className={ROW}>
 							<UserAvatar
@@ -290,7 +290,7 @@ export default function AgentSharingSection({
 					onAddTeam={grantTeam}
 				/>
 			)}
-		</CapabilitySection>
+		</DocumentSection>
 	);
 }
 

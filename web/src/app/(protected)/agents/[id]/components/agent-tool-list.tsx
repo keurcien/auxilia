@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { CAPABILITY_LIST, CapabilityEmpty, CapabilitySection } from "./capability-section";
+import { SECTION_LIST, SectionEmpty, DocumentSection } from "@/components/editor/document-section";
 import { MCPServer } from "@/types/mcp-servers";
 import { ToolStatus } from "@/types/agents";
 import { Sandbox } from "@/types/sandboxes";
@@ -183,7 +183,7 @@ export default function AgentToolList({
 	const hasTools = enabledSandboxes.length > 0 || enabledServers.length > 0;
 
 	return (
-		<CapabilitySection
+		<DocumentSection
 			id="tools"
 			title="Tools"
 			action={
@@ -198,7 +198,7 @@ export default function AgentToolList({
 			}
 		>
 			{hasTools ? (
-				<div className={CAPABILITY_LIST}>
+				<div className={SECTION_LIST}>
 					{enabledSandboxes.map((sandbox) => (
 						<AgentSandbox
 							key={sandbox.id}
@@ -233,7 +233,7 @@ export default function AgentToolList({
 					))}
 				</div>
 			) : (
-				<CapabilityEmpty>No tools enabled</CapabilityEmpty>
+				<SectionEmpty>No tools enabled</SectionEmpty>
 			)}
 
 			<ConfirmDialog
@@ -272,6 +272,6 @@ export default function AgentToolList({
 					onAddSandbox={handleAddSandbox}
 				/>
 			)}
-		</CapabilitySection>
+		</DocumentSection>
 	);
 }
