@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { Check, Eye, EyeOff, Pencil, Plug, RotateCcw, Trash2, X } from "lucide-react";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import ResourceInUseDialog from "@/components/resource-in-use-dialog";
 import { useDeleteMcpServer } from "@/hooks/use-delete-mcp-server";
-import { Alert } from "@/components/ui/alert";
-import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { getApiErrorMessage } from "@/lib/api/errors";
+import { cn } from "@/lib/utils";
 import { useMcpServersStore } from "@/stores/mcp-servers-store";
 import { useUserStore } from "@/stores/user-store";
 import {
@@ -17,18 +16,22 @@ import {
 	MCPServerUpdate,
 	OAuthSecretHint,
 } from "@/types/mcp-servers";
+import {
+	DOCUMENT_COLUMN,
+	DocumentPage,
+	RailAction,
+	RailUnsaved,
+} from "@/components/editor/document-page";
+import { DocumentIdentity } from "@/components/editor/document-identity";
+import { DocumentSection, SECTION_LIST } from "@/components/editor/document-section";
+import { MODAL_CONTROL } from "@/components/ui/modal";
+import { confirmDialog, confirmDiscard } from "@/components/ui/confirm-dialog";
 import { AuthTypeBadge } from "./auth-type-badge";
 import { ConnectedUsersPanel } from "./connected-users-panel";
 import { ConnectionTestBanner } from "./connection-test-banner";
 import { ServerIconTile } from "./server-icon-tile";
-import {
-	HeaderButton,
-	HeaderPrimaryButton,
-	SubpageHeader,
-} from "@/components/layout/subpage-header";
 import { isOfficialIcon } from "../lib/constants";
 import { useConnectionTest } from "../lib/use-connection-test";
-import { confirmDialog } from "@/components/ui/confirm-dialog";
 
 const AUTH_TYPE_LABELS: Record<MCPServer["authType"], string> = {
 	none: "None",
@@ -36,10 +39,13 @@ const AUTH_TYPE_LABELS: Record<MCPServer["authType"], string> = {
 	oauth2: "OAuth 2.0",
 };
 
-const LABEL_CLASS = "text-[13px] font-semibold text-foreground";
-const INPUT_CLASS =
-	"w-full rounded-lg border border-input bg-card px-3 py-[9px] text-[13.5px] font-medium text-foreground outline-none transition-[border-color,box-shadow] placeholder:text-meta dark:placeholder:text-panel-dim focus:border-petrol focus:shadow-[0_0_0_3px_rgba(22,96,110,0.10)]";
-const MONO_INPUT_CLASS = `${INPUT_CLASS} font-mono text-[12.5px] font-normal`;
+// Values are read like the agent page's rows; edit mode swaps them for the
+// glass design's underline field, in place.
+const MONO_CONTROL = cn(MODAL_CONTROL, "font-mono text-[13px]");
+const VALUE = "min-w-0 break-all text-sm text-foreground";
+const MONO_VALUE = "min-w-0 break-all font-mono text-[13px] text-foreground";
+const EMPTY_VALUE = "text-sm text-muted-foreground";
+const MASK = "font-mono text-[13px] tracking-[0.08em] text-muted-foreground";
 
 interface EditFormValues {
 	name: string;
@@ -65,26 +71,31 @@ function formFromServer(server: MCPServer): EditFormValues {
 	};
 }
 
-/** Label/value row of the CONFIGURATION block (view mode). */
+/** One label/value row of a section's list, like the trigger page's
+ * "Runs with" rows. */
 function ConfigRow({
 	label,
+	htmlFor,
+	error,
 	children,
-	last = false,
 }: {
 	label: string;
-	children: React.ReactNode;
-	last?: boolean;
+	htmlFor?: string;
+	error?: string;
+	children: ReactNode;
 }) {
 	return (
-		<div
-			className={`flex flex-col gap-1 py-[13px] sm:flex-row sm:items-baseline sm:gap-4 ${
-				last ? "" : "border-b border-hairline dark:border-white/5"
-			}`}
-		>
-			<span className="w-[200px] flex-none text-[13px] font-semibold text-body dark:text-panel-body">
+		<div className="flex min-h-[52px] flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:gap-4">
+			<label
+				htmlFor={htmlFor}
+				className="w-36 shrink-0 text-[13px] text-muted-foreground"
+			>
 				{label}
-			</span>
-			<span className="min-w-0">{children}</span>
+			</label>
+			<div className="flex min-w-0 flex-1 flex-col gap-1">
+				{children}
+				{error && <span className="text-[12.5px] text-destructive">{error}</span>}
+			</div>
 		</div>
 	);
 }
@@ -155,6 +166,26 @@ export default function MCPServerDetail({
 		};
 	}, [server.id, server.authType]);
 
+	const scrollRef = useRef<HTMLDivElement>(null);
+	// Watched by the page's rail: it takes the name once the title scrolls away.
+	const titleRef = useRef<HTMLElement | null>(null);
+
+	const isDirty =
+		editing &&
+		JSON.stringify(form) !== JSON.stringify(formFromServer(server));
+
+	// Warn before leaving the page with unsaved changes.
+	useEffect(() => {
+		if (!isDirty) return;
+		const warn = (event: BeforeUnloadEvent) => {
+			event.preventDefault();
+		};
+		window.addEventListener("beforeunload", warn);
+		return () => {
+			window.removeEventListener("beforeunload", warn);
+		};
+	}, [isDirty]);
+
 	// Keep ?edit=1 in sync so a refresh restores the mode (shallow rewrite).
 	const setMode = (editing: boolean) => {
 		setIsEditing(editing);
@@ -174,7 +205,8 @@ export default function MCPServerDetail({
 		setMode(true);
 	};
 
-	const cancelEdit = () => {
+	const cancelEdit = async () => {
+		if (isDirty && !(await confirmDiscard())) return;
 		setFieldErrors({});
 		setSubmitError(null);
 		resetTest();
@@ -348,210 +380,154 @@ export default function MCPServerDetail({
 
 	const isOauth = server.authType === "oauth2";
 	const busy = isSubmitting || isResetting;
+	const showsNotices = testStatus !== "idle" || Boolean(submitError);
 
 	return (
-		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
-			<SubpageHeader
-				back={{ href: "/mcp-servers", label: "MCP servers" }}
-			>
-				<HeaderButton
-					accent
-					disabled={testStatus === "testing" || busy}
-					onClick={handleTest}
-				>
-					{testStatus === "testing" ? "Testing…" : "Test connection"}
-				</HeaderButton>
-				{editing ? (
-					<>
-						<HeaderButton disabled={busy} onClick={cancelEdit}>
-							Cancel
-						</HeaderButton>
-						<HeaderPrimaryButton
-							disabled={busy}
-							onClick={() => {
-								void handleSave();
-							}}
-						>
-							{isSubmitting ? "Saving…" : "Save changes"}
-						</HeaderPrimaryButton>
-					</>
-				) : (
-					isAdmin && (
+		<DocumentPage
+			scrollRef={scrollRef}
+			titleRef={titleRef}
+			parent={{ label: "MCP servers", href: "/mcp-servers" }}
+			identity={
+				<>
+					<ServerIconTile
+						iconUrl={editing ? form.iconUrl || null : server.iconUrl}
+						name={server.name}
+						size={32}
+						className="size-6 rounded-lg shadow-none"
+					/>
+					<span>{(editing ? form.name : server.name) || "Untitled server"}</span>
+				</>
+			}
+			actions={
+				<>
+					{/* Reading: Delete, Reset, Edit, Test connection. Editing: Cancel
+					    and Save where Edit was; Test stays, it checks the draft. */}
+					{!editing && isAdmin && (
 						<>
-							<HeaderButton onClick={startEdit}>Edit server</HeaderButton>
-							<DropdownMenu
-								items={[
-									...(isOauth
-										? [
-												{
-													label: "Reset connections",
-													onClick: () => {
-														void handleReset();
-													},
-												},
-											]
-										: []),
-									{
-										label: "Delete server",
-										destructive: true,
-										onClick: () => {
-											void handleDelete();
-										},
-									},
-								]}
-							/>
+							<RailAction
+								disabled={busy}
+								onClick={() => {
+									void handleDelete();
+								}}
+							>
+								<Trash2 className="size-[14px]" />
+								Delete
+							</RailAction>
+							{isOauth && (
+								<RailAction
+									disabled={busy}
+									title="Revokes all user connections — users will need to re-authenticate."
+									onClick={() => {
+										void handleReset();
+									}}
+								>
+									<RotateCcw className="size-[14px]" />
+									{isResetting ? "Resetting…" : "Reset connections"}
+								</RailAction>
+							)}
+							<RailAction onClick={startEdit}>
+								<Pencil className="size-[14px]" />
+								Edit
+							</RailAction>
 						</>
-					)
-				)}
-			</SubpageHeader>
-
-			<div className="flex min-h-0 flex-1 flex-col md:flex-row">
-				{/* Left panel — identity + configuration */}
-				<div className="min-w-0 overflow-y-auto border-b border-border bg-background p-7 pb-11 md:flex-[1.05] md:border-b-0 md:border-r [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-					<div className="flex items-center gap-4">
+					)}
+					<RailAction
+						primary={!editing}
+						disabled={testStatus === "testing" || busy}
+						onClick={handleTest}
+					>
+						<Plug className="size-[14px]" />
+						{testStatus === "testing" ? "Testing…" : "Test connection"}
+					</RailAction>
+					{editing && isDirty && <RailUnsaved />}
+					{editing && (
+						<>
+							<RailAction
+								disabled={busy}
+								onClick={() => {
+									void cancelEdit();
+								}}
+							>
+								<X className="size-[14px]" />
+								Cancel
+							</RailAction>
+							<RailAction
+								primary
+								disabled={busy || !isDirty}
+								onClick={() => {
+									void handleSave();
+								}}
+							>
+								<Check className="size-[14px]" />
+								{isSubmitting ? "Saving…" : "Save"}
+							</RailAction>
+						</>
+					)}
+				</>
+			}
+		>
+			<div className={DOCUMENT_COLUMN}>
+				<DocumentIdentity
+					figure={
 						<ServerIconTile
 							iconUrl={editing ? form.iconUrl || null : server.iconUrl}
 							name={server.name}
-							size={52}
+							size={112}
 						/>
-						<div className="min-w-0 flex-1">
-							<div className="flex flex-wrap items-center gap-2.5">
-								<h1 className="font-display text-[26px] font-bold tracking-[-0.03em] text-foreground">
-									{server.name}
-								</h1>
-								<AuthTypeBadge authType={server.authType} />
-								{isOfficialIcon(server.iconUrl) && (
-									<span className="rounded-full bg-hover px-[9px] py-[3px] text-[11px] font-semibold text-subtle dark:bg-white/10 dark:text-panel-body">
-										Official
-									</span>
-								)}
-							</div>
-							<div className="mt-1 truncate tabular-nums text-[12.5px] text-meta dark:text-panel-dim">
-								{server.url}
-							</div>
-						</div>
-					</div>
-
-					{(testStatus !== "idle" || submitError) && (
-						<div className="mt-5 flex flex-col gap-2.5">
-							<ConnectionTestBanner status={testStatus} message={testMessage} />
-							{submitError && (
-								<Alert key={submitError} variant="error" message={submitError} />
-							)}
-						</div>
+					}
+					name={editing ? form.name : server.name}
+					description={editing ? form.description : (server.description ?? "")}
+					titleRef={titleRef}
+					fallbackName="Untitled server"
+					onNameChange={
+						editing
+							? (name) => {
+									handleFormChange("name", name);
+								}
+							: undefined
+					}
+					onDescriptionChange={
+						editing
+							? (description) => {
+									handleFormChange("description", description);
+								}
+							: undefined
+					}
+					nameLabel="Server name"
+					namePlaceholder="Server name"
+					descriptionPlaceholder="Describe what this server provides"
+					nameInputProps={{ maxLength: 255, "aria-invalid": !!fieldErrors.name }}
+				>
+					{fieldErrors.name && (
+						<span className="text-[12.5px] text-destructive">{fieldErrors.name}</span>
 					)}
-
-					<div className="mb-1.5 mt-[30px]">
-						<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
-							Configuration
-						</span>
+					<div className="flex flex-wrap items-center gap-2">
+						<AuthTypeBadge authType={server.authType} />
+						{isOfficialIcon(server.iconUrl) && (
+							<span className="inline-flex shrink-0 items-center rounded-full bg-neutral-bg px-2 py-[3px] text-xs font-medium text-subtle dark:bg-white/10 dark:text-panel-body">
+								Official
+							</span>
+						)}
 					</div>
+				</DocumentIdentity>
+			</div>
 
-					{!editing ? (
-						<div>
-							<ConfigRow label="Name">
-								<span className="text-[13.5px] text-foreground">{server.name}</span>
-							</ConfigRow>
-							<ConfigRow label="Remote server address">
-								<span className="break-all tabular-nums text-[13px] text-foreground">
-									{server.url}
-								</span>
-							</ConfigRow>
-							<ConfigRow label="Icon URL">
-								{server.iconUrl ? (
-									<span className="break-all tabular-nums text-[13px] text-foreground">
-										{server.iconUrl}
-									</span>
-								) : (
-									<span className="text-[13.5px] text-meta dark:text-panel-dim">—</span>
-								)}
-							</ConfigRow>
-							<ConfigRow label="Description">
-								{server.description ? (
-									<span className="text-[13.5px] leading-[1.55] text-foreground">
-										{server.description}
-									</span>
-								) : (
-									<span className="text-[13.5px] text-meta dark:text-panel-dim">—</span>
-								)}
-							</ConfigRow>
-							<ConfigRow
-								label="Authentication method"
-								last={server.authType === "none"}
-							>
-								<span className="text-[13.5px] text-foreground">
-									{AUTH_TYPE_LABELS[server.authType]}
-								</span>
-							</ConfigRow>
-							{server.authType === "api_key" && (
-								<ConfigRow label="API key" last>
-									<span className="inline-flex items-center gap-2.5">
-										<span className="font-mono text-[12px] tracking-[0.08em] text-subtle dark:text-panel-dim">
-											••••••••
-										</span>
-										<span className="text-[12px] text-meta dark:text-panel-dim">
-											write-only
-										</span>
-									</span>
-								</ConfigRow>
-							)}
-							{isOauth && (
-								<>
-									<ConfigRow label="Client ID">
-										{server.oauthClientId ? (
-											<span className="break-all font-mono text-[12px] text-foreground">
-												{server.oauthClientId}
-											</span>
-										) : (
-											<span className="text-[13.5px] text-meta dark:text-panel-dim">
-												Dynamic Client Registration
-											</span>
-										)}
-									</ConfigRow>
-									<ConfigRow label="Client secret" last>
-										{secretMask ? (
-											<span className="inline-flex items-center gap-2.5">
-												<span className="font-mono text-[12px] tracking-[0.08em] text-subtle dark:text-panel-dim">
-													{secretMask}
-												</span>
-												<span className="text-[12px] text-meta dark:text-panel-dim">
-													write-only
-												</span>
-											</span>
-										) : (
-											<span className="text-[13.5px] text-meta dark:text-panel-dim">
-												Not set — using Dynamic Client Registration
-											</span>
-										)}
-									</ConfigRow>
-								</>
-							)}
-						</div>
-					) : (
-						<div className="mt-3.5 flex flex-col gap-[18px]">
-							<div className="flex flex-col gap-[7px]">
-								<label htmlFor="mcp-edit-name" className={LABEL_CLASS}>
-									Name
-								</label>
-								<input
-									id="mcp-edit-name"
-									value={form.name}
-									onChange={(e) => {
-										handleFormChange("name", e.target.value);
-									}}
-									aria-invalid={!!fieldErrors.name}
-									className={INPUT_CLASS}
-								/>
-								{fieldErrors.name && (
-									<span className="text-[12.5px] text-destructive">
-										{fieldErrors.name}
-									</span>
-								)}
+			<div className={cn(DOCUMENT_COLUMN, "flex shrink-0 flex-col gap-10")}>
+				{showsNotices && (
+					<div className="flex flex-col gap-2.5">
+						<ConnectionTestBanner status={testStatus} message={testMessage} />
+						{submitError && (
+							<div className="rounded-[14px] bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive">
+								{submitError}
 							</div>
-							<div className="flex flex-col gap-[7px]">
-								<label htmlFor="mcp-edit-url" className={LABEL_CLASS}>
-									Remote server address <span className="text-destructive">*</span>
-								</label>
+						)}
+					</div>
+				)}
+
+				<DocumentSection as="main" id="connection" title="Connection">
+					<div className={SECTION_LIST}>
+						<ConfigRow label="Server address" htmlFor="mcp-edit-url" error={fieldErrors.url}>
+							{editing ? (
 								<input
 									id="mcp-edit-url"
 									value={form.url}
@@ -559,18 +535,14 @@ export default function MCPServerDetail({
 										handleFormChange("url", e.target.value);
 									}}
 									aria-invalid={!!fieldErrors.url}
-									className={MONO_INPUT_CLASS}
+									className={MONO_CONTROL}
 								/>
-								{fieldErrors.url && (
-									<span className="text-[12.5px] text-destructive">
-										{fieldErrors.url}
-									</span>
-								)}
-							</div>
-							<div className="flex flex-col gap-[7px]">
-								<label htmlFor="mcp-edit-icon" className={LABEL_CLASS}>
-									Icon URL
-								</label>
+							) : (
+								<span className={MONO_VALUE}>{server.url}</span>
+							)}
+						</ConfigRow>
+						<ConfigRow label="Icon URL" htmlFor="mcp-edit-icon">
+							{editing ? (
 								<input
 									id="mcp-edit-icon"
 									placeholder="https://…/icon.svg"
@@ -578,36 +550,42 @@ export default function MCPServerDetail({
 									onChange={(e) => {
 										handleFormChange("iconUrl", e.target.value);
 									}}
-									className={MONO_INPUT_CLASS}
+									className={MONO_CONTROL}
 								/>
-							</div>
-							<div className="flex flex-col gap-[7px]">
-								<label htmlFor="mcp-edit-description" className={LABEL_CLASS}>
-									Description
-								</label>
-								<textarea
-									id="mcp-edit-description"
-									rows={3}
-									value={form.description}
-									onChange={(e) => {
-										handleFormChange("description", e.target.value);
-									}}
-									className={`${INPUT_CLASS} resize-none leading-[1.55]`}
-								/>
-							</div>
-							<div className="flex flex-col gap-1">
-								<span className={LABEL_CLASS}>Authentication method</span>
-								<span className="text-[13.5px] text-subtle dark:text-panel-body">
-									{AUTH_TYPE_LABELS[server.authType]} — can&apos;t be changed
-									after creation
-								</span>
-							</div>
+							) : server.iconUrl ? (
+								<span className={MONO_VALUE}>{server.iconUrl}</span>
+							) : (
+								<span className={EMPTY_VALUE}>—</span>
+							)}
+						</ConfigRow>
+					</div>
+				</DocumentSection>
 
-							{server.authType === "api_key" && (
-								<div className="flex flex-col gap-[7px]">
-									<label htmlFor="mcp-edit-api-key" className={LABEL_CLASS}>
-										API key
-									</label>
+				<DocumentSection
+					id="authentication"
+					title="Authentication"
+					aside={
+						editing && (
+							<span className="text-[12px] text-muted-foreground">
+								Can&apos;t be changed after creation
+							</span>
+						)
+					}
+				>
+					{editing && isOauth && (
+						<p className="text-[13px] leading-[1.55] text-muted-foreground">
+							{hasStoredSecret
+								? "Client ID and secret are configured. Edit the Client ID as needed; leave the secret blank to keep it, or enter a new one to replace it."
+								: "This server uses Dynamic Client Registration. Fill both fields to switch it to static credentials."}
+						</p>
+					)}
+					<div className={SECTION_LIST}>
+						<ConfigRow label="Method">
+							<span className={VALUE}>{AUTH_TYPE_LABELS[server.authType]}</span>
+						</ConfigRow>
+						{server.authType === "api_key" && (
+							<ConfigRow label="API key" htmlFor="mcp-edit-api-key">
+								{editing ? (
 									<input
 										id="mcp-edit-api-key"
 										type="password"
@@ -616,22 +594,24 @@ export default function MCPServerDetail({
 										onChange={(e) => {
 											handleFormChange("apiKey", e.target.value);
 										}}
-										className={MONO_INPUT_CLASS}
+										className={MONO_CONTROL}
 									/>
-								</div>
-							)}
-
-							{isOauth && (
-								<>
-									<div className="text-[12.5px] leading-[1.55] text-meta dark:text-panel-dim">
-										{hasStoredSecret
-											? "Client ID and secret are configured. Edit the Client ID as needed; leave the secret blank to keep it, or enter a new one to replace it."
-											: "This server uses Dynamic Client Registration. Fill both fields to switch it to static credentials."}
-									</div>
-									<div className="flex flex-col gap-[7px]">
-										<label htmlFor="mcp-edit-client-id" className={LABEL_CLASS}>
-											Client ID
-										</label>
+								) : (
+									<span className="inline-flex items-center gap-2.5">
+										<span className={MASK}>••••••••</span>
+										<span className="text-[12px] text-muted-foreground">write-only</span>
+									</span>
+								)}
+							</ConfigRow>
+						)}
+						{isOauth && (
+							<>
+								<ConfigRow
+									label="Client ID"
+									htmlFor="mcp-edit-client-id"
+									error={fieldErrors.oauthClientId}
+								>
+									{editing ? (
 										<input
 											id="mcp-edit-client-id"
 											placeholder="Enter your OAuth client ID"
@@ -640,18 +620,20 @@ export default function MCPServerDetail({
 												handleFormChange("oauthClientId", e.target.value);
 											}}
 											aria-invalid={!!fieldErrors.oauthClientId}
-											className={MONO_INPUT_CLASS}
+											className={MONO_CONTROL}
 										/>
-										{fieldErrors.oauthClientId && (
-											<span className="text-[12.5px] text-destructive">
-												{fieldErrors.oauthClientId}
-											</span>
-										)}
-									</div>
-									<div className="flex flex-col gap-[7px]">
-										<label htmlFor="mcp-edit-client-secret" className={LABEL_CLASS}>
-											Client secret
-										</label>
+									) : server.oauthClientId ? (
+										<span className={MONO_VALUE}>{server.oauthClientId}</span>
+									) : (
+										<span className={EMPTY_VALUE}>Dynamic Client Registration</span>
+									)}
+								</ConfigRow>
+								<ConfigRow
+									label="Client secret"
+									htmlFor="mcp-edit-client-secret"
+									error={fieldErrors.oauthClientSecret}
+								>
+									{editing ? (
 										<div className="relative">
 											<input
 												id="mcp-edit-client-secret"
@@ -662,7 +644,7 @@ export default function MCPServerDetail({
 													handleFormChange("oauthClientSecret", e.target.value);
 												}}
 												aria-invalid={!!fieldErrors.oauthClientSecret}
-												className={`${MONO_INPUT_CLASS} pr-10`}
+												className={cn(MONO_CONTROL, "pr-8")}
 											/>
 											<button
 												type="button"
@@ -670,7 +652,7 @@ export default function MCPServerDetail({
 													setShowSecret((v) => !v);
 												}}
 												aria-label={showSecret ? "Hide secret" : "Show secret"}
-												className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-meta transition-colors hover:text-subtle dark:text-panel-dim dark:hover:text-foreground"
+												className="absolute right-0 top-1/2 -translate-y-1/2 cursor-pointer p-1 text-muted-foreground transition-colors hover:text-foreground"
 											>
 												{showSecret ? (
 													<EyeOff className="size-[15px]" />
@@ -679,53 +661,28 @@ export default function MCPServerDetail({
 												)}
 											</button>
 										</div>
-										{fieldErrors.oauthClientSecret && (
-											<span className="text-[12.5px] text-destructive">
-												{fieldErrors.oauthClientSecret}
-											</span>
-										)}
-									</div>
-								</>
-							)}
+									) : secretMask ? (
+										<span className="inline-flex items-center gap-2.5">
+											<span className={MASK}>{secretMask}</span>
+											<span className="text-[12px] text-muted-foreground">write-only</span>
+										</span>
+									) : (
+										<span className={EMPTY_VALUE}>
+											Not set — using Dynamic Client Registration
+										</span>
+									)}
+								</ConfigRow>
+							</>
+						)}
+					</div>
+				</DocumentSection>
 
-							<div className="flex items-center gap-2.5 border-t border-hairline pt-3.5 dark:border-white/5">
-								<button
-									type="button"
-									disabled={busy}
-									onClick={() => {
-										void handleDelete();
-									}}
-									className="cursor-pointer rounded-full px-3.5 py-[7px] text-[12.5px] font-semibold text-[#B04A3A] transition-colors hover:bg-[#FBEFED] disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-rose-950"
-								>
-									Delete server
-								</button>
-								{isOauth && (
-									<button
-										type="button"
-										disabled={busy}
-										title="Revokes all user connections — users will need to re-authenticate."
-										onClick={() => {
-											void handleReset();
-										}}
-										className="cursor-pointer rounded-full px-3.5 py-[7px] text-[12.5px] font-semibold text-subtle transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 dark:text-panel-body dark:hover:bg-white/10"
-									>
-										{isResetting ? "Resetting…" : "Reset connections"}
-									</button>
-								)}
-							</div>
-						</div>
-					)}
-				</div>
-
-				{/* Right panel — connections */}
-				<div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-sidebar p-7 dark:bg-white/[0.02]">
-					<ConnectedUsersPanel
-						serverId={server.id}
-						authType={server.authType}
-						isAdmin={isAdmin}
-						onResetAll={handleReset}
-					/>
-				</div>
+				<ConnectedUsersPanel
+					serverId={server.id}
+					authType={server.authType}
+					isAdmin={isAdmin}
+					onResetAll={handleReset}
+				/>
 			</div>
 
 			<ForbiddenErrorDialog
@@ -745,6 +702,6 @@ export default function MCPServerDetail({
 				consequence="they lose its tools"
 				onConfirm={confirmDetachAndDelete}
 			/>
-		</div>
+		</DocumentPage>
 	);
 }

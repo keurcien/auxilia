@@ -6,13 +6,16 @@ interface ServerIconTileProps {
 	iconUrl?: string | null;
 	name: string;
 	/** Outer tile size in px (icon scales to ~55%). */
-	size?: 32 | 38 | 52;
+	size?: TileSize;
 	className?: string;
 }
 
+/** 112 is the hero, the server page's figure — the agent page's avatar scale. */
+type TileSize = 32 | 38 | 52 | 112;
+
 // Exhaustive switch (not a keyed lookup) so static analysis can verify the
 // access — the size union guarantees every case is covered.
-function tileFor(size: 32 | 38 | 52): { tileClass: string; iconPx: number } {
+function tileFor(size: TileSize): { tileClass: string; iconPx: number } {
 	switch (size) {
 		case 32:
 			return { tileClass: "size-8 rounded-[14px]", iconPx: 17 };
@@ -23,6 +26,12 @@ function tileFor(size: 32 | 38 | 52): { tileClass: string; iconPx: number } {
 				tileClass:
 					"size-[52px] rounded-[14px] shadow-[0_2px_8px_rgba(10,25,30,0.16)]",
 				iconPx: 28,
+			};
+		case 112:
+			return {
+				tileClass:
+					"size-[112px] rounded-[28px] shadow-[0_6px_20px_rgba(10,25,30,0.14)]",
+				iconPx: 60,
 			};
 	}
 }

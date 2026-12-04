@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { KeyRound, Unplug } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { MCPAuthType, MCPServerConnection } from "@/types/mcp-servers";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
+import {
+	DocumentSection,
+	SECTION_LIST,
+	SectionEmpty,
+} from "@/components/editor/document-section";
 
 function StatusBadge({ status }: { status: MCPServerConnection["status"] }) {
 	const active = status === "active";
@@ -31,27 +35,16 @@ function StatusBadge({ status }: { status: MCPServerConnection["status"] }) {
 	);
 }
 
-/** Right panel of a non-OAuth server: nothing per-user to manage. */
-function CredentialNote({ authType }: { authType: Exclude<MCPAuthType, "oauth2"> }) {
-	const isApiKey = authType === "api_key";
-	return (
-		<div className="flex items-start gap-3.5 rounded-[18px] bg-card shadow-card p-[18px]">
-			<span className="flex size-[34px] shrink-0 items-center justify-center rounded-[14px] bg-petrol-tint text-petrol">
-				{isApiKey ? <KeyRound className="size-4" /> : <Unplug className="size-4" />}
-			</span>
-			<div className="min-w-0">
-				<div className="text-[13.5px] font-semibold text-foreground">
-					{isApiKey ? "Workspace credential" : "Open endpoint"}
-				</div>
-				<div className="mt-1 text-[12.5px] leading-[1.55] text-subtle dark:text-panel-body">
-					{isApiKey
-						? "Everyone uses the single API key configured on this server — there are no per-user connections to manage."
-						: "This server requires no credentials — there are no per-user connections to manage."}
-				</div>
-			</div>
-		</div>
-	);
+/** What the section says for a non-OAuth server: nothing per-user to manage. */
+function credentialNote(authType: Exclude<MCPAuthType, "oauth2">): string {
+	return authType === "api_key"
+		? "Everyone uses the single API key configured on this server — there are no per-user connections to manage."
+		: "This server requires no credentials — there are no per-user connections to manage.";
 }
+
+const ROW = "flex items-center gap-3 py-3";
+const ROW_NAME = "block truncate text-sm font-semibold text-foreground";
+const ROW_META = "mt-0.5 block truncate text-xs text-muted-foreground";
 
 interface ConnectedUsersPanelProps {
 	serverId: string;
@@ -62,9 +55,9 @@ interface ConnectedUsersPanelProps {
 }
 
 /**
- * CONNECTED USERS panel (detail page, OAuth servers): every user holding a
- * stored token, with status and a per-user Revoke. Admin-only — the backend
- * endpoints are admin-gated.
+ * The server page's Connected users section (OAuth servers): every user
+ * holding a stored token, with status and a per-user Revoke. Admin-only —
+ * the backend endpoints are admin-gated.
  */
 export function ConnectedUsersPanel({
 	serverId,
@@ -95,14 +88,20 @@ export function ConnectedUsersPanel({
 	}, [canView, fetchConnections]);
 
 	if (authType !== "oauth2") {
-		return <CredentialNote authType={authType} />;
+		return (
+			<DocumentSection id="connections" title="Connected users">
+				<SectionEmpty>{credentialNote(authType)}</SectionEmpty>
+			</DocumentSection>
+		);
 	}
 
 	if (!isAdmin) {
 		return (
-			<div className="rounded-[18px] border border-dashed border-input px-5 py-8 text-center text-[13px] font-medium text-meta dark:border-white/15 dark:text-panel-dim">
-				Only workspace admins can view and manage user connections.
-			</div>
+			<DocumentSection id="connections" title="Connected users">
+				<SectionEmpty>
+					Only workspace admins can view and manage user connections.
+				</SectionEmpty>
+			</DocumentSection>
 		);
 	}
 
@@ -137,95 +136,85 @@ export function ConnectedUsersPanel({
 		}
 	};
 
+	let body: ReactNode;
+	if (isLoading) {
+		body = <SectionEmpty>Loading connections…</SectionEmpty>;
+	} else if (error && connections.length === 0) {
+		// A failed load must not masquerade as "no one is connected".
+		body = (
+			<button
+				type="button"
+				onClick={() => {
+					setIsLoading(true);
+					void fetchConnections();
+				}}
+				className="cursor-pointer self-start text-[13px] font-semibold text-petrol hover:underline dark:text-panel-terminal"
+			>
+				Retry loading connections
+			</button>
+		);
+	} else if (connections.length === 0) {
+		body = <SectionEmpty>No one is connected to this server yet.</SectionEmpty>;
+	} else {
+		body = (
+			<div className={SECTION_LIST}>
+				{connections.map((connection) => (
+					<div key={connection.userId} className={ROW}>
+						<UserAvatar
+							name={connection.name}
+							pictureUrl={connection.pictureUrl}
+							className="size-[26px] shrink-0"
+							fallbackClassName="bg-primary text-[10px] text-primary-foreground dark:bg-primary"
+						/>
+						<span className="min-w-0 flex-1">
+							<span className={ROW_NAME}>{connection.name || "Unknown user"}</span>
+							<span className={`${ROW_META} tabular-nums`}>
+								{connection.email || connection.userId}
+							</span>
+						</span>
+						<StatusBadge status={connection.status} />
+						<button
+							type="button"
+							disabled={revokingId === connection.userId}
+							onClick={() => {
+								void handleRevoke(connection);
+							}}
+							className="cursor-pointer text-[13px] font-medium text-muted-foreground underline-offset-[5px] transition-colors hover:text-destructive hover:underline disabled:cursor-default disabled:opacity-50"
+						>
+							{revokingId === connection.userId ? "Revoking…" : "Revoke"}
+						</button>
+					</div>
+				))}
+			</div>
+		);
+	}
+
 	return (
-		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="mb-3 flex flex-none items-baseline gap-2.5">
-				<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
-					Connected users
-				</span>
-				<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-					{isLoading ? "…" : error && connections.length === 0 ? "—" : connections.length}
-				</span>
-				<span className="flex-1" />
-				{connections.length > 0 && (
+		<DocumentSection
+			id="connections"
+			title="Connected users"
+			count={isLoading || (error && connections.length === 0) ? undefined : connections.length}
+			aside={
+				connections.length > 0 && (
 					<button
 						type="button"
 						title="Revokes all user connections — users will need to re-authenticate."
 						onClick={() => {
 							void handleResetAll();
 						}}
-						className="cursor-pointer text-[12px] font-semibold text-[#B04A3A] transition-colors hover:text-destructive"
+						className="-mr-2 flex min-h-8 shrink-0 cursor-pointer items-center rounded-full px-2.5 text-[12.5px] font-semibold text-destructive transition-colors hover:bg-destructive/10"
 					>
 						Reset all connections
 					</button>
-				)}
-			</div>
-
-			{error && (
-				<div className="mb-3 flex-none rounded-[18px] bg-destructive/10 px-4 py-2.5 text-[12.5px] font-medium text-destructive">
+				)
+			}
+		>
+			{error && connections.length > 0 && (
+				<div className="rounded-[14px] bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive">
 					{error}
 				</div>
 			)}
-
-			{/* Hugs its rows; caps at the panel height (flex shrink) and then
-			    scrolls internally. */}
-			<div className="min-h-0 overflow-y-auto rounded-[18px] bg-card shadow-card [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-				{isLoading ? (
-					<div className="px-4 py-8 text-center text-[13px] font-medium text-meta dark:text-panel-dim">
-						Loading connections…
-					</div>
-				) : error && connections.length === 0 ? (
-					// A failed load must not masquerade as "no one is connected".
-					<div className="px-4 py-8 text-center">
-						<button
-							type="button"
-							onClick={() => {
-								setIsLoading(true);
-								void fetchConnections();
-							}}
-							className="cursor-pointer text-[13px] font-semibold text-petrol hover:underline"
-						>
-							Retry loading connections
-						</button>
-					</div>
-				) : connections.length === 0 ? (
-					<div className="px-4 py-8 text-center text-[13px] font-medium text-meta dark:text-panel-dim">
-						No one is connected to this server yet.
-					</div>
-				) : (
-					connections.map((connection) => (
-						<div
-							key={connection.userId}
-							className="flex items-center gap-3 border-b border-hairline px-4 py-[11px] transition-colors last:border-b-0 hover:bg-sidebar dark:border-white/5 dark:hover:bg-white/5"
-						>
-							<UserAvatar
-								name={connection.name}
-								pictureUrl={connection.pictureUrl}
-								className="shrink-0"
-							/>
-							<span className="min-w-0 flex-1">
-								<span className="block truncate text-[13.5px] font-semibold text-foreground">
-									{connection.name || "Unknown user"}
-								</span>
-								<span className="mt-px block truncate tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-									{connection.email || connection.userId}
-								</span>
-							</span>
-							<StatusBadge status={connection.status} />
-							<button
-								type="button"
-								disabled={revokingId === connection.userId}
-								onClick={() => {
-									void handleRevoke(connection);
-								}}
-								className="cursor-pointer rounded-full border border-border px-3 py-[5px] text-[12px] font-medium text-[#B04A3A] transition-colors hover:border-[#F0D5D0] hover:bg-[#FBEFED] disabled:cursor-default disabled:opacity-50 dark:hover:bg-rose-950"
-							>
-								{revokingId === connection.userId ? "Revoking…" : "Revoke"}
-							</button>
-						</div>
-					))
-				)}
-			</div>
-		</div>
+			{body}
+		</DocumentSection>
 	);
 }
