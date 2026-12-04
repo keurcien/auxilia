@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -197,7 +198,12 @@ const StarterChatPage = () => {
 		<div className="mx-auto flex min-h-full w-full max-w-[920px] flex-col items-center gap-8 px-6 pt-[max(4rem,calc(50dvh-12rem))] pb-16">
 			<div className="flex flex-col items-center gap-4">
 				{/* Fixed box so the heading never shifts while the agent loads. */}
-				<div className="size-16 shrink-0">
+				<Link
+					href={`/agents/${agentId}`}
+					title="Open the agent"
+					aria-label={`Open ${agent?.name ?? starterAgent.value?.name ?? "the agent"}`}
+					className="av-hop block size-16 shrink-0 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+				>
 					{(agent ?? starterAgent.value) && (
 						<AgentAvatar
 							color={agent?.color}
@@ -207,7 +213,7 @@ const StarterChatPage = () => {
 							motion
 						/>
 					)}
-				</div>
+				</Link>
 				<h1 className="text-center text-[40px] leading-[1.1] font-semibold tracking-[-0.03em] text-foreground">
 					What do you need done?
 				</h1>
