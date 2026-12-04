@@ -249,15 +249,12 @@ const ChatPromptInput = ({
 					hero ? "min-h-[188px]" : "min-h-[116px]",
 					"transition-all duration-200",
 					// Glass composer: a borderless white card, 26px radius, depth from
-				// the card shadow; focus shows as a soft petrol ring.
-				"[&>[data-slot=input-group]]:rounded-[26px]",
-				"[&>[data-slot=input-group]]:border-0",
-				"[&>[data-slot=input-group]]:bg-card",
-				"dark:[&>[data-slot=input-group]]:bg-white/[0.06]",
-				"[&>[data-slot=input-group]]:shadow-composer",
-				"[&>[data-slot=input-group]]:transition-shadow",
-				"[&>[data-slot=input-group]:focus-within]:shadow-[0_0_0_3px_rgba(30,92,102,0.16),var(--shadow-card-value)]",
-					// Remove default focus ring
+					// the card shadow. No focus ring or border change on focus.
+					"[&>[data-slot=input-group]]:rounded-[26px]",
+					"[&>[data-slot=input-group]]:border-0",
+					"[&>[data-slot=input-group]]:bg-card",
+					"dark:[&>[data-slot=input-group]]:bg-white/[0.06]",
+					"[&>[data-slot=input-group]]:shadow-composer",
 					"[&>[data-slot=input-group]]:has-[[data-slot=input-group-control]:focus-visible]:ring-0",
 					className,
 				)}
