@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { useParams, useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import {
 import ChatPromptInput from "./components/prompt-input";
 import { SelectAgentDialog } from "./components/select-agent-dialog";
 import { useThreadsStore } from "@/stores/threads-store";
+import { useAgentsStore } from "@/stores/agents-store";
 import { useRailStore } from "@/stores/rail-store";
 import { ThreadRow, shortTimeAgo } from "@/components/layout/app-rail/thread-row";
 import { usePendingMessageStore } from "@/stores/pending-message-store";
@@ -22,6 +23,11 @@ import { ChevronDown } from "lucide-react";
 import { Agent, canConfigureAgent } from "@/types/agents";
 import type { Thread } from "@/types/threads";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
+import {
+	AgentPillTransition,
+	ComposerTransition,
+	HeroAvatarTransition,
+} from "@/components/ui/shared-transitions";
 import { Alert } from "@/components/ui/alert";
 import { getDefaultModel } from "@/lib/utils/get-default-model";
 import { useAgentReadiness } from "@/hooks/use-agent-readiness";
@@ -46,7 +52,14 @@ const StarterChatPage = () => {
 	);
 	const models = useModelsStore((state) => state.models);
 	const fetchModels = useModelsStore((state) => state.fetchModels);
-	const [agent, setAgent] = useState<Agent | null>(null);
+	const [fetchedAgent, setAgent] = useState<Agent | null>(null);
+	// The store's copy first: the hero must render in the navigation's own
+	// commit, both so nothing pops in and so its view transition can pair
+	// with the avatar the user clicked. The fetch then refreshes it.
+	const storedAgent = useAgentsStore((state) =>
+		state.agents.find((a) => a.id === agentId),
+	);
+	const agent = fetchedAgent ?? storedAgent ?? null;
 	const [isAgentDialogOpen, setIsAgentDialogOpen] = useState(false);
 	const {
 		ready: agentReady,
@@ -78,6 +91,11 @@ const StarterChatPage = () => {
 
 		// Generate thread ID on frontend
 		const threadId = generateUuid();
+		const threadHref = `/agents/${agentId}/chat/${threadId}`;
+		// Fetched while the thread is created: an unprefetched route commits an
+		// empty frame first, which leaves the composer's view transition
+		// (hero slot → thread foot) nothing to pair with.
+		router.prefetch(threadHref);
 		try {
 
 			// Store the pending message (with files) to be consumed by the thread page
@@ -103,7 +121,7 @@ const StarterChatPage = () => {
 
 			addThread(thread);
 
-			router.push(`/agents/${agentId}/chat/${threadId}`);
+			router.push(threadHref);
 		} catch (error) {
 			console.error("Error creating thread:", error);
 			setIsCreating(false);
@@ -121,7 +139,13 @@ const StarterChatPage = () => {
 		agentId,
 		threads: [],
 	});
-	const recentThreads = recent.agentId === agentId ? recent.threads : [];
+	// Until the fetch lands, the rail's copy of the thread list stands in.
+	const storeThreads = useThreadsStore((state) => state.threads);
+	const cachedRecent = useMemo(
+		() => storeThreads.filter((t) => t.agentId === agentId).slice(0, RECENT_THREADS),
+		[storeThreads, agentId],
+	);
+	const recentThreads = recent.agentId === agentId ? recent.threads : cachedRecent;
 	useEffect(() => {
 		let cancelled = false;
 		threadsApi
@@ -173,22 +197,30 @@ const StarterChatPage = () => {
 				: null;
 
 	const agentPill = (
-		<button
-			type="button"
-			onClick={() => {
-				setIsAgentDialogOpen(true);
-			}}
-			title="Choose the agent"
-			className="flex h-11 max-w-60 cursor-pointer items-center gap-2 rounded-full bg-track pr-3.5 pl-1.5 text-[13.5px] font-medium text-foreground transition-colors hover:brightness-95 dark:hover:brightness-125"
-		>
-			<AgentAvatar
-				color={agent?.color}
-				emoji={agent?.emoji ?? starterAgent.value?.emoji}
-				size="xs"
-			/>
-			<span className="truncate">{agent?.name ?? starterAgent.value?.name}</span>
-			<ChevronDown className="size-3.5 shrink-0 text-meta" />
-		</button>
+		<AgentPillTransition part="pill">
+			<button
+				type="button"
+				onClick={() => {
+					setIsAgentDialogOpen(true);
+				}}
+				title="Choose the agent"
+				className="flex h-11 max-w-60 cursor-pointer items-center gap-2 rounded-full bg-track pr-3.5 pl-1.5 text-[13.5px] font-medium text-foreground transition-colors hover:brightness-95 dark:hover:brightness-125"
+			>
+				<AgentPillTransition part="avatar">
+					<AgentAvatar
+						color={agent?.color}
+						emoji={agent?.emoji ?? starterAgent.value?.emoji}
+						size="xs"
+					/>
+				</AgentPillTransition>
+				<AgentPillTransition part="name">
+					<span className="truncate">{agent?.name ?? starterAgent.value?.name}</span>
+				</AgentPillTransition>
+				<AgentPillTransition part="chevron">
+				<ChevronDown className="size-3.5 shrink-0 text-meta" />
+			</AgentPillTransition>
+			</button>
+		</AgentPillTransition>
 	);
 
 	return (
@@ -198,53 +230,57 @@ const StarterChatPage = () => {
 		<div className="mx-auto flex min-h-full w-full max-w-[920px] flex-col items-center gap-8 px-6 pt-[max(4rem,calc(50dvh-12rem))] pb-16">
 			<div className="flex flex-col items-center gap-4">
 				{/* Fixed box so the heading never shifts while the agent loads. */}
-				<Link
-					href={`/agents/${agentId}`}
-					title="Open the agent"
-					aria-label={`Open ${agent?.name ?? starterAgent.value?.name ?? "the agent"}`}
-					className="block size-16 shrink-0 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-				>
-					{(agent ?? starterAgent.value) && (
-						<AgentAvatar
-							color={agent?.color}
-							emoji={agent?.emoji ?? starterAgent.value?.emoji}
-							size="xl"
-							// Live 3D scene: turns toward the pointer anywhere on the page.
-							motion
-							hop
-						/>
-					)}
-				</Link>
+				<HeroAvatarTransition agentId={agentId}>
+					<Link
+						href={`/agents/${agentId}`}
+						title="Open the agent"
+						aria-label={`Open ${agent?.name ?? starterAgent.value?.name ?? "the agent"}`}
+						className="block size-16 shrink-0 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					>
+						{(agent ?? starterAgent.value) && (
+							<AgentAvatar
+								color={agent?.color}
+								emoji={agent?.emoji ?? starterAgent.value?.emoji}
+								size="xl"
+								// Live 3D scene: turns toward the pointer anywhere on the page.
+								motion
+								hop
+							/>
+						)}
+					</Link>
+				</HeroAvatarTransition>
 				<h1 className="text-center text-[40px] leading-[1.1] font-semibold tracking-[-0.03em] text-foreground">
 					What do you need done?
 				</h1>
 			</div>
 
 			<div className="w-full space-y-3">
-				<ChatPromptInput
-					size="hero"
-					placeholder="Ask anything"
-					leadingTools={agentPill}
-					blocked={blockedReason !== null}
-					onSubmit={(message) => handleSubmit(message)}
-					status={isCreating ? "streaming" : "ready"}
-					className="w-full"
-					selectedModel={selectedModel}
-					onModelChange={(modelId) => {
-						setSelectedModel(modelId);
-						// Levels differ per model — a carried-over choice could be
-						// one the new model rejects.
-						setReasoningEffort(null);
-					}}
-					selectedEffort={reasoningEffort}
-					onEffortChange={setReasoningEffort}
-					agentReady={agentReady}
-					acceptsFiles={acceptsFiles}
-					disconnectedServers={disconnectedMcpServers}
-					onAllConnected={() => {
-						refetchReady();
-					}}
-				/>
+				<ComposerTransition>
+					<ChatPromptInput
+						size="hero"
+						placeholder="Ask anything"
+						leadingTools={agentPill}
+						blocked={blockedReason !== null}
+						onSubmit={(message) => handleSubmit(message)}
+						status={isCreating ? "streaming" : "ready"}
+						className="w-full"
+						selectedModel={selectedModel}
+						onModelChange={(modelId) => {
+							setSelectedModel(modelId);
+							// Levels differ per model — a carried-over choice could be
+							// one the new model rejects.
+							setReasoningEffort(null);
+						}}
+						selectedEffort={reasoningEffort}
+						onEffortChange={setReasoningEffort}
+						agentReady={agentReady}
+						acceptsFiles={acceptsFiles}
+						disconnectedServers={disconnectedMcpServers}
+						onAllConnected={() => {
+							refetchReady();
+						}}
+					/>
+				</ComposerTransition>
 				{blockedReason === "sandbox" && (
 					<div className="flex items-center gap-3 rounded-2xl border border-border bg-card/70 px-4 py-3">
 						<p className="flex-1 text-sm text-muted-foreground">
@@ -296,6 +332,9 @@ const StarterChatPage = () => {
 							when={shortTimeAgo(thread.createdAt)}
 							// Every row is the selected agent's.
 							agentPlacement="none"
+							// Three rows: cheap, and a prefetched thread opens in
+							// one commit, so the composer can glide down into it.
+							prefetch
 							className="px-3 py-2.5 text-[14.5px]"
 						/>
 					))}
@@ -303,6 +342,7 @@ const StarterChatPage = () => {
 			)}
 
 			<SelectAgentDialog
+				currentAgentId={agentId}
 				open={isAgentDialogOpen}
 				onOpenChange={setIsAgentDialogOpen}
 				onAgentSelect={(a) => {

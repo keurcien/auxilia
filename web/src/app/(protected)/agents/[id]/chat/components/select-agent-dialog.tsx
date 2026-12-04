@@ -9,16 +9,20 @@ import {
 } from "@/components/ui/dialog";
 import { SearchBar } from "@/components/ui/search-bar";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
+import { AGENT_SWITCH, AvatarSourceTransition } from "@/components/ui/shared-transitions";
 import type { Agent } from "@/types/agents";
 import { useAgentsStore } from "@/stores/agents-store";
 
 interface SelectAgentDialogProps {
+	/** The agent whose hero avatar is on screen: its row can't share the name. */
+	currentAgentId: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	onAgentSelect?: (agent: Agent) => void;
 }
 
 export function SelectAgentDialog({
+	currentAgentId,
 	open,
 	onOpenChange,
 	onAgentSelect,
@@ -29,8 +33,14 @@ export function SelectAgentDialog({
 
 	const handleSelectAgent = (agent: Agent) => {
 		onAgentSelect?.(agent);
-		onOpenChange(false);
-		router.push(`/agents/${agent.id}/chat`);
+		if (agent.id === currentAgentId) {
+			onOpenChange(false);
+			return;
+		}
+		// Left open: the navigation unmounts it with the page, in the same
+		// commit that mounts the new hero, so the row's avatar can fly into
+		// it. Closing first would remove the row before the transition starts.
+		router.push(`/agents/${agent.id}/chat`, { transitionTypes: [AGENT_SWITCH] });
 	};
 
 	const filteredAgents = agents
@@ -66,13 +76,19 @@ export function SelectAgentDialog({
 							key={agent.id}
 							className="flex items-center gap-3.5 px-3 py-2.5 rounded-[14px] hover:bg-hover dark:hover:bg-white/5 cursor-pointer transition-colors group"
 							onClick={() => { handleSelectAgent(agent); }}
+							onPointerEnter={() => { router.prefetch(`/agents/${agent.id}/chat`); }}
 						>
-							<AgentAvatar
-								color={agent.color}
-								emoji={agent.emoji}
-								size="md"
-								className="transition-transform duration-300 group-hover:scale-105"
-							/>
+							<AvatarSourceTransition
+								agentId={agent.id}
+								active={open && agent.id !== currentAgentId}
+							>
+								<AgentAvatar
+									color={agent.color}
+									emoji={agent.emoji}
+									size="md"
+									className="transition-transform duration-300 group-hover:scale-105"
+								/>
+							</AvatarSourceTransition>
 							<span className="text-[13.5px] font-semibold text-ink dark:text-panel-button truncate">
 								{agent.name}
 							</span>

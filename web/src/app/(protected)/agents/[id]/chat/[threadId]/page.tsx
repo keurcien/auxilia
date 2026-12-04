@@ -12,6 +12,7 @@ import {
 } from "@/components/ai-elements/conversation";
 import { Button } from "@/components/ui/button";
 import ChatPromptInput from "../components/prompt-input";
+import { ComposerTransition } from "@/components/ui/shared-transitions";
 import { AlertTriangle, ArchiveIcon, CircleSlash, ServerCrash, ShieldCheck } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useAgentsStore } from "@/stores/agents-store";
@@ -206,10 +207,6 @@ const ChatPage = () => {
               </Button>
             </div>
           </div>
-        ) : meta.status !== "ready" ? (
-          // Metadata still loading (first open, or a Retry in flight): no
-          // composer yet, so nothing can be sent alongside a parked message.
-          <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-4" aria-busy="true" />
         ) : sandboxDown ? (
           <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-6">
             <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-4 py-3">
@@ -241,20 +238,29 @@ const ChatPage = () => {
             </div>
           </div>
         ) : (
-          <ChatPromptInput
-            onSubmit={actions.send}
-            queueFull={queue.full}
-            status={run.isLoading ? "streaming" : "ready"}
-            className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-4"
-            stop={actions.stop}
-            selectedModel={thread?.modelId ?? undefined}
-            readOnlyModel={true}
-            selectedEffort={thread?.reasoningEffort ?? null}
-            agentReady={agentReady}
-            acceptsFiles={acceptsFiles}
-            disconnectedServers={disconnectedMcpServers}
-            onAllConnected={refetchReady}
-          />
+          <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-4">
+            <ComposerTransition>
+              <ChatPromptInput
+                // Metadata still loading (first open, or a Retry in flight):
+                // shown but blocked, so nothing is sent alongside a parked
+                // message. Rendered from the first frame so the composer
+                // never pops in, and its view transition finds its pair.
+                blocked={meta.status !== "ready"}
+                onSubmit={actions.send}
+                queueFull={queue.full}
+                status={run.isLoading ? "streaming" : "ready"}
+                className="w-full"
+                stop={actions.stop}
+                selectedModel={thread?.modelId ?? undefined}
+                readOnlyModel={true}
+                selectedEffort={thread?.reasoningEffort ?? null}
+                agentReady={agentReady}
+                acceptsFiles={acceptsFiles}
+                disconnectedServers={disconnectedMcpServers}
+                onAllConnected={refetchReady}
+              />
+            </ComposerTransition>
+          </div>
         )}
       </div>
     </div>

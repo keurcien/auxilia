@@ -23,8 +23,8 @@ import { useRailStore } from "@/stores/rail-store";
 import { HistoryPanel } from "./history-panel";
 import { MoreMenu } from "./more-menu";
 import { AgentsMenu } from "./agents-menu";
+import { STARTER_ROUTE, starterTransitionTypes } from "@/components/ui/shared-transitions";
 
-const STARTER_ROUTE = /^\/agents\/[^/]+\/chat\/?$/;
 
 
 /** 44px rail button; the active one is a raised white tile. */
@@ -90,7 +90,10 @@ export function AppRail() {
 		const lastAgentId = threads[0]?.agentId;
 		const target =
 			usableAgents.find((agent) => agent.id === lastAgentId) ?? usableAgents[0];
-		if (target) router.push(`/agents/${target.id}/chat`);
+		if (target)
+			router.push(`/agents/${target.id}/chat`, {
+				transitionTypes: starterTransitionTypes(pathname),
+			});
 	};
 
 	const onStarter = STARTER_ROUTE.test(pathname);

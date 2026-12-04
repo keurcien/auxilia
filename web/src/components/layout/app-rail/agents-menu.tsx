@@ -7,6 +7,11 @@ import { ArrowRight, Bot, Plus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
+import {
+	AvatarSourceTransition,
+	STARTER_ROUTE,
+	starterTransitionTypes,
+} from "@/components/ui/shared-transitions";
 import { useAgentsStore } from "@/stores/agents-store";
 import { useThreadsStore } from "@/stores/threads-store";
 import { useUserStore } from "@/stores/user-store";
@@ -68,6 +73,12 @@ export function AgentsMenu({
 	const role = useUserStore((state) => state.user?.role);
 	const { open, mounted, buttonProps, menuProps } = useHoverMenu("agents", { align: "center" });
 	const recent = recentAgents(agents, threads);
+	// An agent's avatar flies from this menu into the starter page's hero.
+	// Off on the starter page: its hero already holds an agent's name, and
+	// the menu stays mounted there, so a name freed by the old hero would
+	// fly back into the menu. Arriving there flips it off in the
+	// navigation's commit, which is what releases the clicked row's name.
+	const avatarsTravel = open && !STARTER_ROUTE.test(pathname);
 
 	return (
 		<>
@@ -94,11 +105,14 @@ export function AgentsMenu({
 							<Link
 								key={agent.id}
 								href={`/agents/${agent.id}/chat`}
+								transitionTypes={starterTransitionTypes(pathname)}
 								role="menuitem"
 								title={`New chat with ${agent.name}`}
 								className={cn(itemClass, "font-medium text-foreground")}
 							>
-								<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
+								<AvatarSourceTransition agentId={agent.id} active={avatarsTravel}>
+									<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
+								</AvatarSourceTransition>
 								<span className="min-w-0 flex-1 truncate">{agent.name}</span>
 							</Link>
 						))}

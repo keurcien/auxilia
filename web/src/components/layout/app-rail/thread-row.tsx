@@ -63,6 +63,12 @@ interface ThreadRowProps {
 	 * time, or nowhere (a list that is all one agent's).
 	 */
 	agentPlacement?: "below" | "inline" | "none";
+	/**
+	 * Prefetch the thread's route. Off by default (a long list would fire a
+	 * request per row); a short list turns it on so opening a thread commits
+	 * in one go and its view transition can run.
+	 */
+	prefetch?: boolean;
 }
 
 /** One thread as a link row: avatar, title, status, time. */
@@ -75,14 +81,14 @@ export function ThreadRow({
 	className,
 	whenClassName,
 	agentPlacement = "below",
+	prefetch = false,
 }: ThreadRowProps) {
 	const { title, agent, subtitle } = threadLabels(thread);
 	const failed = thread.lastRunStatus === "error" || thread.lastRunStatus === "timeout";
 	return (
 		<Link
 			href={threadHref(thread)}
-			// Every visible link would otherwise fire router prefetches on load.
-			prefetch={false}
+			prefetch={prefetch}
 			title={subtitle ?? undefined}
 			onClick={onNavigate}
 			aria-current={active ? "page" : undefined}

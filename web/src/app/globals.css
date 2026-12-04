@@ -674,3 +674,194 @@
 		animation: none;
 	}
 }
+
+/* Shared-element view transitions (components/ui/shared-transitions.tsx).
+   React names the boundaries and tags them with these classes; the browser
+   animates the snapshots. */
+
+/* Clicks during a transition reach the live page, not the overlay. */
+::view-transition {
+	pointer-events: none;
+}
+
+/* The page behind the named elements: a quick crossfade. */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 220ms;
+}
+
+/* An avatar flying from where it was clicked into the hero slot. */
+::view-transition-group(.avatar-morph) {
+	animation-duration: 480ms;
+	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-image-pair(.avatar-morph) {
+	animation-name: via-blur;
+}
+
+/* The hero avatar, when nothing flies in: pops up as it mounts. */
+.hero-pop {
+	animation: avatar-pop 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms both;
+}
+
+/* The composer gliding between the hero slot and the thread's foot. */
+::view-transition-group(.composer-morph) {
+	animation-duration: 440ms;
+	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* The two composers differ (hero placeholder and pills, thread reply line):
+   the new one fades in over the old, which only then fades out, so the
+   card never dips (two composers in the same spot, thread to thread, look
+   still). */
+::view-transition-old(.composer-morph) {
+	animation: 160ms ease-out 160ms both vt-fade-out;
+}
+::view-transition-new(.composer-morph) {
+	animation: 180ms ease-out both vt-fade-in;
+}
+@keyframes vt-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+@keyframes vt-fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+/* Agent switch (one starter page to another, type `agent-switch`): the
+   page and the composer swap at once, nothing crossfades. Only the agent
+   pill's parts move, and the hero pops (`.hero-pop`). */
+:root:active-view-transition-type(agent-switch)::view-transition-old(root) {
+	animation: none;
+	opacity: 0;
+}
+:root:active-view-transition-type(agent-switch)::view-transition-new(root) {
+	animation: none;
+}
+/* The hero avatar: the old one walks off to the right and disappears
+   behind an imaginary wall; the new one steps out from behind the left one.
+   The walls are a soft mask: opaque over the avatar's spot and 16px past
+   it, then fading out over 40px on each side. The mask sits on the moving
+   snapshots and slides against them (mask-position runs opposite to the
+   translate), so the walls stay put on screen. 120px of travel takes each
+   avatar fully past its wall. */
+::view-transition-group(.hero-swap) {
+	animation-duration: 1000ms;
+}
+::view-transition-old(.hero-swap),
+::view-transition-new(.hero-swap) {
+	mask-image: linear-gradient(
+		to right,
+		transparent,
+		#000 40px,
+		#000 calc(100% - 40px),
+		transparent
+	);
+	mask-size: calc(100% + 112px) 100%;
+	mask-repeat: no-repeat;
+}
+::view-transition-old(.hero-swap) {
+	animation: 560ms cubic-bezier(0.45, 0, 0.75, 0.4) both hero-out;
+}
+::view-transition-new(.hero-swap) {
+	animation: 640ms cubic-bezier(0.2, 0.7, 0.2, 1) 380ms both hero-in;
+}
+@keyframes hero-out {
+	from {
+		transform: translateX(0);
+		mask-position: -56px 0;
+	}
+	to {
+		transform: translateX(120px);
+		mask-position: -176px 0;
+	}
+}
+@keyframes hero-in {
+	from {
+		transform: translateX(-120px);
+		mask-position: 64px 0;
+	}
+	to {
+		transform: translateX(0);
+		mask-position: -56px 0;
+	}
+}
+
+/* The pill's background resizes to the new name. */
+::view-transition-group(.pill-pill) {
+	animation-duration: 480ms;
+	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(.pill-pill),
+::view-transition-new(.pill-pill) {
+	animation: none;
+	height: 100%;
+}
+::view-transition-old(.pill-pill) {
+	opacity: 0;
+}
+/* The name and the avatar roll: the old one leaves upward, the new one
+   rises into place. Drawn at their own size, never stretched to the
+   other name's width. The chevron and the tools after the pill only
+   slide to their new place. */
+::view-transition-group(.pill-name),
+::view-transition-group(.pill-avatar),
+::view-transition-group(.pill-chevron),
+::view-transition-group(.pill-tools) {
+	animation-duration: 480ms;
+	animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(.pill-name),
+::view-transition-new(.pill-name) {
+	width: auto;
+	height: 100%;
+	object-fit: none;
+	object-position: left center;
+}
+::view-transition-old(.pill-name),
+::view-transition-old(.pill-avatar) {
+	animation: 240ms cubic-bezier(0.45, 0, 0.55, 1) both pill-out;
+}
+::view-transition-new(.pill-name),
+::view-transition-new(.pill-avatar) {
+	animation: 420ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both pill-in;
+}
+@keyframes pill-out {
+	to {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+@keyframes pill-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+@keyframes via-blur {
+	30% {
+		filter: blur(2px);
+	}
+}
+@keyframes avatar-pop {
+	from {
+		opacity: 0;
+		transform: translateY(10px) scale(0.6);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.hero-pop {
+		animation: none;
+	}
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*),
+	::view-transition-image-pair(*) {
+		animation-duration: 0s !important;
+		animation-delay: 0s !important;
+	}
+}

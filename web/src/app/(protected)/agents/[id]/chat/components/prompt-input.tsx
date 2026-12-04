@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { AgentPillTransition } from "@/components/ui/shared-transitions";
 import { ModelSelectorLogo } from "@/components/ai-elements/model-selector";
 import {
 	PromptInput,
@@ -282,175 +283,181 @@ const ChatPromptInput = ({
 				<PromptInputFooter className={hero ? "px-4 pt-0 pb-4" : "px-2.5 pt-0 pb-2.5"}>
 					<PromptInputTools className="gap-2">
 						{leadingTools}
-						{noAttachments ? (
-							<Tooltip>
-								<TooltipTrigger asChild>
-									<span>
-										<PromptInputAddAttachmentButton
-											disabled
-											className={cn(composerPillClass, "w-11 px-0")}
-										/>
-									</span>
-								</TooltipTrigger>
-								<TooltipContent>
-									File uploads are unavailable for this model and agent.
-								</TooltipContent>
-							</Tooltip>
-						) : (
-							<PromptInputAddAttachmentButton
-								disabled={agentReady === false}
-								className={cn(
-									composerPillClass,
-									"w-11 px-0",
-								)}
-							/>
-						)}
-						{readOnlyModel ? (
-							<PromptInputButton disabled className={composerPillClass}>
-								{selectedModelData?.chefSlug && (
-									<ModelSelectorLogo provider={selectedModelData.chefSlug} />
-								)}
-								{selectedModelData?.name && (
-									<span className="truncate text-left">
-										{selectedModelData.name}
-									</span>
-								)}
-							</PromptInputButton>
-						) : (
-							<Dialog
-								open={modelSelectorOpen}
-								onOpenChange={handleModelSelectorOpenChange}
-							>
-								<DialogTrigger asChild>
-									<PromptInputButton className={composerPillClass}>
-										{selectedModelData ? (
-											<>
-												<ModelSelectorLogo
-													provider={selectedModelData.chefSlug}
+						{/* The rest of the tools, as one block: on an agent switch it slides
+						    with the agent pill's new width instead of jumping. */}
+						<AgentPillTransition part="tools">
+							<div className="flex items-center gap-2">
+								{noAttachments ? (
+									<Tooltip>
+										<TooltipTrigger asChild>
+											<span>
+												<PromptInputAddAttachmentButton
+													disabled
+													className={cn(composerPillClass, "w-11 px-0")}
 												/>
-												<span className="truncate text-left">
-													{selectedModelData.name}
-												</span>
-											</>
-										) : (
-											<span className="truncate text-left text-meta dark:text-panel-dim">
-												Select model
+											</span>
+										</TooltipTrigger>
+										<TooltipContent>
+											File uploads are unavailable for this model and agent.
+										</TooltipContent>
+									</Tooltip>
+								) : (
+									<PromptInputAddAttachmentButton
+										disabled={agentReady === false}
+										className={cn(
+											composerPillClass,
+											"w-11 px-0",
+										)}
+									/>
+								)}
+								{readOnlyModel ? (
+									<PromptInputButton disabled className={composerPillClass}>
+										{selectedModelData?.chefSlug && (
+											<ModelSelectorLogo provider={selectedModelData.chefSlug} />
+										)}
+										{selectedModelData?.name && (
+											<span className="truncate text-left">
+												{selectedModelData.name}
 											</span>
 										)}
 									</PromptInputButton>
-								</DialogTrigger>
-								<DialogContent className="gap-0 p-0">
-									<div className="px-6 pt-6 pb-4">
-										<DialogTitle>Select a model</DialogTitle>
-										<DialogDescription className="mt-1.5">
-											Choose the model powering this chat
-										</DialogDescription>
-									</div>
-
-									<div className="px-6 pb-3">
-										<SearchBar
-											placeholder="Search models..."
-											value={modelSearch}
-											onChange={setModelSearch}
-										/>
-									</div>
-
-									<div className="px-4 pb-5 max-h-[55vh] overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-										{!hasModelResults ? (
-											<div className="px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
-												No models found.
-											</div>
-										) : (
-											Object.entries(groupedModels).map(
-												([chefName, chefModels]) => (
-													<div key={chefName} className="px-2 pt-2">
-														<div className="px-3 pb-1.5 text-[12.5px] font-medium text-meta dark:text-panel-dim">
-															{chefName}
-														</div>
-														<div className="flex flex-col gap-0.5">
-															{chefModels.map((m) => {
-																const isActive = currentModel === m.id;
-																return (
-																	<button
-																		key={m.id}
-																		type="button"
-																		onClick={() => {
-																			handleModelChange(m.id);
-																			handleModelSelectorOpenChange(false);
-																		}}
-																		className={cn(
-																			"flex w-full items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-colors text-left outline-none",
-																			"text-[13.5px] font-medium text-foreground",
-																			isActive
-																				? "bg-petrol-tint dark:bg-white/10"
-																				: "hover:bg-hover dark:hover:bg-white/5",
-																		)}
-																	>
-																		<ModelSelectorLogo provider={m.chefSlug} />
-																		<span className="flex-1 truncate">
-																			{m.name}
-																		</span>
-																		{isActive && (
-																			<CheckIcon
-																				className="ml-auto size-4 shrink-0 text-petrol"
-																				strokeWidth={3}
-																			/>
-																		)}
-																	</button>
-																);
-															})}
-														</div>
-													</div>
-												),
-											)
-										)}
-									</div>
-								</DialogContent>
-							</Dialog>
-						)}
-						{readOnlyModel
-							? // Existing threads pin the effort with the model — show it
-								// only when one was explicitly chosen (and still declared).
-								validatedEffort && (
-									<PromptInputButton disabled className={composerPillClass}>
-										<BrainIcon className="size-3.5" />
-										<span className="truncate text-left">
-											{effortLabel(validatedEffort)}
-										</span>
-									</PromptInputButton>
-								)
-							: effortLevels.length > 0 && (
-									<DropdownMenu
-										align="start"
-										side="top"
-										items={[
-											{
-												label: effortDefault
-													? `Default (${effortLabel(effortDefault)})`
-													: "Auto",
-												active: !validatedEffort,
-												onClick: () => {
-													onEffortChange?.(null);
-												},
-											},
-											...effortLevels.map((level) => ({
-												label: effortLabel(level),
-												active: validatedEffort === level,
-												onClick: () => {
-													onEffortChange?.(level);
-												},
-											})),
-										]}
-										trigger={
+								) : (
+									<Dialog
+										open={modelSelectorOpen}
+										onOpenChange={handleModelSelectorOpenChange}
+									>
+										<DialogTrigger asChild>
 											<PromptInputButton className={composerPillClass}>
+												{selectedModelData ? (
+													<>
+														<ModelSelectorLogo
+															provider={selectedModelData.chefSlug}
+														/>
+														<span className="truncate text-left">
+															{selectedModelData.name}
+														</span>
+													</>
+												) : (
+													<span className="truncate text-left text-meta dark:text-panel-dim">
+														Select model
+													</span>
+												)}
+											</PromptInputButton>
+										</DialogTrigger>
+										<DialogContent className="gap-0 p-0">
+											<div className="px-6 pt-6 pb-4">
+												<DialogTitle>Select a model</DialogTitle>
+												<DialogDescription className="mt-1.5">
+													Choose the model powering this chat
+												</DialogDescription>
+											</div>
+
+											<div className="px-6 pb-3">
+												<SearchBar
+													placeholder="Search models..."
+													value={modelSearch}
+													onChange={setModelSearch}
+												/>
+											</div>
+
+											<div className="px-4 pb-5 max-h-[55vh] overflow-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+												{!hasModelResults ? (
+													<div className="px-4 py-8 text-center text-[13px] text-meta dark:text-panel-dim">
+														No models found.
+													</div>
+												) : (
+													Object.entries(groupedModels).map(
+														([chefName, chefModels]) => (
+															<div key={chefName} className="px-2 pt-2">
+																<div className="px-3 pb-1.5 text-[12.5px] font-medium text-meta dark:text-panel-dim">
+																	{chefName}
+																</div>
+																<div className="flex flex-col gap-0.5">
+																	{chefModels.map((m) => {
+																		const isActive = currentModel === m.id;
+																		return (
+																			<button
+																				key={m.id}
+																				type="button"
+																				onClick={() => {
+																					handleModelChange(m.id);
+																					handleModelSelectorOpenChange(false);
+																				}}
+																				className={cn(
+																					"flex w-full items-center gap-3 px-3 py-2.5 rounded-lg cursor-pointer transition-colors text-left outline-none",
+																					"text-[13.5px] font-medium text-foreground",
+																					isActive
+																						? "bg-petrol-tint dark:bg-white/10"
+																						: "hover:bg-hover dark:hover:bg-white/5",
+																				)}
+																			>
+																				<ModelSelectorLogo provider={m.chefSlug} />
+																				<span className="flex-1 truncate">
+																					{m.name}
+																				</span>
+																				{isActive && (
+																					<CheckIcon
+																						className="ml-auto size-4 shrink-0 text-petrol"
+																						strokeWidth={3}
+																					/>
+																				)}
+																			</button>
+																		);
+																	})}
+																</div>
+															</div>
+														),
+													)
+												)}
+											</div>
+										</DialogContent>
+									</Dialog>
+								)}
+								{readOnlyModel
+									? // Existing threads pin the effort with the model — show it
+										// only when one was explicitly chosen (and still declared).
+										validatedEffort && (
+											<PromptInputButton disabled className={composerPillClass}>
 												<BrainIcon className="size-3.5" />
 												<span className="truncate text-left">
-													{effortPillLabel}
+													{effortLabel(validatedEffort)}
 												</span>
 											</PromptInputButton>
-										}
-									/>
-								)}
+										)
+									: effortLevels.length > 0 && (
+											<DropdownMenu
+												align="start"
+												side="top"
+												items={[
+													{
+														label: effortDefault
+															? `Default (${effortLabel(effortDefault)})`
+															: "Auto",
+														active: !validatedEffort,
+														onClick: () => {
+															onEffortChange?.(null);
+														},
+													},
+													...effortLevels.map((level) => ({
+														label: effortLabel(level),
+														active: validatedEffort === level,
+														onClick: () => {
+															onEffortChange?.(level);
+														},
+													})),
+												]}
+												trigger={
+													<PromptInputButton className={composerPillClass}>
+														<BrainIcon className="size-3.5" />
+														<span className="truncate text-left">
+															{effortPillLabel}
+														</span>
+													</PromptInputButton>
+												}
+											/>
+										)}
+							</div>
+						</AgentPillTransition>
 					</PromptInputTools>
 					{agentReady === false ? (
 						<ConnectButton

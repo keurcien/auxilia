@@ -303,6 +303,23 @@ function AgentAvatar2D({
 	);
 }
 
+/** Size the still picture is rendered at: 2× past the screen's pixels so the
+ * silhouette and the eye glints stay crisp after the browser scales it down. */
+function stillSize(width: number): [number, number] {
+	const dpr = Math.min(window.devicePixelRatio || 1, 3);
+	const w = Math.min(1024, Math.round(width * dpr * 2));
+	return [w, Math.round(w * 1.1)];
+}
+
+/**
+ * Still pictures already rendered, readable synchronously: a remounted
+ * avatar (an agent switch remounts the whole page) shows its picture in its
+ * first frame instead of blinking blank and fading back in.
+ */
+const readyStills = new Map<string, string>();
+const stillKey = (look: { tint: string; shape: Shape }, width: number) =>
+	`${look.tint}|${look.shape}|${width}`;
+
 /**
  * Agent avatar, in 3D (three.js): a glossy tinted soft-box head with two
  * eyes. The tint comes from the agent's colour, see `lookFor`.
@@ -319,21 +336,21 @@ export function AgentAvatar(props: AgentAvatarProps) {
 	const tint = agentTint(color);
 	const { shape } = lookFor(`${emoji ?? ""}|${color ?? ""}`);
 	const look = useMemo(() => ({ tint, shape }), [tint, shape]);
-	const [src, setSrc] = useState<string | null>(null);
+	const [cachedSrc] = useState(() =>
+		typeof window === "undefined" ? null : (readyStills.get(stillKey(look, width)) ?? null),
+	);
+	const [src, setSrc] = useState<string | null>(cachedSrc);
 	const [failed, setFailed] = useState(false);
 	const liveRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		if (motion) return;
 		let cancelled = false;
-		// Supersample 2× past the screen's pixels so the silhouette and the
-		// eye glints stay crisp after the browser scales the picture down.
-		const dpr = Math.min(window.devicePixelRatio || 1, 3);
-		const w = Math.min(1024, Math.round(width * dpr * 2));
-		const h = Math.round(w * 1.1);
+		const [w, h] = stillSize(width);
 		void import("./agent-avatar-3d")
 			.then((m) => m.renderStill(look, w, h))
 			.then((url) => {
+				if (url) readyStills.set(stillKey(look, width), url);
 				if (cancelled) return;
 				if (url) setSrc(url);
 				else setFailed(true);
@@ -384,7 +401,11 @@ export function AgentAvatar(props: AgentAvatarProps) {
 						src={src}
 						alt=""
 						draggable={false}
-						className="block size-full object-contain animate-in fade-in duration-200"
+						className={cn(
+							"block size-full object-contain",
+							// Only a picture that arrives late fades in.
+							src !== cachedSrc && "animate-in fade-in duration-200",
+						)}
 					/>
 				)
 			)}
