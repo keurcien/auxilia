@@ -718,7 +718,7 @@ export function ArtifactWorkspace({
             style={
               { "--panel-w": width ? `${width}px` : "50%" } as CSSProperties
             }
-            className="@container/panel absolute inset-0 z-30 flex min-w-0 flex-col border-l border-hairline bg-background @min-[680px]/ws:relative @min-[680px]/ws:inset-auto @min-[680px]/ws:w-[var(--panel-w)] @min-[680px]/ws:min-w-80 @min-[680px]/ws:max-w-[calc(100%-22.5rem)] @min-[680px]/ws:flex-none"
+            className="@container/panel absolute inset-0 top-(--chat-header-h,0px) z-30 flex min-w-0 flex-col border-l border-hairline bg-background @min-[680px]/ws:relative @min-[680px]/ws:inset-auto @min-[680px]/ws:mt-(--chat-header-h,0px) @min-[680px]/ws:w-[var(--panel-w)] @min-[680px]/ws:min-w-80 @min-[680px]/ws:max-w-[calc(100%-22.5rem)] @min-[680px]/ws:flex-none"
           >
             <ResizeHandle
               container={container}

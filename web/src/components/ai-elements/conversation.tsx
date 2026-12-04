@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ArrowDownIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { ComponentProps, FC } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -51,8 +51,11 @@ export const ConversationContent = ({
 	</StickToBottom.Content>
 );
 
-/** Gap kept above a pinned user turn. */
-const PIN_GAP_PX = 16;
+/** Gap kept above a pinned user turn: the content's own top padding, so a
+ * pinned turn lands where the first message sits (clear of a floating
+ * header). */
+const pinGap = (content: HTMLElement | null) =>
+	content ? parseFloat(getComputedStyle(content).paddingTop) || 0 : 0;
 /** Scrolled further down than the pin by more than this: follow the bottom. */
 const PIN_RELEASE_PX = 24;
 
@@ -93,8 +96,8 @@ export const ConversationPin = ({
 		const scroll = scrollRef.current;
 		const el = pinned.current;
 		if (!scroll || !el?.isConnected) return null;
-		return Math.max(0, offsetIn(scroll, el) - PIN_GAP_PX);
-	}, [scrollRef]);
+		return Math.max(0, offsetIn(scroll, el) - pinGap(contentRef.current));
+	}, [scrollRef, contentRef]);
 
 	// Size the spacer so the pinned turn can reach the top of the view.
 	const fit = useCallback(() => {
@@ -154,19 +157,34 @@ export const ConversationPin = ({
 	return null;
 };
 
-/** Whether real content (not the pin spacer) lies below the view. */
-const useMoreBelow = () => {
+/** Fade lengths at the conversation's edges (see `.conversation-edges`): they
+ * soften the panel's top and bottom edges, behind the floating header and
+ * composer. */
+const FADE_TOP_PX = 32;
+const FADE_BOTTOM_PX = 32;
+
+/** Whether text lies above the view, and real content below it — not the pin
+ * spacer, nor the bottom padding that clears a floating composer. */
+const useConversationEdges = () => {
 	const { scrollRef, contentRef } = useStickToBottomContext();
-	const [more, setMore] = useState(false);
+	const [edges, setEdges] = useState({ above: false, below: false });
 	useEffect(() => {
 		const scroll = scrollRef.current;
 		const content = contentRef.current;
 		if (!scroll || !content) return;
 		const measure = () => {
 			const spacer = spacerOf(content)?.offsetHeight ?? 0;
+			const padding = parseFloat(getComputedStyle(content).paddingBottom) || 0;
 			const below =
-				scroll.scrollHeight - spacer - scroll.clientHeight - scroll.scrollTop;
-			setMore(below > 70);
+				scroll.scrollHeight -
+				spacer -
+				padding -
+				scroll.clientHeight -
+				scroll.scrollTop;
+			const next = { above: scroll.scrollTop > 4, below: below > 70 };
+			setEdges((prev) =>
+				prev.above === next.above && prev.below === next.below ? prev : next
+			);
 		};
 		measure();
 		scroll.addEventListener("scroll", measure, { passive: true });
@@ -178,23 +196,26 @@ const useMoreBelow = () => {
 			observer.disconnect();
 		};
 	}, [scrollRef, contentRef]);
-	return more;
+	return edges;
 };
 
-/** Fades the conversation's lower edge into the page — only while there is
- * more of it below, so the real last message is never washed out. */
-export const ConversationFade = ({ className }: { className?: string }) => {
-	const more = useMoreBelow();
-	if (!more) return null;
-	return (
-		<div
-			className={cn(
-				// No z-index: the scroll button, rendered after it, must stay on top.
-				"pointer-events-none absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-white/80 to-transparent dark:from-black/30",
-				className
-			)}
-		/>
-	);
+/** Dissolves the conversation's edges: lines fade out at the panel's top and
+ * foot instead of being sliced. Each edge fades only while text
+ * lies beyond it, so the first and the real last message are never washed
+ * out. Pair with `className="conversation-edges"` on `Conversation`. */
+export const ConversationFade = () => {
+	const { scrollRef } = useStickToBottomContext();
+	const { above, below } = useConversationEdges();
+	useEffect(() => {
+		const scroll = scrollRef.current;
+		if (!scroll) return;
+		scroll.style.setProperty("--fade-top", above ? `${FADE_TOP_PX}px` : "0px");
+		scroll.style.setProperty(
+			"--fade-bottom",
+			below ? `${FADE_BOTTOM_PX}px` : "0px"
+		);
+	}, [scrollRef, above, below]);
+	return null;
 };
 
 export type ConversationScrollButtonProps = ComponentProps<typeof Button>;
@@ -204,7 +225,7 @@ export const ConversationScrollButton = ({
 	...props
 }: ConversationScrollButtonProps) => {
 	const { scrollRef, contentRef } = useStickToBottomContext();
-	const more = useMoreBelow();
+	const { below } = useConversationEdges();
 
 	// A native scroll, not scrollToBottom: under a pin that would stop at the
 	// pinned turn. Landing past the pin hands the view back to stick-to-bottom.
@@ -218,7 +239,7 @@ export const ConversationScrollButton = ({
 		});
 	}, [scrollRef, contentRef]);
 
-	if (!more) return null;
+	if (!below) return null;
 
 	return (
 		<Button

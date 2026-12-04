@@ -246,7 +246,10 @@ const ChatPromptInput = ({
 					// the card shadow. No focus ring or border change on focus.
 					"[&>[data-slot=input-group]]:rounded-[26px]",
 					"[&>[data-slot=input-group]]:border-0",
-					"[&>[data-slot=input-group]]:bg-card",
+					// In a thread the conversation scrolls behind it: frosted glass.
+					hero
+						? "[&>[data-slot=input-group]]:bg-card"
+						: "[&>[data-slot=input-group]]:bg-card/70 [&>[data-slot=input-group]]:backdrop-blur-xl [&>[data-slot=input-group]]:backdrop-saturate-150",
 					"dark:[&>[data-slot=input-group]]:bg-white/[0.06]",
 					"[&>[data-slot=input-group]]:shadow-composer",
 					"[&>[data-slot=input-group]]:has-[[data-slot=input-group-control]:focus-visible]:ring-0",

@@ -468,6 +468,38 @@
 	background-attachment: fixed;
 }
 
+/* The conversation dissolves at its edges instead of being cut: the scroll
+   element masks its top and bottom while text lies beyond them. Each fade
+   ends halfway, so the strip at the panel's edge stays clear.
+   ConversationFade sets the two lengths (0 when there is nothing to hide). */
+@property --fade-top {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+@property --fade-bottom {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+.conversation-edges > div {
+	mask-image: linear-gradient(
+		to bottom,
+		transparent calc(var(--fade-top) / 2),
+		#000 var(--fade-top),
+		#000 calc(100% - var(--fade-bottom)),
+		transparent calc(100% - var(--fade-bottom) / 2)
+	);
+	transition:
+		--fade-top 200ms ease,
+		--fade-bottom 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+	.conversation-edges > div {
+		transition: none;
+	}
+}
+
 /* Markdown tables in a conversation sit on their own white card. */
 [data-streamdown="table-wrapper"] {
 	border: 0 !important;

@@ -142,14 +142,22 @@ function HeaderBar({
 	children: ReactNode;
 }) {
 	return (
+		// Floats over the conversation, which scrolls behind it to the panel's
+		// top edge; the title and the actions stay put in the panel's corners.
 		// The title leads from the left; the right slot never shrinks below the
 		// actions, so a long title truncates — no overlap.
 		// @container: the model pill hides when the header itself is narrow.
-		<div className="@container flex min-h-[84px] shrink-0 items-center gap-3 border-b border-hairline py-3.5 pl-16 pr-4 md:px-6">
-			<div className={cn("flex min-w-0 flex-1 items-center gap-3", className)}>
+		<div className="@container pointer-events-none absolute inset-x-0 top-0 z-20 flex h-(--chat-header-h) items-center gap-3 pl-16 pr-4 md:px-6">
+			<div
+				className={cn(
+					"pointer-events-auto flex min-w-0 items-center gap-3",
+					className,
+				)}
+			>
 				{children}
 			</div>
-			<div className="flex flex-none justify-end">
+			<div className="flex-1" />
+			<div className="pointer-events-auto flex flex-none justify-end">
 				<ActionsSlot />
 			</div>
 		</div>
@@ -158,8 +166,8 @@ function HeaderBar({
 
 /**
  * Glass chat header: the agent's figure (gently animated — the one moving
- * avatar on the screen) and name on the left, model + cost on the right,
- * over a hairline. The agent name leads to the agent's page, gated on
+ * avatar on the screen) and name on the left, model + cost on the right.
+ * No hairline: it floats over the conversation (see HeaderBar). The agent name leads to the agent's page, gated on
  * `editor` there (the gate opens a "No access" dialog when the viewer is too
  * weak).
  */

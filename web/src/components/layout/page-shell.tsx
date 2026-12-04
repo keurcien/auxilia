@@ -46,7 +46,12 @@ export function PageShell({ children }: { children: React.ReactNode }) {
 					{children}
 				</main>
 			) : isChat ? (
-				<main className={`${PANEL_CLASS} flex flex-col bg-(--glass-strong)!`}>
+				// The header floats over the conversation, which runs to the
+				// panel's top edge (see ChatHeader); pages offset what must stay
+				// clear of it by --chat-header-h.
+				<main
+					className={`${PANEL_CLASS} relative flex flex-col bg-(--glass-strong)! [--chat-header-h:84px]`}
+				>
 					<ChatHeader />
 					<div className="flex flex-1 flex-col min-h-0 overflow-hidden">
 						{children}

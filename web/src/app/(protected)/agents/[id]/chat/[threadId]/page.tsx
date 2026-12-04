@@ -1,7 +1,7 @@
 "use client";
 
 import { ArtifactWorkspace } from "@/components/artifacts/workspace";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { isHumanMessage } from "@langchain/core/messages";
 import {
   Conversation,
@@ -106,12 +106,32 @@ const ChatPage = () => {
     };
   }, [threadId, run.isLoading, setCost]);
 
+  // The composer floats over the conversation (the text scrolls behind its
+  // frosted card); its height pads the transcript so the last message still
+  // clears it, and lifts the scroll button above it.
+  const footRef = useRef<HTMLDivElement>(null);
+  const [footHeight, setFootHeight] = useState(0);
+  useEffect(() => {
+    const foot = footRef.current;
+    if (!foot) return;
+    const observer = new ResizeObserver(() => {
+      setFootHeight(foot.offsetHeight);
+    });
+    observer.observe(foot);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
   return (
     <ArtifactWorkspace key={threadId} threadId={threadId} running={run.isLoading} editable={meta.status === "ready" && meta.viewerRole !== "admin" && !meta.agentArchived} refreshKey={JSON.stringify(transcript.toolCalls.map(tc => [tc.id, tc.status]))} order={transcript.toolCalls.map(tc => tc.callId ?? tc.id)}>
-    <div className="h-full flex flex-col w-full overflow-hidden">
+    <div
+      className="h-full flex flex-col w-full overflow-hidden"
+      style={{ "--composer-h": `${footHeight}px` } as CSSProperties}
+    >
       <div className="h-full relative flex flex-1 flex-col min-h-0 w-full">
-        <Conversation>
-          <ConversationContent className="max-w-4xl mx-auto w-full lg:px-10 sm:px-6 px-2">
+        <Conversation className="conversation-edges">
+          <ConversationContent className="max-w-4xl mx-auto w-full lg:px-10 sm:px-6 px-2 pt-[calc(var(--chat-header-h,0px)+16px)] pb-[calc(var(--composer-h)+16px)]">
             <ConversationBody
               messages={transcript.messages}
               toolCalls={transcript.toolCalls}
@@ -134,10 +154,14 @@ const ChatPage = () => {
           </ConversationContent>
           <ConversationPin turns={userTurns} running={run.isLoading} />
           <ConversationFade />
-          <ConversationScrollButton />
+          <ConversationScrollButton className="bottom-[calc(var(--composer-h)+8px)]" />
         </Conversation>
-      </div>
-      <div className="w-full shrink-0">
+      <div
+        ref={footRef}
+        // Clicks pass through the foot's empty margins to the text behind;
+        // only the composer, queue and banners take them.
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-10 [&>*>*]:pointer-events-auto"
+      >
         {queue.messages.length > 0 && (
           // Above the composer, not in the thread: a growing answer would keep
           // moving the buttons away from the cursor. Outside the composer's
@@ -149,7 +173,7 @@ const ChatPage = () => {
         )}
         {meta.status === "error" ? (
           <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-6">
-            <div className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 backdrop-blur-xl px-4 py-3">
               <AlertTriangle className="size-5 shrink-0 text-destructive" />
               <p className="flex-1 text-sm text-destructive">
                 {getApiErrorMessage(openError, "This conversation could not be loaded.")}
@@ -166,7 +190,7 @@ const ChatPage = () => {
           </div>
         ) : meta.viewerRole === "admin" ? (
           <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-6">
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 backdrop-blur-xl px-4 py-3">
               <ShieldCheck className="size-5 shrink-0 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
                 Viewing as admin — this thread belongs to another user and is
@@ -176,7 +200,7 @@ const ChatPage = () => {
           </div>
         ) : meta.agentArchived ? (
           <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-6">
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 backdrop-blur-xl px-4 py-3">
               <ArchiveIcon className="size-5 shrink-0 text-muted-foreground" />
               <p className="text-sm text-muted-foreground">
                 The agent linked to this conversation has been archived. This
@@ -187,7 +211,7 @@ const ChatPage = () => {
           </div>
         ) : !meta.modelAvailable ? (
           <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-6">
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 backdrop-blur-xl px-4 py-3">
               <CircleSlash className="size-5 shrink-0 text-muted-foreground" />
               <p className="flex-1 text-sm text-muted-foreground">
                 The model used by this conversation
@@ -209,7 +233,7 @@ const ChatPage = () => {
           </div>
         ) : sandboxDown ? (
           <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-6">
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 px-4 py-3">
+            <div className="flex items-center gap-3 rounded-lg border border-border bg-muted/50 backdrop-blur-xl px-4 py-3">
               <ServerCrash className="size-5 shrink-0 text-muted-foreground" />
               <p className="flex-1 text-sm text-muted-foreground">
                 {sandboxDown} Try again in a moment, or ask a workspace admin.
@@ -229,7 +253,7 @@ const ChatPage = () => {
           </div>
         ) : agentStatus === "not_configured" ? (
           <div className="w-full max-w-4xl mx-auto lg:px-10 sm:px-6 px-3 py-4">
-            <div className="w-full flex items-center justify-center border border-destructive/30 bg-destructive/10 rounded-lg px-4 py-8">
+            <div className="w-full flex items-center justify-center border border-destructive/30 bg-destructive/10 backdrop-blur-xl rounded-lg px-4 py-8">
               <p className="text-md text-center text-destructive">
                 {canConfigure
                   ? "This agent's MCP tools aren't configured yet. Configure them in the agent's settings."
@@ -262,6 +286,7 @@ const ChatPage = () => {
             </ComposerTransition>
           </div>
         )}
+      </div>
       </div>
     </div>
     </ArtifactWorkspace>
