@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -9,7 +10,6 @@ import { cn } from "@/lib/utils";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import {
 	AvatarSourceTransition,
-	STARTER_ROUTE,
 	starterTransitionTypes,
 } from "@/components/ui/shared-transitions";
 import { useAgentsStore } from "@/stores/agents-store";
@@ -22,6 +22,8 @@ import { useHoverMenu } from "./use-hover-menu";
 
 const MENU_SIZE = 5;
 const AGENTS_ROUTE = /^\/agents(\/new|\/[^/]+)?\/?$/;
+/** The agent whose starter page is open — its hero holds its avatar's name. */
+const STARTER_AGENT = /^\/agents\/([^/]+)\/chat\/?$/;
 
 /**
  * The agents to offer, most recently used first: each agent in the order of
@@ -73,12 +75,19 @@ export function AgentsMenu({
 	const role = useUserStore((state) => state.user?.role);
 	const { open, mounted, buttonProps, menuProps } = useHoverMenu("agents", { align: "center" });
 	const recent = recentAgents(agents, threads);
-	// An agent's avatar flies from this menu into the starter page's hero.
-	// Off on the starter page: its hero already holds an agent's name, and
-	// the menu stays mounted there, so a name freed by the old hero would
-	// fly back into the menu. Arriving there flips it off in the
-	// navigation's commit, which is what releases the clicked row's name.
-	const avatarsTravel = open && !STARTER_ROUTE.test(pathname);
+	// An agent's avatar flies from this menu into the starter page's hero,
+	// as it does from the composer's agent picker. A row holds its agent's
+	// name only while that agent's hero is not on screen (a name is held
+	// once): arriving on the agent's page flips the row off in the
+	// navigation's commit, which is what releases its name to the new hero.
+	const heroAgentId = STARTER_AGENT.exec(pathname)?.[1] ?? null;
+	// The agent being left, on a switch from one starter page to another.
+	// Its row must stay off through the switch: the menu stays mounted, so
+	// turning it on as the old hero unmounts would fly that hero back into
+	// the menu. Set on click, before the navigation's commit.
+	const [leavingId, setLeavingId] = useState<string | null>(null);
+	const avatarTravels = (agentId: string) =>
+		open && agentId !== heroAgentId && agentId !== leavingId;
 
 	return (
 		<>
@@ -109,8 +118,11 @@ export function AgentsMenu({
 								role="menuitem"
 								title={`New chat with ${agent.name}`}
 								className={cn(itemClass, "font-medium text-foreground")}
+								onClick={() => {
+									setLeavingId(heroAgentId);
+								}}
 							>
-								<AvatarSourceTransition agentId={agent.id} active={avatarsTravel}>
+								<AvatarSourceTransition agentId={agent.id} active={avatarTravels(agent.id)}>
 									<AgentAvatar color={agent.color} emoji={agent.emoji} size="xs" />
 								</AvatarSourceTransition>
 								<span className="min-w-0 flex-1 truncate">{agent.name}</span>
