@@ -7,7 +7,7 @@ import {
 	type ReactNode,
 	type RefObject,
 } from "react";
-import Link from "next/link";
+import { BackButton } from "@/components/layout/back-button";
 import { cn } from "@/lib/utils";
 
 // Rail actions are text, not buttons: no fill, no border, an underline on
@@ -68,9 +68,9 @@ interface DocumentPageProps {
 	identity: ReactNode;
 	/** The rail's actions, right-aligned on the breadcrumb's line. */
 	actions: ReactNode;
-	/** The breadcrumb: the list this page belongs to, then the page itself. */
+	/** The list this page belongs to: where Back goes when there is no
+	 * previous page to return to. */
 	parent: { label: string; href: string };
-	current: string;
 	/** Play the page's fade-in. Off when the page remounts for a mode switch:
 	 * it is already on screen, a fade would read as a reload. */
 	animateIn?: boolean;
@@ -78,11 +78,11 @@ interface DocumentPageProps {
 }
 
 /**
- * The agent and skill pages' frame: one scrolling page with a breadcrumb,
- * an action rail and a centred column below it.
+ * The agent, skill and trigger pages' frame: one scrolling page with a back
+ * button, an action rail and a centred column below it.
  *
  * The rail is a zero-height sticky row, so at rest the actions sit on the
- * breadcrumb's line exactly where a header would put them. Once the page
+ * back button's line exactly where a header would put them. Once the page
  * scrolls they dock into a glass pill pinned to the panel's top edge; when
  * the title passes beneath, `identity` slides in ahead of them.
  */
@@ -92,7 +92,6 @@ export function DocumentPage({
 	identity,
 	actions,
 	parent,
-	current,
 	animateIn = true,
 	children,
 }: DocumentPageProps) {
@@ -163,14 +162,9 @@ export function DocumentPage({
 				</div>
 			</div>
 
-			{/* Breadcrumb: stays in the page and scrolls away with it. */}
+			{/* Back: stays in the page and scrolls away with it. */}
 			<header className="flex min-h-9 shrink-0 items-center pl-12 md:pl-0">
-				<span className="min-w-0 truncate tabular-nums text-[13px] text-muted-foreground">
-					<Link href={parent.href} className="transition-colors hover:text-petrol">
-						{parent.label}
-					</Link>{" "}
-					/ <span className="font-medium text-foreground">{current}</span>
-				</span>
+				<BackButton fallbackHref={parent.href} label={parent.label} />
 			</header>
 
 			{children}

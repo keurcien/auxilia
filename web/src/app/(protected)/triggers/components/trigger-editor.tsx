@@ -82,9 +82,6 @@ function toPayload(form: TriggerFormState) {
 	};
 }
 
-const slugify = (name: string) =>
-	name.trim().toLowerCase().replace(/\s+/g, "-") || "…";
-
 const BASE_SECTIONS: EditorSection[] = [
 	{ id: "instructions", label: "Instructions" },
 	{ id: "runs-with", label: "Runs with" },
@@ -263,7 +260,6 @@ export default function TriggerEditor({
 			titleRef={titleRef}
 			animateIn={animateIn}
 			parent={{ label: "triggers", href: "/triggers" }}
-			current={trigger || form.name.trim() ? slugify(form.name) : "new"}
 			identity={<span>{form.name || "Untitled trigger"}</span>}
 			actions={
 				<>

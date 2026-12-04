@@ -262,7 +262,6 @@ export default function SkillEditor({
 			titleRef={titleRef}
 			animateIn={animateIn}
 			parent={{ label: "skills", href: "/skills" }}
-			current={name || (skill ? skill.name : "new")}
 			identity={<span>{name || "untitled"}</span>}
 			actions={
 				<>

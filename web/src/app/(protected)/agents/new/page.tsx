@@ -9,7 +9,8 @@ export default function NewAgentPage() {
 	return (
 		<AgentEditor
 			onSaved={(agent) => {
-				router.push(`/agents/${agent.id}`);
+				// Replace: Back from the new agent leads where you came from, not to an empty form.
+				router.replace(`/agents/${agent.id}`);
 			}}
 			onCancel={() => {
 				router.push("/agents");

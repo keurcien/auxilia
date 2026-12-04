@@ -9,7 +9,8 @@ export default function NewTriggerPage() {
 	return (
 		<TriggerEditor
 			onSaved={(trigger) => {
-				router.push(`/triggers/${trigger.id}`);
+				// Replace: Back from the new trigger leads where you came from, not to an empty form.
+				router.replace(`/triggers/${trigger.id}`);
 			}}
 			onCancel={() => {
 				router.push("/triggers");

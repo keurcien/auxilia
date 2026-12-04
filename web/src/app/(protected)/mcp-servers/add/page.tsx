@@ -162,11 +162,7 @@ export default function AddMCPServerPage() {
 	return (
 		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
-				trail={[
-					{ label: "workspace" },
-					{ label: "mcp-servers", href: "/mcp-servers" },
-					{ label: "add" },
-				]}
+				back={{ href: "/mcp-servers", label: "MCP servers" }}
 			>
 				<HeaderButton
 					onClick={() => {

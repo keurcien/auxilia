@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 
 import { ChatHeader } from "@/components/layout/chat-header";
+import { useTrackPageViews } from "@/components/layout/back-button";
 
 // The starter chat (an agent's /chat with no thread yet) has no panel: the
 // heading and composer sit straight on the backdrop. The conversation keeps
@@ -27,6 +28,8 @@ const PANEL_CLASS =
 
 export function PageShell({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname();
+	// Lets the pages' back buttons tell a previous page from a direct landing.
+	useTrackPageViews();
 	const isStarter = STARTER_ROUTE.test(pathname);
 	const isChat = CHAT_ROUTE.test(pathname);
 	const isWorkspace =

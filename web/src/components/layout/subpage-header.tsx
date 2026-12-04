@@ -1,57 +1,25 @@
-import Link from "next/link";
 import { Lock } from "lucide-react";
-import { Fragment } from "react";
-
-export interface BreadcrumbSegment {
-	label: string;
-	href?: string;
-}
+import { BackButton } from "@/components/layout/back-button";
 
 /**
- * 52px top bar for workspace subpages (MCP servers add/custom/detail,
- * trigger editor/detail): mono breadcrumb trail on the left, an optional
- * status badge (e.g. UNSAVED), action buttons on the right. Mirrors the
- * agent editor's header bar.
+ * 68px top bar for workspace subpages (MCP servers add/custom/detail, skill
+ * sources): a back button on the left, an optional status badge (e.g.
+ * UNSAVED), action buttons on the right.
  */
 export function SubpageHeader({
-	trail,
+	back,
 	badge,
 	children,
 }: {
-	trail: BreadcrumbSegment[];
+	/** The list the page belongs to: where Back goes when there is no
+	 * previous page to return to. Left out on a top-level page. */
+	back?: { href: string; label: string };
 	badge?: React.ReactNode;
 	children?: React.ReactNode;
 }) {
 	return (
 		<header className="flex min-h-[68px] shrink-0 flex-wrap items-center gap-3 py-3 pl-16 pr-4 md:px-7">
-			<span className="min-w-0 truncate tabular-nums text-[13px] text-muted-foreground">
-				{trail.map((segment, i) => {
-					const isLast = i === trail.length - 1;
-					return (
-						<Fragment key={`${segment.label}-${i}`}>
-							{i > 0 && (
-								<span className="text-ghost dark:text-panel-dim"> / </span>
-							)}
-							{segment.href ? (
-								<Link
-									href={segment.href}
-									className="transition-colors hover:text-foreground"
-								>
-									{segment.label}
-								</Link>
-							) : (
-								<span
-									className={
-										isLast ? "font-medium text-foreground" : undefined
-									}
-								>
-									{segment.label}
-								</span>
-							)}
-						</Fragment>
-					);
-				})}
-			</span>
+			{back && <BackButton fallbackHref={back.href} label={back.label} />}
 			{badge}
 			<div className="ml-auto flex shrink-0 items-center gap-2.5">{children}</div>
 		</header>

@@ -64,9 +64,6 @@ import {
 	toPayload,
 } from "../lib/agent-form";
 
-const slugify = (name: string) =>
-	name.trim().toLowerCase().replace(/\s+/g, "-") || "…";
-
 interface AgentEditorProps {
 	/** Undefined = create mode (`/agents/new` draft). */
 	agent?: Agent;
@@ -477,7 +474,6 @@ export default function AgentEditor({
 			titleRef={titleRef}
 			animateIn={animateIn}
 			parent={{ label: "agents", href: "/agents" }}
-			current={slugify(form.name)}
 			identity={
 				<>
 					<AgentAvatar color={form.color} emoji={form.emoji} size="2xs" />

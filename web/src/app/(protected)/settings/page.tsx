@@ -209,7 +209,7 @@ export default function SettingsPage() {
 
 	return (
 		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
-			<SubpageHeader trail={[{ label: "workspace" }, { label: "settings" }]} />
+			<SubpageHeader />
 
 			<ForbiddenErrorDialog
 				open={errorDialogOpen}

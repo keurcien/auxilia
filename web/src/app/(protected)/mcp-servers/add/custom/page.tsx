@@ -232,12 +232,7 @@ export default function CustomMCPServerPage() {
 	return (
 		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
-				trail={[
-					{ label: "workspace" },
-					{ label: "mcp-servers", href: "/mcp-servers" },
-					{ label: "add", href: "/mcp-servers/add" },
-					{ label: "custom" },
-				]}
+				back={{ href: "/mcp-servers/add", label: "add a server" }}
 			>
 				<HeaderButton
 					disabled={isSubmitting}

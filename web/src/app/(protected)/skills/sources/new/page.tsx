@@ -373,7 +373,7 @@ export default function NewSkillSourcePage() {
 					errorMessage="Could not connect the repository."
 				/>
 			)}
-			<SubpageHeader trail={[{ label: "workspace" }, { label: "skills", href: "/skills" }, { label: "connect repository" }]}>
+			<SubpageHeader back={{ href: "/skills?view=sources", label: "skill sources" }}>
 				<HeaderButton
 					disabled={busy !== null}
 					onClick={() => {

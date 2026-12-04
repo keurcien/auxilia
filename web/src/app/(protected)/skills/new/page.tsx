@@ -30,7 +30,8 @@ export default function NewSkillPage() {
 	return (
 		<SkillEditor
 			onSaved={(skill) => {
-				router.push(`/skills/${skill.id}`);
+				// Replace: Back from the new skill leads where you came from, not to an empty form.
+				router.replace(`/skills/${skill.id}`);
 			}}
 			onCancel={() => {
 				router.push("/skills");

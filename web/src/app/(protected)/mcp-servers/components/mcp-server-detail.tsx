@@ -26,7 +26,7 @@ import {
 	HeaderPrimaryButton,
 	SubpageHeader,
 } from "@/components/layout/subpage-header";
-import { isOfficialIcon, slugify } from "../lib/constants";
+import { isOfficialIcon } from "../lib/constants";
 import { useConnectionTest } from "../lib/use-connection-test";
 
 const AUTH_TYPE_LABELS: Record<MCPServer["authType"], string> = {
@@ -350,11 +350,7 @@ export default function MCPServerDetail({
 	return (
 		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
 			<SubpageHeader
-				trail={[
-					{ label: "workspace" },
-					{ label: "mcp-servers", href: "/mcp-servers" },
-					{ label: slugify(server.name) },
-				]}
+				back={{ href: "/mcp-servers", label: "MCP servers" }}
 			>
 				<HeaderButton
 					accent
