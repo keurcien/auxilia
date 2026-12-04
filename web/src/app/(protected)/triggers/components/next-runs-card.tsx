@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+import { SECTION_LIST } from "@/components/editor/document-section";
 import * as triggersApi from "@/lib/api/resources/triggers";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { formatRunAt } from "@/lib/triggers/schedule";
@@ -10,8 +11,6 @@ interface NextRunsCardProps {
 	/** null = nothing to preview yet (incomplete schedule). */
 	cronExpression: string | null;
 	timezone: string;
-	/** Render the rows without the card chrome (for embedding in a card). */
-	bare?: boolean;
 	className?: string;
 }
 
@@ -23,7 +22,6 @@ interface NextRunsCardProps {
 export default function NextRunsCard({
 	cronExpression,
 	timezone,
-	bare,
 	className,
 }: NextRunsCardProps) {
 	const [runs, setRuns] = useState<string[]>([]);
@@ -67,17 +65,18 @@ export default function NextRunsCard({
 		<div
 			className={cn(
 				"flex flex-col",
-				!bare && "rounded-[18px] bg-card shadow-card px-4.5 py-1.5",
+				// Rows straight on the page, like the page's other lists.
+				runs.length > 0 && !error && cronExpression && SECTION_LIST,
 				className,
 			)}
 		>
 			{!cronExpression && (
-				<p className="py-3.5 text-[13px] text-faint dark:text-muted-foreground">
+				<p className="text-[13px] text-muted-foreground">
 					Pick a schedule to preview upcoming runs.
 				</p>
 			)}
 			{cronExpression && error && (
-				<p className="py-3.5 text-[13px] font-medium text-destructive">
+				<p className="text-[13px] font-medium text-destructive">
 					{error}
 				</p>
 			)}
@@ -86,7 +85,7 @@ export default function NextRunsCard({
 				runs.map((iso, index) => (
 					<div
 						key={iso}
-						className="flex items-center gap-3 py-3 border-b border-hairline dark:border-white/5 last:border-b-0"
+						className="flex items-center gap-3 py-3"
 					>
 						<span
 							className={cn(

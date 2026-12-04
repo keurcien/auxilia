@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import { SECTION_LIST, SectionEmpty } from "@/components/editor/document-section";
 import { formatRunAt } from "@/lib/triggers/schedule";
 import { TriggerThread } from "@/types/triggers";
 import { useTriggerRunsStore } from "@/stores/trigger-runs-store";
@@ -82,22 +83,14 @@ export default function RunHistoryCard({
 	}, [runs, activeRunThreadIds, triggerId, fetchRuns]);
 
 	return (
-		<div className="flex flex-col rounded-[18px] bg-card shadow-card px-4.5 py-1.5">
-			{runs === undefined && (
-				<p className="py-3.5 text-[13px] text-faint dark:text-muted-foreground">
-					Loading…
-				</p>
-			)}
-			{runs !== undefined && runs.length === 0 && (
-				<p className="py-3.5 text-[13px] text-faint dark:text-muted-foreground">
-					No runs yet.
-				</p>
-			)}
+		<div className={runs?.length ? SECTION_LIST : "flex flex-col"}>
+			{runs === undefined && <SectionEmpty>Loading…</SectionEmpty>}
+			{runs !== undefined && runs.length === 0 && <SectionEmpty>No runs yet.</SectionEmpty>}
 			{runs?.map((run) => (
 				<Link
 					key={run.id}
 					href={`/agents/${run.agentId}/chat/${run.id}`}
-					className="group flex items-center gap-3 py-3.5 border-b border-hairline dark:border-white/5 last:border-b-0"
+					className="group flex items-center gap-3 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-petrol/40"
 				>
 					<span className="flex-1 min-w-0 truncate text-[14px] font-medium text-foreground group-hover:text-petrol dark:group-hover:text-panel-terminal transition-colors">
 						{formatRunAt(run.createdAt, timezone)}

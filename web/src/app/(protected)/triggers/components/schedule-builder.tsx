@@ -19,8 +19,6 @@ interface ScheduleBuilderProps {
 	value: Schedule;
 	onChange: (schedule: Schedule) => void;
 	timezone: string;
-	/** Render the rows without the card chrome (for embedding in a card). */
-	bare?: boolean;
 }
 
 const PRESETS: { kind: Exclude<Schedule["kind"], "raw">; label: string }[] = [
@@ -124,7 +122,6 @@ export default function ScheduleBuilder({
 	value,
 	onChange,
 	timezone,
-	bare,
 }: ScheduleBuilderProps) {
 	const time = value.kind === "raw" ? null : value.time;
 	const timeInputRef = useRef<HTMLInputElement>(null);
@@ -142,12 +139,7 @@ export default function ScheduleBuilder({
 	};
 
 	return (
-		<div
-			className={cn(
-				"flex flex-col gap-4",
-				!bare && "rounded-[18px] bg-card shadow-card p-5",
-			)}
-		>
+		<div className="flex flex-col gap-4">
 			{/* Preset · at · time */}
 			<div className="flex items-center gap-3">
 				<DropdownMenu

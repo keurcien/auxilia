@@ -49,11 +49,13 @@ export function AgentPicker({ value, onChange, disabled }: AgentPickerProps) {
 		if (!nextOpen) setSearch("");
 	};
 
+	// Inline, like the page's other fields: text that tints on hover when it
+	// can be changed, not a card.
 	const row = (
 		<div
 			className={cn(
-				"flex w-full items-center justify-between h-[52px] px-3.5 rounded-[18px] bg-card shadow-card transition-colors",
-				!disabled && "cursor-pointer hover:border-border-hover",
+				"inline-flex h-9 max-w-full items-center gap-2 rounded-full px-2 transition-colors",
+				!disabled && "cursor-pointer hover:bg-foreground/[0.04] dark:hover:bg-white/[0.05]",
 			)}
 		>
 			{selected ? (
@@ -68,24 +70,29 @@ export function AgentPicker({ value, onChange, disabled }: AgentPickerProps) {
 					</span>
 				</div>
 			) : (
-				<span className="text-[14px] font-medium text-meta dark:text-panel-dim">
+				<span className="px-1 text-[14px] font-medium text-meta dark:text-panel-dim">
 					Select an agent
 				</span>
 			)}
 			{!disabled && (
-				<ChevronDown className="size-[18px] shrink-0 text-faint" />
+				<ChevronDown className="size-[15px] shrink-0 text-faint" />
 			)}
 		</div>
 	);
 
+	// The negative margin on the outermost box: inside a shrink-to-fit
+	// button it would take its width from the name and truncate it.
 	if (disabled) {
-		return row;
+		return <div className="-mx-2 max-w-full">{row}</div>;
 	}
 
 	return (
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogTrigger asChild>
-				<button type="button" className="w-full text-left">
+				<button
+					type="button"
+					className="-mx-2 max-w-full rounded-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40"
+				>
 					{row}
 				</button>
 			</DialogTrigger>

@@ -102,14 +102,16 @@ interface DocumentIdentityProps {
 	description: string;
 	/** Read by the page's rail to know when the title has scrolled away. */
 	titleRef: RefObject<HTMLElement | null>;
-	/** Given in edit mode: the name and description become inline inputs. */
+	/** Given in edit mode: the name becomes an inline input. */
 	onNameChange?: (name: string) => void;
+	/** Given in edit mode: the description becomes an inline field. Left
+	 * out, it reads as text in both modes (a derived summary). */
 	onDescriptionChange?: (description: string) => void;
 	/** Shown in read mode when there is no name. */
 	fallbackName?: string;
 	nameLabel: string;
 	namePlaceholder: string;
-	descriptionPlaceholder: string;
+	descriptionPlaceholder?: string;
 	/** Extra attributes for the name input (maxLength, spellCheck…). */
 	nameInputProps?: ComponentProps<"input">;
 	descriptionInputProps?: ComponentProps<"textarea">;
@@ -137,7 +139,7 @@ export function DocumentIdentity({
 	descriptionInputProps,
 	children,
 }: DocumentIdentityProps) {
-	const editable = Boolean(onNameChange && onDescriptionChange);
+	const editable = Boolean(onNameChange);
 	const descriptionRef = useRef<HTMLElement | null>(null);
 	// Optical alignment: the title's first letter is pulled left by the
 	// difference between its side bearing and the description's, so their
@@ -175,45 +177,44 @@ export function DocumentIdentity({
 		<div className="flex w-full shrink-0 flex-wrap items-center gap-6">
 			{figure && <div className="relative shrink-0">{figure}</div>}
 			<div className="flex min-w-0 flex-[1_1_280px] flex-col gap-2.5">
-				{editable ? (
-					<>
-						<InlineTextarea
-							value={description}
-							onChange={(e) => {
-								onDescriptionChange?.(e.target.value.replace(/\s*\n\s*/g, " "));
-							}}
-							aria-label="Description"
-							ref={setDescription}
-							placeholder={descriptionPlaceholder}
-							className={cn("min-h-6", DESCRIPTION_TEXT)}
-							{...descriptionInputProps}
-						/>
-						{/* The title's tint gets room in proportion to its size. */}
-						<InlineInput
-							value={name}
-							onChange={(e) => {
-								onNameChange?.(e.target.value);
-							}}
-							aria-label={nameLabel}
-							ref={setTitle}
-							style={nudge}
-							placeholder={namePlaceholder}
-							className={cn("h-12", TITLE_TEXT)}
-							pencilClassName="size-4"
-							{...nameInputProps}
-						/>
-					</>
+				{onDescriptionChange ? (
+					<InlineTextarea
+						value={description}
+						onChange={(e) => {
+							onDescriptionChange(e.target.value.replace(/\s*\n\s*/g, " "));
+						}}
+						aria-label="Description"
+						ref={setDescription}
+						placeholder={descriptionPlaceholder}
+						className={cn("min-h-6", DESCRIPTION_TEXT)}
+						{...descriptionInputProps}
+					/>
 				) : (
-					<>
-						{description && (
-							<p ref={setDescription} className={cn(DESCRIPTION_TEXT, "text-pretty")}>
-								{description}
-							</p>
-						)}
-						<h1 ref={setTitle} style={nudge} className={cn(TITLE_TEXT, "text-balance")}>
-							{name || fallbackName}
-						</h1>
-					</>
+					description && (
+						<p ref={setDescription} className={cn(DESCRIPTION_TEXT, "text-pretty")}>
+							{description}
+						</p>
+					)
+				)}
+				{onNameChange ? (
+					// The title's tint gets room in proportion to its size.
+					<InlineInput
+						value={name}
+						onChange={(e) => {
+							onNameChange(e.target.value);
+						}}
+						aria-label={nameLabel}
+						ref={setTitle}
+						style={nudge}
+						placeholder={namePlaceholder}
+						className={cn("h-12", TITLE_TEXT)}
+						pencilClassName="size-4"
+						{...nameInputProps}
+					/>
+				) : (
+					<h1 ref={setTitle} style={nudge} className={cn(TITLE_TEXT, "text-balance")}>
+						{name || fallbackName}
+					</h1>
 				)}
 				{children}
 			</div>
