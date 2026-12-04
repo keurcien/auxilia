@@ -165,6 +165,9 @@ interface AgentAvatarProps {
 	/** Idle sway, glance and blink. Reserve for one avatar per view (the chat
 	 * header, the agent page hero) — lists stay still. */
 	motion?: boolean;
+	/** With `motion`, hop when the pointer enters (or focus reaches) the link
+	 * or button around the avatar. */
+	hop?: boolean;
 	className?: string;
 }
 
@@ -310,7 +313,7 @@ function AgentAvatar2D({
  * WebGL the flat SVG avatar is shown instead.
  */
 export function AgentAvatar(props: AgentAvatarProps) {
-	const { color, emoji, size = "md", motion = false, className } = props;
+	const { color, emoji, size = "md", motion = false, hop = false, className } = props;
 	const width = typeof size === "number" ? size : SIZE_PX[size];
 	const height = Math.round(width * 1.1);
 	const tint = agentTint(color);
@@ -351,7 +354,8 @@ export function AgentAvatar(props: AgentAvatarProps) {
 			.then((m) => {
 				const host = liveRef.current;
 				if (cancelled || !host) return;
-				cleanup = m.mountLive(host, look, width, height);
+				const trigger = hop ? host.closest<HTMLElement>("a, button") : null;
+				cleanup = m.mountLive(host, look, width, height, trigger);
 				if (!cleanup) setFailed(true);
 			})
 			.catch(() => {
@@ -361,7 +365,7 @@ export function AgentAvatar(props: AgentAvatarProps) {
 			cancelled = true;
 			cleanup?.();
 		};
-	}, [motion, look, width, height]);
+	}, [motion, hop, look, width, height]);
 
 	if (failed) return <AgentAvatar2D {...props} />;
 

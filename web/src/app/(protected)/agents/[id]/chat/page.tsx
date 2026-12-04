@@ -202,7 +202,7 @@ const StarterChatPage = () => {
 					href={`/agents/${agentId}`}
 					title="Open the agent"
 					aria-label={`Open ${agent?.name ?? starterAgent.value?.name ?? "the agent"}`}
-					className="av-hop block size-16 shrink-0 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					className="block size-16 shrink-0 cursor-pointer rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 				>
 					{(agent ?? starterAgent.value) && (
 						<AgentAvatar
@@ -211,6 +211,7 @@ const StarterChatPage = () => {
 							size="xl"
 							// Live 3D scene: turns toward the pointer anywhere on the page.
 							motion
+							hop
 						/>
 					)}
 				</Link>

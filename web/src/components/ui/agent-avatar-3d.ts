@@ -108,6 +108,9 @@ interface Built {
 	root: THREE.Group;
 	head: THREE.Group;
 	eyes: THREE.Group[];
+	shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+	/** Half the head's height: where its base sits below its centre. */
+	halfHeight: number;
 }
 
 function buildAvatar(o: Look3D): Built {
@@ -165,7 +168,7 @@ function buildAvatar(o: Look3D): Built {
 	shadow.position.y = -spec.A[1] - 0.06;
 	shadow.scale.y = 0.55;
 	root.add(shadow);
-	return { root, head, eyes };
+	return { root, head, eyes, shadow, halfHeight: spec.A[1] };
 }
 
 /** Frees what `buildAvatar` made; the shared head geometry and textures stay. */
@@ -272,6 +275,21 @@ export function renderStill(look: Look3D, width: number, height: number): Promis
 
 /* ---------- live ---------- */
 
+const HOP_MS = 650;
+const HOP_HEIGHT = 0.36;
+
+/** The hop at progress `p` (0→1): how high the head is, and how squashed
+ * (negative stretches it). Crouch, jump, land, a small second bounce. */
+function hopAt(p: number): { lift: number; squash: number } {
+	if (p < 0 || p >= 1) return { lift: 0, squash: 0 };
+	const bump = (a: number, b: number) =>
+		p > a && p < b ? Math.sin((Math.PI * (p - a)) / (b - a)) : 0;
+	return {
+		lift: HOP_HEIGHT * bump(0.12, 0.66) + HOP_HEIGHT * 0.18 * bump(0.76, 1),
+		squash: 0.1 * bump(0, 0.16) - 0.05 * bump(0.2, 0.55) + 0.07 * bump(0.62, 0.8),
+	};
+}
+
 /**
  * Runs a live avatar in `host` until the returned cleanup is called. The head
  * turns toward the pointer (the eyes lead slightly), and when the pointer
@@ -285,6 +303,7 @@ export function mountLive(
 	look: Look3D,
 	width: number,
 	height: number,
+	hopTrigger?: HTMLElement | null,
 ): (() => void) | null {
 	const canvas = document.createElement("canvas");
 	canvas.style.display = "block";
@@ -310,6 +329,17 @@ export function mountLive(
 		lastMove = performance.now();
 	};
 	window.addEventListener("pointermove", onMove, { passive: true });
+
+	// A hop when the pointer lands on (or focus reaches) `hopTrigger`. Only the
+	// head leaves the ground: the shadow stays put, shrinking and fading.
+	let hopStart = -1e9;
+	const onHop = () => {
+		if (still.matches) return;
+		hopStart = performance.now();
+		schedule();
+	};
+	hopTrigger?.addEventListener("pointerenter", onHop);
+	hopTrigger?.addEventListener("focusin", onHop);
 
 	// Only animate while on screen and the tab is visible.
 	let visible = true;
@@ -344,6 +374,13 @@ export function mountLive(
 			eye.scale.y = 1 - 0.9 * shut;
 			eye.position.x = (tx - cur.x) * 0.04;
 		}
+		const { lift, squash } = hopAt((ms - hopStart) / HOP_MS);
+		// Squash about the base, so the head presses into the ground.
+		avatar.head.scale.set(1 + squash * 0.6, 1 - squash, 1 + squash * 0.6);
+		avatar.head.position.y = lift - squash * avatar.halfHeight;
+		const airborne = lift / HOP_HEIGHT;
+		avatar.shadow.scale.set(1 - 0.25 * airborne, 0.55 * (1 - 0.25 * airborne), 1);
+		avatar.shadow.material.opacity = 1 - 0.45 * airborne;
 		renderer?.render(scene, camera);
 		schedule();
 	}
@@ -358,6 +395,8 @@ export function mountLive(
 		io.disconnect();
 		document.removeEventListener("visibilitychange", onVisibility);
 		window.removeEventListener("pointermove", onMove);
+		hopTrigger?.removeEventListener("pointerenter", onHop);
+		hopTrigger?.removeEventListener("focusin", onHop);
 		dispose(avatar.root);
 		renderer.dispose();
 		renderer.forceContextLoss();
