@@ -312,6 +312,7 @@ export function AppSlot({
       </div>
       <McpAppWidget
         {...widgetProps(app)}
+        sourceCallId={toolCallId}
         className="mt-0"
         onRequestDisplayMode={(mode) => {
           if (mode !== "fullscreen") return "inline";
@@ -802,6 +803,7 @@ export function ArtifactWorkspace({
                       <McpAppWidget
                         key={openAppId}
                         {...widgetProps(app)}
+                        sourceCallId={openAppId}
                         displayMode="fullscreen"
                         onRequestDisplayMode={(mode) => {
                           if (mode !== "inline") return "fullscreen";

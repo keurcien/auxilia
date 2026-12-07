@@ -12,6 +12,7 @@ import type { Todo } from "@/components/ai-elements/todo-list";
 import { type HitlDecision, type HitlResponse, useHitlApprovals } from "@/hooks/use-hitl-approvals";
 import { useProtocolFetch } from "@/hooks/use-protocol-fetch";
 import { useThrottledValue } from "@/hooks/use-throttled-value";
+import type { McpAppToolRegistry } from "@/lib/mcp-app-tools/registry";
 import { protocolApiUrl } from "@/lib/api/protocol";
 import * as artifactsApi from "@/lib/api/resources/artifacts";
 import * as threadsApi from "@/lib/api/resources/threads";
@@ -75,6 +76,7 @@ export type ThreadSessionOptions = {
 	threadId: string;
 	agentId: string;
 	transport?: ThreadSessionTransport;
+	appTools?: McpAppToolRegistry;
 	/** The approval the user addressed was already handled elsewhere. The
 	 * page decides what to do (today: reload the page). */
 	onStaleInterrupt?: () => void;
@@ -151,6 +153,7 @@ export function useThreadSession({
 	threadId,
 	agentId,
 	transport = defaultTransport,
+	appTools,
 	onStaleInterrupt,
 	onCompleted,
 	pendingMessageCapMs,
@@ -276,12 +279,12 @@ export function useThreadSession({
 				? { type: "human", content, additional_kwargs: { attachments } }
 				: { type: "human", content };
 			void selectorStream
-				.submit({ messages: [message] }, { multitaskStrategy })
+				.submit({ messages: [message] }, { multitaskStrategy, config: appTools?.config() })
 				.finally(() => {
 					setInFlight((counts) => ({ ...counts, [forThread]: (counts[forThread] ?? 1) - 1 }));
 				});
 		},
-		[selectorStream, threadId, userActed],
+		[appTools, selectorStream, threadId, userActed],
 	);
 
 	/** False when the queue is full and the message was not taken. */
@@ -386,9 +389,9 @@ export function useThreadSession({
 		if (!messages.some(isHumanMessage)) return;
 		userActed();
 		void selectorStream.submit(null, {
-			config: { configurable: { trigger: "regenerate-message" } },
+			config: { configurable: { ...appTools?.config()?.configurable, trigger: "regenerate-message" } },
 		});
-	}, [messages, selectorStream, userActed]);
+	}, [appTools, messages, selectorStream, userActed]);
 
 	const stop = useCallback(() => {
 		void selectorStream.stop();
@@ -400,10 +403,10 @@ export function useThreadSession({
 			userActed();
 			void selectorStream.respond(
 				response,
-				addressedId != null ? { interruptId: addressedId } : undefined,
+				{ interruptId: addressedId ?? undefined, config: appTools?.config() },
 			);
 		},
-		[selectorStream, userActed],
+		[appTools, selectorStream, userActed],
 	);
 
 	const recheckSandbox = useCallback(() => {

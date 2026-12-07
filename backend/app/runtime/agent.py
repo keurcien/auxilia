@@ -39,6 +39,7 @@ from app.exceptions import DomainValidationError, NotFoundError, StructuredOutpu
 from app.integrations.tracing import NoOpTracing, RunTracing, get_tracing
 from app.model_providers.catalog import ChatModelFactory
 from app.model_providers.service import ModelService
+from app.runtime.app_tools import CATALOG_KEY, app_tool_catalog, build_app_tools
 from app.runtime.checkpoints import (
     RUN_METADATA_KEY,
     get_checkpoint_state,
@@ -629,7 +630,9 @@ class Agent:
             skills=skills,
         )
 
-    def _build_agent(self, checkpointer, output_schema: dict | None = None):
+    def _build_agent(
+        self, checkpointer, output_schema: dict | None = None, app_tools=()
+    ):
         """Build the LangGraph agent (deep or standard) with the given checkpointer.
 
         `output_schema` is a raw JSON Schema dict passed to langchain as
@@ -661,7 +664,7 @@ class Agent:
         sandbox_backend = self._sandbox_for(self.agent)
         return build_runnable(
             model=self.model,
-            tools=self.agent.live.all,
+            tools=[*self.agent.live.all, *app_tools],
             artifact_context=artifact_context,
             system_prompt=with_attachments_prompt(
                 self.agent.config.instructions or "", sandbox_backend is not None
@@ -731,7 +734,13 @@ class Agent:
         """
         config = self._stream_config
         if config_overrides and config_overrides.get("configurable"):
-            config["configurable"].update(config_overrides["configurable"])
+            config["configurable"].update(
+                {
+                    key: value
+                    for key, value in config_overrides["configurable"].items()
+                    if key != CATALOG_KEY
+                }
+            )
         if trigger == "regenerate-message":
             point = await get_regeneration_point(agent, config)
             has_input = isinstance(resolved_input, dict) and bool(
@@ -796,7 +805,16 @@ class Agent:
             for ra, live in zip(resolved, results, strict=True):
                 ra.live = live
             await self._open_sandbox()
-            agent = self._build_agent(checkpointer, output_schema)
+            catalog = app_tool_catalog(
+                ((config_overrides or {}).get("configurable") or {}).get(CATALOG_KEY)
+            )
+            app_tools = build_app_tools(
+                catalog,
+                str(self.thread.id),
+                str(self.thread.user_id),
+                self.agent.live.all,
+            )
+            agent = self._build_agent(checkpointer, output_schema, app_tools=app_tools)
             resolved_input = self._resolve_input(
                 agent_input, command, trusted_host_notices=trusted_host_notices
             )

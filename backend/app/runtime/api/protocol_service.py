@@ -35,6 +35,7 @@ from app.redis_client import get_redis
 from app.runtime.agent import read_run_result
 from app.runtime.api.protocol_repository import CheckpointWriteRepository
 from app.runtime.api.protocol_schemas import EventStreamBody, ProtocolCommand
+from app.runtime.app_tools import CATALOG_KEY, app_tool_catalog
 from app.runtime.checkpoints import get_checkpoint_state
 from app.runtime.hitl import InterruptScope, load_interrupt_scopes
 from app.runtime.middleware.structured_output import validate_structured_response
@@ -143,6 +144,7 @@ class ProtocolService:
         (`{"responses": {...}}`); `RunService.create` canonicalizes and
         stale-checks it against the checkpoint (409 on a stale approval).
         """
+        raw_config = params.get("config")
         responses = params.get("responses")
         if responses is not None:
             if not isinstance(responses, list) or len(responses) != 1:
@@ -180,8 +182,21 @@ class ProtocolService:
             # resume value — pass through un-addressed; the graph still
             # targets the single pending interrupt.
             resume = response
+        configurable = (
+            raw_config.get("configurable") if isinstance(raw_config, dict) else None
+        )
+        catalog = app_tool_catalog(
+            configurable.get(CATALOG_KEY) if isinstance(configurable, dict) else None
+        )
         return await self.runs.create(
-            thread_id=thread_id, user_id=user_id, command={"resume": resume}
+            thread_id=thread_id,
+            user_id=user_id,
+            command={"resume": resume},
+            config_overrides=(
+                {"configurable": {CATALOG_KEY: catalog.model_dump(mode="json")}}
+                if catalog is not None
+                else None
+            ),
         )
 
     # --- event stream -----------------------------------------------------------

@@ -1,7 +1,9 @@
 "use client";
 
 import { ArtifactWorkspace } from "@/components/artifacts/workspace";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { McpAppToolContext, McpAppToolRegistry } from "@/lib/mcp-app-tools/registry";
+import { McpAppToolRequests } from "@/lib/mcp-app-tools/requests";
 import {
   Conversation,
   ConversationContent,
@@ -31,10 +33,12 @@ const ChatPage = () => {
   const params = useParams();
   const agentId = params.id as string;
   const threadId = params.threadId as string;
+  const appTools = useMemo(() => new McpAppToolRegistry(threadId), [threadId]);
 
   const { meta, openError, run, transcript, hitl, queue, actions } = useThreadSession({
     threadId,
     agentId,
+    appTools,
     onStaleInterrupt: () => {
       window.location.reload();
     },
@@ -95,6 +99,7 @@ const ChatPage = () => {
   }, [threadId, run.isLoading, setCost]);
 
   return (
+    <McpAppToolContext.Provider value={appTools}>
     <ArtifactWorkspace key={threadId} threadId={threadId} running={run.isLoading} editable={meta.status === "ready" && meta.viewerRole !== "admin" && !meta.agentArchived} refreshKey={JSON.stringify(transcript.toolCalls.map(tc => [tc.id, tc.status]))} order={transcript.toolCalls.map(tc => tc.callId ?? tc.id)}>
     <div className="h-full flex flex-col w-full overflow-hidden">
       <div className="h-full relative flex flex-1 flex-col min-h-0 w-full">
@@ -125,6 +130,7 @@ const ChatPage = () => {
         </Conversation>
       </div>
       <div className="w-full shrink-0 bg-background">
+        <McpAppToolRequests key={threadId} registry={appTools} enabled={run.isLoading && meta.viewerRole !== "admin"} />
         {queue.messages.length > 0 && (
           // Above the composer, not in the thread: a growing answer would keep
           // moving the buttons away from the cursor. Outside the composer's
@@ -247,6 +253,7 @@ const ChatPage = () => {
       </div>
     </div>
     </ArtifactWorkspace>
+    </McpAppToolContext.Provider>
   );
 };
 
