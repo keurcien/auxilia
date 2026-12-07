@@ -3,22 +3,44 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Loader2, Plus } from "lucide-react";
+import { Check, Plug, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
-import { SearchBar } from "@/components/ui/search-bar";
-import { Alert } from "@/components/ui/alert";
+import { ListEmptyState, ListToolbar } from "@/components/layout/list-toolbar";
+import {
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowActions,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
+import { WorkspacePage } from "@/components/layout/workspace-page";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { useMcpServersStore } from "@/stores/mcp-servers-store";
 import { useUserStore } from "@/stores/user-store";
 import { OfficialMCPServer } from "@/types/mcp-servers";
-import { AuthTypeBadge } from "../components/auth-type-badge";
+import { authTypeLabel } from "../components/auth-type-badge";
+import { endpointLabel, sortByName } from "../components/mcp-server-list";
 import { ServerIconTile } from "../components/server-icon-tile";
-import { HeaderButton, SubpageHeader } from "@/components/layout/subpage-header";
 import { requiresStaticOAuthCredentials } from "../lib/mcp-server-create-form";
 
-function CatalogCard({
+// The MCP servers list's grid, with Add in place of the Agents column.
+const GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_168px_80px_88px]";
+
+const COLUMNS: ListColumn[] = [
+	{ label: "Server" },
+	{ label: "Endpoint", wide: true },
+	{ label: "Auth", wide: true },
+	{},
+];
+
+/** One catalog entry: figure, name, description; where it lives and how it
+ * authenticates; then Add — or a quiet "Added" once it is in the workspace. */
+function CatalogRow({
 	server,
 	isAdded,
 	isPending,
@@ -28,52 +50,41 @@ function CatalogCard({
 	server: OfficialMCPServer;
 	isAdded: boolean;
 	isPending: boolean;
-	/** Any add in flight locks every card — prevents duplicate submissions. */
+	/** Any add in flight locks every row — prevents duplicate submissions. */
 	disabled: boolean;
 	onAdd: () => void;
 }) {
 	return (
-		<div className="flex flex-col gap-3 rounded-[14px] border border-border bg-card p-[17px] transition-[border-color,box-shadow] hover:border-input hover:shadow-[0_6px_18px_-4px_rgba(10,25,30,0.08)]">
-			<div className="flex min-w-0 items-center gap-3">
-				<ServerIconTile iconUrl={server.iconUrl} name={server.name} size={38} />
-				<div className="min-w-0 flex-1">
-					<div className="flex items-center gap-2">
-						<span className="truncate text-[14.5px] font-bold tracking-[-0.01em] text-foreground">
-							{server.name}
-						</span>
-						<AuthTypeBadge
-							authType={server.authType}
-							className="px-[7px] py-[2px] text-[9px]"
-						/>
-					</div>
-					<div className="mt-0.5 truncate tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-						{server.url}
-					</div>
-				</div>
-			</div>
-			{/* min-h reserves the full 5 clamped lines (7.5em = 5 × 1.5 line-height)
-			    so every card matches the tallest possible description. */}
-			<p className="m-0 min-h-[7.5em] flex-1 text-[12.5px] leading-[1.5] text-subtle line-clamp-5 dark:text-panel-body">
-				{server.description || "No description provided."}
-			</p>
-			<div className="flex items-center justify-end">
+		<ListRow grid={GRID} label={server.name}>
+			<ListRowLead
+				figure={<ServerIconTile iconUrl={server.iconUrl} name="" size={38} />}
+				title={server.name}
+				subtitle={server.description || "No description provided."}
+				muted={isAdded}
+			/>
+			<ListCell title={server.url} className="text-[13px]">
+				{endpointLabel(server.url)}
+			</ListCell>
+			<ListCell>{authTypeLabel(server.authType)}</ListCell>
+			<ListRowActions>
 				{isAdded ? (
-					<span className="inline-flex items-center gap-1.5 rounded-full bg-hover px-[13px] py-1.5 text-[12.5px] font-semibold text-meta dark:bg-white/10 dark:text-panel-dim">
-						✓ Added
+					<span className="flex h-8 items-center gap-1 px-2 text-[13px] font-medium text-muted-foreground">
+						<Check className="size-3.5" />
+						Added
 					</span>
 				) : (
 					<button
 						type="button"
 						disabled={disabled}
 						onClick={onAdd}
-						className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-petrol px-[15px] py-1.5 text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-60"
+						className="flex h-8 cursor-pointer items-center gap-1 rounded-full px-2 text-[13px] font-medium text-petrol transition-colors hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 disabled:cursor-default disabled:opacity-60 dark:text-panel-terminal dark:hover:bg-white/5"
 					>
-						{isPending && <Loader2 className="size-3 animate-spin" />}
+						{!isPending && <Plus className="size-3.5" />}
 						{isPending ? "Adding…" : "Add"}
 					</button>
 				)}
-			</div>
-		</div>
+			</ListRowActions>
+		</ListRow>
 	);
 }
 
@@ -114,10 +125,12 @@ export default function AddMCPServerPage() {
 
 	const filtered = useMemo(() => {
 		const query = searchQuery.trim().toLowerCase();
-		if (!query) return officialServers;
-		return officialServers.filter(
+		const sorted = sortByName(officialServers);
+		if (!query) return sorted;
+		return sorted.filter(
 			(server) =>
 				server.name.toLowerCase().includes(query) ||
+				server.url.toLowerCase().includes(query) ||
 				(server.description ?? "").toLowerCase().includes(query),
 		);
 	}, [officialServers, searchQuery]);
@@ -159,106 +172,97 @@ export default function AddMCPServerPage() {
 		}
 	};
 
-	return (
-		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
-			<SubpageHeader
-				back={{ href: "/mcp-servers", label: "MCP servers" }}
-			>
-				<HeaderButton
-					onClick={() => {
-						router.push("/mcp-servers");
+	const body = () => {
+		if (isLoading) return null;
+		if (officialServers.length === 0) {
+			return (
+				<ListEmptyState
+					icon={<Plug className="size-[22px] text-[#4CA882]" />}
+					title="The catalog is unavailable"
+					subtitle="The official catalog can't be reached right now. You can still connect a server yourself."
+					action={{
+						label: "Add a custom server",
+						icon: <Plus className="size-[15px] text-[#4CA882]" />,
+						onClick: () => {
+							router.push("/mcp-servers/add/custom");
+						},
 					}}
-				>
-					Cancel
-				</HeaderButton>
-			</SubpageHeader>
+				/>
+			);
+		}
+		if (filtered.length === 0) {
+			return (
+				<ListEmptyState
+					icon={<Search className="size-[22px] text-[#4CA882]" />}
+					title="No servers found"
+					subtitle="Nothing in the catalog matches. Try another search, or add the server yourself."
+					action={{
+						label: "Clear search",
+						icon: <Search className="size-[15px] text-[#4CA882]" />,
+						onClick: () => {
+							setSearchQuery("");
+						},
+					}}
+				/>
+			);
+		}
+		return (
+			<ListRows>
+				{filtered.map((server) => (
+					<li key={server.url}>
+						<CatalogRow
+							server={server}
+							isAdded={server.isInstalled || addedUrls.has(server.url)}
+							isPending={pendingUrl === server.url}
+							disabled={pendingUrl !== null}
+							onAdd={() => {
+								void handleAdd(server);
+							}}
+						/>
+					</li>
+				))}
+			</ListRows>
+		);
+	};
 
-			<div className="min-h-0 flex-1 overflow-y-auto px-4 py-8 sm:px-9 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-				<div className="mx-auto max-w-[1080px]">
-					<h1 className="font-display text-[30px] font-bold tracking-[-0.035em] text-foreground">
-						Add an MCP server
-					</h1>
-					<p className="mt-2 max-w-[620px] text-[15px] leading-[1.6] text-body dark:text-panel-body text-pretty">
-						Pick a server from the official catalog — endpoint and auth come
-						pre-configured — or connect your own.
-					</p>
-
-					<SearchBar
-						placeholder="Search the catalog…"
-						value={searchQuery}
-						onChange={setSearchQuery}
-						className="mt-6 max-w-[420px]"
-					/>
-
-					{submitError && (
-						<div className="mt-4">
-							<Alert key={submitError} variant="error" message={submitError} />
-						</div>
-					)}
-
-					{isLoading ? (
-						<div className="mt-[22px] grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-							{Array.from({ length: 6 }, (_, i) => (
-								<div
-									key={i}
-									className="h-[150px] animate-pulse rounded-[14px] border border-border bg-hover/50 dark:bg-white/5"
-								/>
-							))}
-						</div>
-					) : (
-						<>
-							{filtered.length > 0 ? (
-								<div className="mt-[22px] grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
-									{filtered.map((server) => (
-										<CatalogCard
-											key={server.url}
-											server={server}
-											isAdded={server.isInstalled || addedUrls.has(server.url)}
-											isPending={pendingUrl === server.url}
-											disabled={pendingUrl !== null}
-											onAdd={() => {
-												void handleAdd(server);
-											}}
-										/>
-									))}
-								</div>
-							) : (
-								<div className="mt-[22px] rounded-[14px] border border-dashed border-input px-5 py-10 text-center text-[14px] font-medium text-faint dark:border-white/15 dark:text-muted-foreground">
-									{officialServers.length === 0
-										? "The official catalog is unavailable right now."
-										: "No catalog servers match your search."}
-								</div>
-							)}
-						</>
-					)}
-
-					<Link
-						href="/mcp-servers/add/custom"
-						className="group mt-[26px] flex items-center gap-3.5 rounded-[14px] border border-dashed border-input px-5 py-[18px] transition-colors hover:border-petrol hover:bg-sidebar dark:border-white/15 dark:hover:bg-white/5"
-					>
-						<span className="flex size-[38px] shrink-0 items-center justify-center rounded-[18px] bg-petrol-tint text-petrol">
-							<Plus className="size-[17px]" />
-						</span>
-						<span className="min-w-0 flex-1">
-							<span className="block text-[14.5px] font-bold tracking-[-0.01em] text-foreground">
-								Add a custom server
-							</span>
-							<span className="mt-0.5 block text-[12.5px] text-subtle dark:text-panel-body">
-								Connect any remote MCP endpoint — you configure the address and
-								authentication yourself.
-							</span>
-						</span>
-						<ChevronRight className="size-4 text-meta transition-colors group-hover:text-foreground" />
-					</Link>
-				</div>
-			</div>
-
+	return (
+		<WorkspacePage
+			slug="mcp-servers-add"
+			title="Add an MCP server"
+			back={{ href: "/mcp-servers", label: "MCP servers" }}
+			column
+		>
 			<ForbiddenErrorDialog
 				open={forbiddenOpen}
 				onOpenChange={setForbiddenOpen}
 				title="Insufficient privileges"
 				message="You need admin permissions to add MCP servers."
 			/>
-		</div>
+			<ListToolbar
+				placeholder="Search the catalog"
+				search={searchQuery}
+				onSearchChange={setSearchQuery}
+				summary={`${filtered.length} of ${officialServers.length} servers`}
+				trailing={
+					<Link
+						href="/mcp-servers/add/custom"
+						className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-0.5 text-[15px] font-medium text-foreground underline-offset-[5px] transition-opacity hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 active:opacity-70"
+					>
+						<Plus className="size-4" />
+						Add a custom server
+					</Link>
+				}
+			/>
+			{submitError && (
+				<p className="-mt-10 mb-6 text-[13px] font-medium text-destructive">
+					{submitError}
+				</p>
+			)}
+			{!isLoading && filtered.length > 0 && (
+				// Indented past the icon (38) and its gap (14), over the names.
+				<ListHeader grid={GRID} columns={COLUMNS} indent={52} />
+			)}
+			{body()}
+		</WorkspacePage>
 	);
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { BackButton } from "@/components/layout/back-button";
 import { PageContainer } from "@/components/layout/page-container";
 import { SearchBar } from "@/components/ui/search-bar";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,10 @@ interface WorkspacePageProps {
 	 * stay addressable by slug. */
 	slug?: string;
 	title: string;
+	/** For a subpage: the list it belongs to. Puts a back button in the
+	 * panel's top-left corner, as on the agent editor; Back goes there when
+	 * there is no previous page. */
+	back?: { href: string; label: string };
 	/** Quiet line above the title; omit for none. */
 	intro?: string;
 	/** Quiet line under the title, saying what the page is for. */
@@ -42,6 +47,7 @@ interface WorkspacePageProps {
  */
 export function WorkspacePage({
 	title,
+	back,
 	intro,
 	description,
 	search,
@@ -59,6 +65,15 @@ export function WorkspacePage({
 					"overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 			)}
 		>
+			{back && (
+				// Where the document pages (agent editor) put theirs: the panel's
+				// top-left corner, scrolling away with the page.
+				<div className="shrink-0 px-4 pt-5 sm:px-7">
+					<header className="flex min-h-9 items-center pl-12 md:pl-0">
+						<BackButton fallbackHref={back.href} label={back.label} />
+					</header>
+				</div>
+			)}
 			<PageContainer
 				className={cn(
 					"px-4 pt-7 pb-8 sm:px-7",

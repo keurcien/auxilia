@@ -34,8 +34,15 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 const GRID =
 	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_168px_80px_104px_88px]";
 
+/** Servers in name order, A to Z, case and accents ignored. */
+export function sortByName<T extends { name: string }>(servers: T[]): T[] {
+	return [...servers].sort((a, b) =>
+		a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+	);
+}
+
 /** Where a server lives, without the scheme: quicker to read. */
-function endpointLabel(url: string): string {
+export function endpointLabel(url: string): string {
 	return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
@@ -111,8 +118,9 @@ export default function MCPServerList({
 
 	const visible = useMemo(() => {
 		const query = search.trim().toLowerCase();
-		if (!query) return mcpServers;
-		return mcpServers.filter(
+		const sorted = sortByName(mcpServers);
+		if (!query) return sorted;
+		return sorted.filter(
 			(server) =>
 				server.name.toLowerCase().includes(query) ||
 				server.url.toLowerCase().includes(query) ||

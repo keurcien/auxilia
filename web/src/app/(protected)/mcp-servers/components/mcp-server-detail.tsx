@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Eye, EyeOff, Pencil, Plug, RotateCcw, Trash2, X } from "lucide-react";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
@@ -24,9 +24,9 @@ import {
 } from "@/components/editor/document-page";
 import { DocumentIdentity } from "@/components/editor/document-identity";
 import { DocumentSection, SECTION_LIST } from "@/components/editor/document-section";
-import { MODAL_CONTROL } from "@/components/ui/modal";
 import { confirmDialog, confirmDiscard } from "@/components/ui/confirm-dialog";
 import { AuthTypeBadge } from "./auth-type-badge";
+import { ConfigRow, MONO_CONTROL } from "./config-row";
 import { ConnectedUsersPanel } from "./connected-users-panel";
 import { ConnectionTestBanner } from "./connection-test-banner";
 import { ServerIconTile } from "./server-icon-tile";
@@ -39,9 +39,6 @@ const AUTH_TYPE_LABELS: Record<MCPServer["authType"], string> = {
 	oauth2: "OAuth 2.0",
 };
 
-// Values are read like the agent page's rows; edit mode swaps them for the
-// glass design's underline field, in place.
-const MONO_CONTROL = cn(MODAL_CONTROL, "font-mono text-[13px]");
 const VALUE = "min-w-0 break-all text-sm text-foreground";
 const MONO_VALUE = "min-w-0 break-all font-mono text-[13px] text-foreground";
 const EMPTY_VALUE = "text-sm text-muted-foreground";
@@ -69,35 +66,6 @@ function formFromServer(server: MCPServer): EditFormValues {
 		oauthClientId: server.oauthClientId ?? "",
 		oauthClientSecret: "",
 	};
-}
-
-/** One label/value row of a section's list, like the trigger page's
- * "Runs with" rows. */
-function ConfigRow({
-	label,
-	htmlFor,
-	error,
-	children,
-}: {
-	label: string;
-	htmlFor?: string;
-	error?: string;
-	children: ReactNode;
-}) {
-	return (
-		<div className="flex min-h-[52px] flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:gap-4">
-			<label
-				htmlFor={htmlFor}
-				className="w-36 shrink-0 text-[13px] text-muted-foreground"
-			>
-				{label}
-			</label>
-			<div className="flex min-w-0 flex-1 flex-col gap-1">
-				{children}
-				{error && <span className="text-[12.5px] text-destructive">{error}</span>}
-			</div>
-		</div>
-	);
 }
 
 interface MCPServerDetailProps {

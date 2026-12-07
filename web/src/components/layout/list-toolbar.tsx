@@ -18,6 +18,9 @@ interface ListToolbarProps {
 	/** Shown at the right of the filter line while the list is narrowed,
 	 * e.g. "3 of 12 agents". */
 	summary?: ReactNode;
+	/** A quiet action riding on the underline's right end, after Filter
+	 * (e.g. "Add a custom server"). */
+	trailing?: ReactNode;
 }
 
 /** The workspace lists' toolbar: one underline across the column — the
@@ -30,6 +33,7 @@ export function ListToolbar({
 	facets,
 	active = [],
 	summary,
+	trailing,
 }: ListToolbarProps) {
 	const narrowed = active.length > 0 || !!search;
 	return (
@@ -49,6 +53,7 @@ export function ListToolbar({
 					/>
 				</label>
 				{facets && <FilterMenu facets={facets} />}
+				{trailing}
 			</div>
 			{/* Always laid out at one line's height, empty when nothing narrows
 			    the list, so a filter never moves the table. */}
