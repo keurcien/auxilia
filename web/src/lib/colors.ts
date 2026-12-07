@@ -21,6 +21,26 @@ const TINTS = new Map<string, string>([
 ]);
 const DEFAULT_TINT = "#DCE3E6";
 
+/**
+ * The agent look picker, in display order: each entry is the colour stored on
+ * the agent and the avatar body tint it renders as. The first eight reuse the
+ * historical accent keys (so existing agents stay selected); the rest store
+ * their tint directly.
+ */
+export const AGENT_PALETTE: ReadonlyArray<{ color: string; tint: string }> = [
+	{ color: "#00B894", tint: "#B9ECDC" }, // mint
+	{ color: "#FDCB6E", tint: "#FFE7A3" }, // butter
+	{ color: "#9E9E9E", tint: "#DCE3E6" }, // mist
+	{ color: "#DDE8C9", tint: "#DDE8C9" }, // sage
+	{ color: "#EAD9C1", tint: "#EAD9C1" }, // sand
+	{ color: "#6C5CE7", tint: "#D8D1FF" }, // lavender
+	{ color: "#E17055", tint: "#FFC7B5" }, // peach
+	{ color: "#E84393", tint: "#FFD2E1" }, // pink
+	{ color: "#DFA07A", tint: "#DFA07A" }, // terracotta
+	{ color: "#E2B76D", tint: "#E2B76D" }, // ochre
+];
+for (const { color, tint } of AGENT_PALETTE) TINTS.set(color, tint);
+
 /** Avatar tint for an agent colour. Unknown colours are washed toward white
  * so a custom accent still yields a pastel body. Always `#RRGGBB`. */
 export function agentTint(color?: string | null): string {
@@ -47,7 +67,7 @@ export function agentPastel(color?: string | null): { pill: string; text: string
 }
 
 export function randomAgentColor(): string {
-	return AGENT_COLORS[Math.floor(Math.random() * AGENT_COLORS.length)];
+	return AGENT_PALETTE[Math.floor(Math.random() * AGENT_PALETTE.length)].color;
 }
 
 export function agentColorBackground(color: string): string {

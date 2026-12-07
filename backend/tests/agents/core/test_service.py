@@ -804,6 +804,11 @@ def test_agent_config_rejects_duplicate_servers():
         )
 
 
+def test_agent_config_accepts_palette_colors():
+    for color in ("#DDE8C9", "#DFA07A", "#E2B76D"):
+        assert AgentConfig(name="X", instructions="Y", color=color).color == color
+
+
 def test_agent_config_rejects_invalid_color():
     with pytest.raises(ValueError, match="color"):
         AgentConfig(name="X", instructions="Y", color="#123456")

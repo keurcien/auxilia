@@ -9,7 +9,6 @@ import {
 	type RefObject,
 } from "react";
 import { useRouter } from "next/navigation";
-import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
 import {
 	ArchiveIcon,
 	Check,
@@ -19,9 +18,8 @@ import {
 	Play,
 	X,
 } from "lucide-react";
-import { AGENT_COLORS } from "@/lib/colors";
+import { AGENT_PALETTE } from "@/lib/colors";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
-import { useTheme } from "next-themes";
 import type { Agent, AgentTag } from "@/types/agents";
 import AgentToolList from "../[id]/components/agent-tool-list";
 import AgentSubagentList from "../[id]/components/agent-subagent-list";
@@ -126,7 +124,6 @@ export default function AgentEditor({
 	animateIn = true,
 }: AgentEditorProps) {
 	const router = useRouter();
-	const { resolvedTheme } = useTheme();
 	const updateAgent = useAgentsStore((state) => state.updateAgent);
 	const createAgent = useAgentsStore((state) => state.createAgent);
 	const saveAgentConfig = useAgentsStore((state) => state.saveAgentConfig);
@@ -188,13 +185,13 @@ export default function AgentEditor({
 	const [versionsOpen, setVersionsOpen] = useState(false);
 	const [isSaving, setIsSaving] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+	const [showPalette, setShowPalette] = useState(false);
 	// Watched by the page's rail: it takes the name once the title scrolls away.
 	const titleRef = useRef<HTMLElement | null>(null);
 	// The "Add tool" dialog is controlled here so the Skills section can
 	// open it ("Turn on code execution") on a skill whose scripts need one.
 	const [addToolOpen, setAddToolOpen] = useState(false);
-	const emojiPickerRef = useRef<HTMLDivElement>(null);
+	const paletteRef = useRef<HTMLDivElement>(null);
 	const [langfuseEnabled, setLangfuseEnabled] = useState(false);
 	// The Langfuse version picked into the draft instructions — labelled
 	// production on save. Discard remounts the editor, which drops it.
@@ -311,21 +308,21 @@ export default function AgentEditor({
 	useEffect(() => {
 		const handleClickOutside = (event: MouseEvent) => {
 			if (
-				emojiPickerRef.current &&
-				!emojiPickerRef.current.contains(event.target as Node)
+				paletteRef.current &&
+				!paletteRef.current.contains(event.target as Node)
 			) {
-				setShowEmojiPicker(false);
+				setShowPalette(false);
 			}
 		};
 
-		if (showEmojiPicker) {
+		if (showPalette) {
 			document.addEventListener("mousedown", handleClickOutside);
 		}
 
 		return () => {
 			document.removeEventListener("mousedown", handleClickOutside);
 		};
-	}, [showEmojiPicker]);
+	}, [showPalette]);
 
 	// Warn before leaving the page with unsaved changes.
 	useEffect(() => {
@@ -339,11 +336,6 @@ export default function AgentEditor({
 		};
 	}, [isDirty]);
 
-
-	const handleEmojiClick = (emojiData: EmojiClickData) => {
-		setField("emoji", emojiData.emoji);
-		setShowEmojiPicker(false);
-	};
 
 	const handleSave = async () => {
 		if (!canSave) return;
@@ -424,7 +416,7 @@ export default function AgentEditor({
 				title={readOnly ? undefined : "Change look"}
 				aria-label="Change look"
 				onClick={() => {
-					setShowEmojiPicker(!showEmojiPicker);
+					setShowPalette(!showPalette);
 				}}
 				className="block cursor-pointer rounded-3xl transition-transform hover:scale-[1.03] disabled:cursor-default disabled:hover:scale-100"
 			>
@@ -435,30 +427,33 @@ export default function AgentEditor({
 					<Pencil className="size-3.5 text-foreground" />
 				</span>
 			)}
-			{showEmojiPicker && (
-				<div ref={emojiPickerRef} className="absolute left-0 top-full z-50 mt-2">
-					<EmojiPicker
-						onEmojiClick={handleEmojiClick}
-						theme={resolvedTheme === "dark" ? Theme.DARK : Theme.LIGHT}
-						skinTonesDisabled
-						previewConfig={{ showPreview: false }}
-					/>
-					<div className="flex items-center justify-center gap-2 rounded-b-lg bg-card px-3 py-2.5 shadow-card">
-						{AGENT_COLORS.map((c) => (
+			{showPalette && (
+				<div
+					ref={paletteRef}
+					role="radiogroup"
+					aria-label="Colour"
+					className="absolute left-0 top-full z-50 mt-2 grid w-max grid-cols-5 gap-2.5 rounded-2xl bg-card p-3 shadow-card"
+				>
+					{AGENT_PALETTE.map(({ color, tint }) => {
+						const selected = form.color.toUpperCase() === color;
+						return (
 							<button
-								key={c}
+								key={color}
 								type="button"
-								aria-label={`Colour ${c}`}
+								role="radio"
+								aria-checked={selected}
+								aria-label={`Colour ${color}`}
 								onClick={() => {
-									setField("color", c);
+									setField("color", color);
 								}}
-								style={{ backgroundColor: c }}
-								className={`size-7 cursor-pointer rounded-full transition-transform hover:scale-110 ${
-									form.color === c ? "ring-2 ring-meta ring-offset-2" : ""
-								}`}
+								style={{ backgroundColor: tint }}
+								className={cn(
+									"size-8 cursor-pointer rounded-full shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40",
+									selected && "ring-2 ring-foreground ring-offset-2 ring-offset-card",
+								)}
 							/>
-						))}
-					</div>
+						);
+					})}
 				</div>
 			)}
 		</>

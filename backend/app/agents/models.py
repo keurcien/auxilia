@@ -8,6 +8,9 @@ from sqlmodel import Boolean, Column, Field, SQLModel, String, Text
 from app.models import BaseDBModel
 
 
+# Accent colours an agent (or team) may store. Must stay in step with the web
+# palette (`AGENT_PALETTE` in web/src/lib/colors.ts); the later entries are
+# stored as the avatar tint itself.
 ALLOWED_COLORS = {
     "#6C5CE7",
     "#00B894",
@@ -16,6 +19,10 @@ ALLOWED_COLORS = {
     "#FDCB6E",
     "#E84393",
     "#9E9E9E",
+    "#DDE8C9",
+    "#EAD9C1",
+    "#DFA07A",
+    "#E2B76D",
 }
 
 

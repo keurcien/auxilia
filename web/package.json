@@ -41,7 +41,6 @@
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"dompurify": "^3.4.18",
-		"emoji-picker-react": "^4.22.3",
 		"lucide-react": "^0.561.0",
 		"motion": "^12.43.0",
 		"nanoid": "^5.1.16",
