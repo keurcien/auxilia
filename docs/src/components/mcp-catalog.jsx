@@ -6,16 +6,16 @@ const DEFAULT_ICON =
 	"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png";
 
 const BADGES = {
-	oauth2: { label: "OAUTH 2.0", className: "pm-badge-oauth" },
-	api_key: { label: "API KEY", className: "pm-badge-neutral" },
-	none: { label: "OPEN", className: "pm-badge-neutral" },
+	oauth2: { label: "OAuth 2.0", className: "pm-badge-oauth" },
+	api_key: { label: "API key", className: "pm-badge-neutral" },
+	none: { label: "Open", className: "pm-badge-neutral" },
 };
 
 function AuthBadge({ authType }) {
 	// An auth type this component doesn't know is not "no auth" — label it
 	// honestly rather than presenting the server as openly accessible.
 	const badge = BADGES[authType] ?? {
-		label: "UNKNOWN",
+		label: "Unknown",
 		className: "pm-badge-neutral",
 	};
 	return (

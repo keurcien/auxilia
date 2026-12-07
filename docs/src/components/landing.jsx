@@ -20,9 +20,9 @@ function CloneChip() {
 		// Display and clipboard share CLONE_COMMAND — a reader copying the
 		// visible text by hand must get the same runnable command.
 		<span className="pm-clone-chip">
-			<span className="pm-dollar">$</span> {CLONE_COMMAND}
-			<button type="button" className="pm-clone-copy" onClick={copy}>
-				{copied ? "copied!" : "copy"}
+			<code>{CLONE_COMMAND}</code>
+			<button type="button" className="pm-action" onClick={copy}>
+				{copied ? "Copied" : "Copy"}
 			</button>
 		</span>
 	);
@@ -31,7 +31,7 @@ function CloneChip() {
 export function LandingHero() {
 	return (
 		<div className="pm-hero">
-			<div className="pm-eyebrow">{"// OPEN-SOURCE MCP CLIENT FOR TEAMS"}</div>
+			<p className="pm-hero-lead">The open-source MCP client for teams</p>
 			<h1 className="pm-hero-title">
 				Ship agents to your team, not to someone&apos;s laptop.
 			</h1>
@@ -41,7 +41,7 @@ export function LandingHero() {
 				control.
 			</p>
 			<div className="pm-cta-row">
-				<a href="/get-started" className="pm-btn-ink">
+				<a href="/get-started" className="pm-action">
 					Get started →
 				</a>
 				<CloneChip />
@@ -52,22 +52,18 @@ export function LandingHero() {
 
 const FEATURES = [
 	{
-		num: "01 — AGENTS",
 		title: "Prompt, tools, subagents",
 		text: "Coordinators dispatch work to specialized subagents, with streaming and checkpointing.",
 	},
 	{
-		num: "02 — GUARDRAILS",
 		title: "Per-tool approval rules",
 		text: "Always allow, needs approval, or disabled — approvals land in chat or Slack.",
 	},
 	{
-		num: "03 — RUNS",
 		title: "Durable & scheduled",
 		text: "Redis-backed runs survive the browser; cron triggers run agents in the background.",
 	},
 	{
-		num: "04 — YOUR INFRA",
 		title: "Self-hosted, encrypted",
 		text: "AES-GCM keys, Argon2 auth, per-user OAuth tokens — all in your own Postgres.",
 	},
@@ -77,8 +73,7 @@ export function FeatureStrip() {
 	return (
 		<div className="pm-feature-strip">
 			{FEATURES.map((feature) => (
-				<div key={feature.num} className="pm-feature-cell">
-					<div className="pm-feature-num">{feature.num}</div>
+				<div key={feature.title} className="pm-feature-cell">
 					<div className="pm-feature-title">{feature.title}</div>
 					<p className="pm-feature-text">{feature.text}</p>
 				</div>
@@ -87,24 +82,24 @@ export function FeatureStrip() {
 	);
 }
 
+// `hue` is the agent colour the figure is tinted with.
 const AGENT_CHIPS = [
-	{ emoji: "📊", name: "data-analyst", background: "#D0F5EA" },
-	{ emoji: "🎧", name: "support-orchestrator", background: "#E4DFFF" },
-	{ emoji: "💶", name: "pricing-analyst", background: "#FFF5CC" },
+	{ name: "Data analyst", hue: 161 },
+	{ name: "Support orchestrator", hue: 249 },
+	{ name: "Pricing analyst", hue: 44 },
 ];
 
 export function AgentChips() {
 	return (
 		<div className="pm-agent-chips">
-			<span className="pm-agent-chips-label">agents in production:</span>
+			<span className="pm-agent-chips-label">Agents in production</span>
 			{AGENT_CHIPS.map((chip) => (
 				<span key={chip.name} className="pm-agent-chip">
 					<span
-						className="pm-agent-chip-emoji"
-						style={{ background: chip.background }}
-					>
-						{chip.emoji}
-					</span>
+						className="pm-avatar"
+						style={{ "--h": chip.hue }}
+						aria-hidden="true"
+					/>
 					{chip.name}
 				</span>
 			))}

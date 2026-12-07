@@ -1,104 +1,120 @@
-@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500..700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,300..800;1,300..800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300..900;1,300..900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Rubik:wght@700&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap");
 
 /* ---------------------------------------------------------------- *
- * Auxilia design tokens — Petrol Mono, kept in sync with
- * web/src/app/globals.css (design/README.md is the spec)
+ * Auxilia design tokens — the glass design, kept in sync with
+ * web/src/app/globals.css (design/auxilia-glass is the source).
+ * A cool→warm backdrop, a frosted navbar, white cards with soft
+ * teal-tinted shadows instead of borders, pills for every control.
+ * Figtree for everything people read; mono for code only.
  * ---------------------------------------------------------------- */
 :root {
-  /* Petrol teal — the single accent */
-  --auxilia-primary: #16606e;
-  --auxilia-primary-hover: #124f5b;
-  --auxilia-tint: #edf3f3; /* active / selected tint */
-  --auxilia-chip: #e3eeee; /* teal-tinted chips */
+  /* Petrol — the single accent: links and the main action */
+  --auxilia-primary: #1e5c66;
+  --auxilia-primary-hover: #184c55;
+  --auxilia-tint: rgba(24, 62, 56, 0.07); /* active / selected tint */
+  --auxilia-chip: rgba(24, 62, 56, 0.09); /* pill tracks and chips */
 
-  --auxilia-fg: #101820; /* ink */
-  --auxilia-body: #46545a; /* body text */
-  --auxilia-muted: #6e7c80; /* secondary text */
-  --auxilia-meta: #8a9aa0; /* placeholders, meta */
-  --auxilia-faint: #c4ced0; /* chevrons, disabled */
+  --auxilia-fg: #19171b; /* ink */
+  --auxilia-body: #3d3c42; /* body text */
+  --auxilia-muted: #6b6c71; /* secondary text */
+  --auxilia-meta: #7d7e84; /* placeholders, meta */
+  --auxilia-faint: #c3c4c9; /* chevrons, disabled */
 
-  --auxilia-surface: #f6f8f8; /* marketing canvas */
-  --auxilia-sidebar: #fbfcfc;
-  --auxilia-sidebar-accent: #edf3f3;
-  --auxilia-sidebar-border: #e9eeee;
-  --auxilia-sidebar-hover: #f1f5f5;
-
-  --auxilia-border: #e2e8e8; /* rails */
-  --auxilia-input: #dce4e4; /* inputs/buttons */
-  --auxilia-border-strong: #c4ced0;
+  --auxilia-hover: rgba(24, 62, 56, 0.06); /* row hover */
+  --auxilia-border: rgba(12, 48, 44, 0.08); /* hairlines */
+  --auxilia-input: rgba(12, 48, 44, 0.14); /* underline fields */
+  --auxilia-border-strong: rgba(12, 48, 44, 0.3);
   --auxilia-card: #ffffff;
-  --auxilia-inner-card: #fbfcfc;
-  --auxilia-code-bg: #f1f5f5;
+  --auxilia-raised: #ffffff; /* the white thumb: active nav item, pills */
 
-  /* Dark panel (terminal chip on the landing) */
-  --auxilia-panel: #101820;
-  --auxilia-terminal: #9fd6cb;
-  --auxilia-terminal-dim: #5a6e74;
+  /* Glass */
+  --auxilia-bg-cool: #f4f8f8; /* backdrop, left */
+  --auxilia-bg-warm: #fefdf8; /* backdrop, right */
+  --auxilia-bg-mid: #ffffff;
+  --auxilia-blob-cool: 241, 246, 246;
+  --auxilia-blob-warm: 254, 252, 246;
+  --auxilia-glass: rgba(255, 255, 255, 0.58);
+  --auxilia-glass-border: rgba(255, 255, 255, 0.75);
+  --auxilia-shadow-panel: 0 1px 2px rgba(14, 15, 43, 0.06),
+    0 30px 60px -30px rgba(20, 70, 64, 0.22);
+  --auxilia-shadow-card: 0 1px 2px rgba(14, 15, 43, 0.08),
+    0 18px 36px -24px rgba(20, 70, 64, 0.18);
+  --auxilia-shadow-pill: 0 1px 2px rgba(14, 15, 43, 0.1),
+    0 8px 18px -12px rgba(20, 70, 64, 0.3);
+  --auxilia-shadow-thumb: 0 1px 2px rgba(14, 15, 43, 0.12);
 
-  /* Radii — 8px inputs/buttons · 12px containers · 16px large */
-  --auxilia-radius: 0.5rem;
-  --auxilia-radius-lg: 0.75rem;
-  --auxilia-radius-xl: 1rem;
+  /* Radii — pills for controls · 18px cards · 24px panels */
+  --auxilia-radius: 0.875rem;
+  --auxilia-radius-lg: 1.125rem;
+  --auxilia-radius-xl: 1.5rem;
   --auxilia-radius-full: 9999px;
 
-  /* Nextra primary colour wheel → petrol (#16606E ≈ hsl(190 67% 26%)) */
-  --nextra-primary-hue: 190deg;
-  --nextra-primary-saturation: 67%;
+  /* Nextra primary colour wheel → petrol (#1E5C66 ≈ hsl(188 55% 26%)) */
+  --nextra-primary-hue: 188deg;
+  --nextra-primary-saturation: 55%;
   --nextra-primary-lightness: 26%;
 
-  /* Body background (RGB channels — Nextra uses rgb(var(--nextra-bg))) */
-  --nextra-bg: 255, 255, 255; /* #FFFFFF */
+  /* Solid fallback behind the backdrop (RGB channels) */
+  --nextra-bg: 255, 255, 255;
 }
 
 .dark {
-  /* Links/accents on dark = the panel terminal teal */
+  /* Provisional dark glass, as in the app: the design is light-only.
+     Alpha neutrals flip to white so tracks and hairlines stay visible. */
   --auxilia-primary: #9fd6cb;
   --auxilia-primary-hover: #7bc7a9;
-  --auxilia-tint: #1c2830;
-  --auxilia-chip: #1c2830;
+  --auxilia-tint: rgba(255, 255, 255, 0.08);
+  --auxilia-chip: rgba(255, 255, 255, 0.09);
 
   --auxilia-fg: #e6edee;
   --auxilia-body: #c9d4d6;
   --auxilia-muted: #8a9aa0;
-  --auxilia-meta: #5a6e74;
+  --auxilia-meta: #7d7e84;
   --auxilia-faint: #46545a;
 
-  --auxilia-surface: #0c1318;
-  --auxilia-sidebar: #0c1318;
-  --auxilia-sidebar-accent: #1c2830;
-  --auxilia-sidebar-border: rgba(255, 255, 255, 0.08);
-  --auxilia-sidebar-hover: #141e26;
+  --auxilia-hover: rgba(255, 255, 255, 0.06);
+  --auxilia-border: rgba(255, 255, 255, 0.08);
+  --auxilia-input: rgba(255, 255, 255, 0.14);
+  --auxilia-border-strong: rgba(255, 255, 255, 0.3);
+  --auxilia-card: rgba(255, 255, 255, 0.055);
+  --auxilia-raised: rgba(255, 255, 255, 0.14);
 
-  --auxilia-border: rgba(255, 255, 255, 0.1);
-  --auxilia-input: rgba(255, 255, 255, 0.1);
-  --auxilia-border-strong: rgba(255, 255, 255, 0.16);
-  --auxilia-card: #16222b;
-  --auxilia-inner-card: #141e26;
-  --auxilia-code-bg: #141e26;
+  --auxilia-bg-cool: #0b1316;
+  --auxilia-bg-warm: #14130f;
+  --auxilia-bg-mid: #0e1417;
+  --auxilia-blob-cool: 22, 50, 54;
+  --auxilia-blob-warm: 44, 40, 28;
+  --auxilia-glass: rgba(255, 255, 255, 0.04);
+  --auxilia-glass-border: rgba(255, 255, 255, 0.08);
+  --auxilia-shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 30px 60px -30px rgba(0, 0, 0, 0.6);
+  --auxilia-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3),
+    0 18px 36px -24px rgba(0, 0, 0, 0.55);
+  --auxilia-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --auxilia-shadow-thumb: 0 1px 2px rgba(0, 0, 0, 0.35);
 
   /* #9FD6CB ≈ hsl(168 40% 73%) */
   --nextra-primary-hue: 168deg;
   --nextra-primary-saturation: 40%;
   --nextra-primary-lightness: 73%;
 
-  --nextra-bg: 16, 24, 32; /* #101820 */
+  --nextra-bg: 14, 20, 23; /* #0E1417 */
 }
 
 /* ---------------------------------------------------------------- *
- * Typography — Space Grotesk display · Hanken Grotesk UI · IBM Plex Mono
+ * Typography — Figtree everywhere · IBM Plex Mono for code only ·
+ * Rubik for the wordmark
  * ---------------------------------------------------------------- */
 html {
   font-family:
-    "Hanken Grotesk",
-    ui-sans-serif,
-    system-ui,
+    "Figtree",
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     Roboto,
-    "Helvetica Neue",
+    Helvetica,
     Arial,
     sans-serif;
   color: var(--auxilia-fg);
@@ -108,7 +124,6 @@ html {
 
 code,
 pre,
-kbd,
 samp,
 .nextra-code {
   font-family:
@@ -116,10 +131,6 @@ samp,
     ui-monospace,
     SFMono-Regular,
     Menlo,
-    Monaco,
-    Consolas,
-    "Liberation Mono",
-    "Courier New",
     monospace;
 }
 
@@ -129,37 +140,39 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: "Hanken Grotesk", sans-serif;
-  letter-spacing: -0.015em;
-  color: var(--auxilia-fg);
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--auxilia-fg) !important;
 }
 
-/* Space Grotesk is display-only: page H1s, the wordmark, landing titles. */
 h1 {
-  font-family: "Space Grotesk", sans-serif;
-  font-weight: 700;
   letter-spacing: -0.035em;
 }
 
-h2 {
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  border-bottom: 1px solid var(--auxilia-sidebar-border);
-  padding-bottom: 0.4em;
+/* Depth, not rules: section titles carry no underline. */
+article h2 {
+  border-bottom: none !important;
+  padding-bottom: 0 !important;
 }
 
-h3 {
+article {
+  color: var(--auxilia-body) !important;
+}
+
+.pm-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: "Rubik", "Figtree", sans-serif;
   font-weight: 700;
+  font-size: 1.15rem;
   letter-spacing: -0.02em;
+  color: var(--auxilia-fg);
 }
 
-.dark h1,
-.dark h2,
-.dark h3,
-.dark h4,
-.dark h5,
-.dark h6 {
-  color: var(--auxilia-fg);
+.pm-wordmark img {
+  height: 1.5rem;
 }
 
 /* ---------------------------------------------------------------- *
@@ -178,74 +191,112 @@ html.dark .logo-dark {
 }
 
 /* ---------------------------------------------------------------- *
- * Navbar — hairline border, white blur
+ * Backdrop — cool→warm with four soft blobs, fixed behind the page
  * ---------------------------------------------------------------- */
-.nextra-navbar-blur {
-  background-color: rgb(255 255 255 / 0.72) !important;
-  backdrop-filter: saturate(180%) blur(14px);
-  border-bottom: 1px solid var(--auxilia-sidebar-border) !important;
+body {
+  color: var(--auxilia-fg);
+  background:
+    radial-gradient(ellipse 31% 45% at 19% 15%, rgba(var(--auxilia-blob-cool), 1), rgba(var(--auxilia-blob-cool), 0)),
+    radial-gradient(ellipse 29% 43% at 85% 37%, rgba(var(--auxilia-blob-warm), 1), rgba(var(--auxilia-blob-warm), 0)),
+    radial-gradient(ellipse 28% 42% at 66% 100%, rgba(var(--auxilia-blob-warm), 1), rgba(var(--auxilia-blob-warm), 0)),
+    radial-gradient(ellipse 26% 40% at 34% 100%, rgba(var(--auxilia-blob-cool), 1), rgba(var(--auxilia-blob-cool), 0)),
+    linear-gradient(90deg, var(--auxilia-bg-cool) 0%, var(--auxilia-bg-mid) 42%, var(--auxilia-bg-mid) 60%, var(--auxilia-bg-warm) 100%)
+      rgb(var(--nextra-bg));
+  background-attachment: fixed;
 }
 
-.dark .nextra-navbar-blur {
-  background-color: rgb(16 24 32 / 0.8) !important;
-  border-bottom-color: var(--auxilia-sidebar-border) !important;
+/* ---------------------------------------------------------------- *
+ * Navbar — a frosted bar; no rule under it
+ * ---------------------------------------------------------------- */
+.nextra-navbar-blur {
+  background: var(--auxilia-glass) !important;
+  -webkit-backdrop-filter: blur(25px);
+  backdrop-filter: blur(25px);
+  border-bottom: 1px solid var(--auxilia-glass-border) !important;
+  box-shadow: 0 1px 2px rgba(14, 15, 43, 0.04),
+    0 18px 36px -30px rgba(20, 70, 64, 0.22);
 }
 
 /* Version chip next to the wordmark */
 .pm-version-chip {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
-  color: var(--auxilia-primary);
+  font-family: "Figtree", sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--auxilia-muted);
   background: var(--auxilia-chip);
-  border-radius: 4px;
-  padding: 3px 7px;
-  margin-left: 4px;
+  border-radius: var(--auxilia-radius-full);
+  padding: 2px 9px;
+  margin-left: 2px;
 }
 
-/* ---------------------------------------------------------------- *
- * Navbar-hosted ThemeSwitch — compact button that matches search
- * ---------------------------------------------------------------- */
+/* Search — a pill on the glass */
+.nextra-search input {
+  border-radius: var(--auxilia-radius-full) !important;
+  background: var(--auxilia-chip) !important;
+  padding-left: 1rem !important;
+  color: var(--auxilia-fg);
+}
+
+.nextra-search input::placeholder {
+  color: var(--auxilia-meta) !important;
+}
+
+.nextra-search kbd {
+  border: none !important;
+  border-radius: var(--auxilia-radius-full) !important;
+  background: var(--auxilia-raised) !important;
+  box-shadow: var(--auxilia-shadow-thumb);
+  font-family: inherit !important;
+  margin-right: 2px;
+}
+
+/* Navbar-hosted ThemeSwitch — a bare round control */
 .nextra-navbar nav > :last-child [title="Change theme"] {
   background: transparent !important;
-  border: 1px solid var(--auxilia-sidebar-border) !important;
+  border: none !important;
   color: var(--auxilia-muted) !important;
-  border-radius: var(--auxilia-radius) !important;
-  padding: 0.375rem 0.5rem !important;
-  transition: background-color 0.15s ease, color 0.15s ease,
-    border-color 0.15s ease;
-}
-
-.nextra-navbar nav > :last-child [title="Change theme"]:hover {
-  background-color: var(--auxilia-sidebar-hover) !important;
-  color: var(--auxilia-primary) !important;
-  border-color: var(--auxilia-input) !important;
-}
-
-/* ---------------------------------------------------------------- *
- * Sidebar — petrol active tint, rounded hover chips
- * ---------------------------------------------------------------- */
-.nextra-sidebar,
-.nextra-mobile-nav {
-  --tw-bg-opacity: 1;
-}
-
-.nextra-sidebar a,
-.nextra-sidebar button {
-  border-radius: 7px !important;
+  border-radius: var(--auxilia-radius-full) !important;
+  padding: 0.5rem !important;
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.nextra-sidebar a:hover:not([aria-current="page"]),
-.nextra-sidebar button:hover {
-  background-color: var(--auxilia-sidebar-hover) !important;
+.nextra-navbar nav > :last-child [title="Change theme"]:hover {
+  background-color: var(--auxilia-hover) !important;
+  color: var(--auxilia-fg) !important;
+}
+
+/* ---------------------------------------------------------------- *
+ * Sidebar — sits on the backdrop; the current page is a white thumb
+ * ---------------------------------------------------------------- */
+.nextra-mobile-nav {
+  background: rgb(var(--nextra-bg)) !important;
+}
+
+.nextra-sidebar a,
+.nextra-sidebar button,
+.nextra-mobile-nav a,
+.nextra-mobile-nav button {
+  border-radius: var(--auxilia-radius) !important;
+  padding: 0.5rem 0.75rem !important;
+  font-weight: 500;
+  color: var(--auxilia-muted);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.nextra-sidebar a:hover,
+.nextra-sidebar button:hover,
+.nextra-mobile-nav a:hover,
+.nextra-mobile-nav button:hover {
+  background-color: var(--auxilia-hover) !important;
   color: var(--auxilia-fg) !important;
 }
 
 /* Nextra 4 marks the active sidebar item with bg-primary-100 utilities
- * (no aria-current) — repaint the derived shades to the petrol active
- * tint: #EDF3F3 bg + ink text (design: active = tint + w600, no hue). */
+ * (no aria-current) — repaint it as the design's white thumb. */
 .x\:bg-primary-100 {
-  background-color: var(--auxilia-tint) !important;
+  background-color: var(--auxilia-raised) !important;
+  box-shadow: var(--auxilia-shadow-thumb);
 }
 
 .x\:text-primary-800 {
@@ -253,33 +304,50 @@ html.dark .logo-dark {
 }
 
 .dark .x\:dark\:bg-primary-400\/10 {
-  background-color: var(--auxilia-sidebar-accent) !important;
+  background-color: var(--auxilia-raised) !important;
 }
 
 .dark .x\:dark\:text-primary-600 {
   color: var(--auxilia-fg) !important;
 }
 
-/* Hide the sidebar footer — the theme switch lives in the navbar now. */
+/* Hide the sidebar footer — the theme switch lives in the navbar. */
 .nextra-sidebar-footer {
   display: none !important;
 }
 
-/* The vertical active-section rail Nextra paints — re-tint it. */
-.nextra-sidebar [class*="border-l"] {
-  border-color: var(--auxilia-sidebar-border) !important;
+/* No rail down nested sections: indentation is enough. */
+.nextra-sidebar ul::before,
+.nextra-mobile-nav ul::before {
+  display: none !important;
 }
 
 /* ---------------------------------------------------------------- *
  * TOC
  * ---------------------------------------------------------------- */
+.nextra-toc p {
+  font-weight: 600;
+  color: var(--auxilia-fg);
+}
+
 .nextra-toc a {
-  border-radius: var(--auxilia-radius);
+  font-weight: 500 !important;
+  color: var(--auxilia-muted);
   transition: color 0.15s ease;
 }
 
 .nextra-toc a:hover {
-  color: var(--auxilia-primary) !important;
+  color: var(--auxilia-fg) !important;
+}
+
+.nextra-toc .x\:bg-nextra-bg {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.nextra-toc .nextra-border,
+.nextra-toc [class*="border-t"] {
+  border-color: transparent !important;
 }
 
 /* ---------------------------------------------------------------- *
@@ -287,147 +355,153 @@ html.dark .logo-dark {
  * ---------------------------------------------------------------- */
 article a:not(.nextra-copy-icon, .nextra-focus) {
   color: var(--auxilia-primary);
-  text-decoration-color: color-mix(in srgb, var(--auxilia-primary) 35%, transparent);
+  font-weight: 500;
+  text-decoration-color: transparent;
   text-decoration-thickness: 1px;
-  text-underline-offset: 0.15em;
+  text-underline-offset: 0.2em;
   transition: color 0.15s ease, text-decoration-color 0.15s ease;
 }
 
 article a:not(.nextra-copy-icon, .nextra-focus):hover {
   color: var(--auxilia-primary-hover);
-  text-decoration-color: var(--auxilia-primary);
-}
-
-.dark article a:not(.nextra-copy-icon, .nextra-focus):hover {
-  color: var(--auxilia-primary-hover);
+  text-decoration-color: currentColor;
 }
 
 /* ---------------------------------------------------------------- *
- * Inline code — #F1F5F5 chip, no tint
+ * Inline code — a small tinted chip, no border
  * ---------------------------------------------------------------- */
 article :not(pre) > code {
-  background-color: var(--auxilia-code-bg) !important;
-  border: 1px solid var(--auxilia-sidebar-border) !important;
+  background-color: var(--auxilia-chip) !important;
+  border: none !important;
   color: var(--auxilia-fg) !important;
-  border-radius: 6px !important;
-  padding: 0.12em 0.38em !important;
-  font-size: 0.875em;
+  border-radius: 7px !important;
+  padding: 0.1em 0.42em !important;
+  font-size: 0.86em;
 }
 
 /* ---------------------------------------------------------------- *
- * Code blocks — hairline border, 12px radius, near-white ground
+ * Code blocks — a white card: 18px radius, soft shadow, no border
  * ---------------------------------------------------------------- */
 article pre.nextra-code,
 .nextra-code pre {
   border-radius: var(--auxilia-radius-lg) !important;
-  border: 1px solid var(--auxilia-border) !important;
-  background-color: var(--auxilia-inner-card) !important;
+  border: none !important;
+  background-color: var(--auxilia-card) !important;
+  box-shadow: var(--auxilia-shadow-card);
 }
 
 .nextra-code > pre {
-  padding: 1rem 1.25rem !important;
+  padding: 1.1rem 1.35rem !important;
 }
 
 /* Filename tag above code blocks */
-.nextra-code [data-filename],
-.nextra-code [data-language] {
-  border-top-left-radius: var(--auxilia-radius-lg) !important;
-  border-top-right-radius: var(--auxilia-radius-lg) !important;
-  background-color: var(--auxilia-sidebar) !important;
-  border-color: var(--auxilia-border) !important;
-  font-family: "IBM Plex Mono", monospace;
+.nextra-code > div:first-child:not(:last-child):not(.nextra-code) {
+  border: none !important;
+  border-radius: var(--auxilia-radius-lg) var(--auxilia-radius-lg) 0 0 !important;
+  background-color: var(--auxilia-card) !important;
+  border-bottom: 1px solid var(--auxilia-border) !important;
+  font-family: inherit;
+  font-weight: 500;
+  color: var(--auxilia-muted) !important;
 }
 
-.nextra-copy-icon {
-  border-radius: 6px !important;
+.nextra-code > div:first-child:not(:last-child) + pre {
+  border-top-left-radius: 0 !important;
+  border-top-right-radius: 0 !important;
 }
 
-.nextra-copy-icon:hover {
-  background-color: var(--auxilia-sidebar-hover) !important;
-  color: var(--auxilia-primary) !important;
+.nextra-code button {
+  border: none !important;
+  border-radius: var(--auxilia-radius-full) !important;
+  background-color: var(--auxilia-chip) !important;
+  color: var(--auxilia-muted) !important;
+}
+
+.nextra-code button:hover {
+  color: var(--auxilia-fg) !important;
 }
 
 /* ---------------------------------------------------------------- *
- * Callouts
+ * Callouts — tinted, borderless, card radius
  * ---------------------------------------------------------------- */
 .nextra-callout {
   border-radius: var(--auxilia-radius-lg) !important;
-  border-width: 1px !important;
+  border-color: transparent !important;
 }
 
 /* ---------------------------------------------------------------- *
- * Tables — hairline-bordered, no zebra stripes
+ * Tables — a white card with hairline rows, as in the conversation
  * ---------------------------------------------------------------- */
 article table {
   /* Nextra wraps tables in display:block for horizontal scroll, which
-   * leaves the outer border floating past narrow cells. Force a real
-   * table with width:100% so cells always fill the container. */
+   * leaves the card floating past narrow cells. Force a real table with
+   * width:100% so cells always fill the container. */
   display: table !important;
   width: 100% !important;
   border-collapse: separate !important;
   border-spacing: 0;
-  border: 1px solid var(--auxilia-border);
+  border: none;
   border-radius: var(--auxilia-radius-lg);
+  background: var(--auxilia-card);
+  box-shadow: var(--auxilia-shadow-card);
   overflow: hidden;
-  margin: 1.25em 0;
+  margin: 1.5em 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+article table tr {
+  background-color: transparent !important;
+  border: none !important;
 }
 
 article table th,
 article table td {
   border: none !important;
-  padding: 0.625rem 1rem !important;
-  background-color: transparent;
+  padding: 13px 16px !important;
+  background-color: transparent !important;
+  vertical-align: top;
 }
 
 article table th {
-  background-color: var(--auxilia-sidebar) !important;
+  padding: 12px 16px 10px !important;
+  font-size: 12.5px;
+  font-weight: 500 !important;
   color: var(--auxilia-muted) !important;
-  font-weight: 600 !important;
   text-align: left;
-  border-bottom: 1px solid var(--auxilia-border) !important;
 }
 
-/* Every body row: plain card background, no zebra striping. */
-article table tr {
-  background-color: var(--auxilia-card) !important;
-}
-
-/* Row separators — everything except the last row. */
-article table tbody tr:not(:last-child) td {
-  border-bottom: 1px solid var(--auxilia-sidebar-border) !important;
-}
-
-.dark article table tr {
-  background-color: var(--auxilia-card) !important;
+article table td {
+  border-top: 1px solid var(--auxilia-border) !important;
 }
 
 /* ---------------------------------------------------------------- *
- * Blockquotes
+ * Blockquotes — a quiet tinted card, no rule
  * ---------------------------------------------------------------- */
 article blockquote {
-  border-left: 3px solid var(--auxilia-primary) !important;
-  background: color-mix(in srgb, var(--auxilia-primary) 6%, transparent);
-  border-top-right-radius: var(--auxilia-radius);
-  border-bottom-right-radius: var(--auxilia-radius);
-  padding: 0.25rem 1rem;
-  color: var(--auxilia-fg);
+  border: none !important;
+  background: var(--auxilia-tint);
+  border-radius: var(--auxilia-radius-lg);
+  padding: 0.5rem 1.25rem;
+  color: var(--auxilia-body) !important;
   font-style: normal;
 }
 
 /* ---------------------------------------------------------------- *
- * Horizontal rule
+ * Images in prose — screenshots lift off the page like cards
  * ---------------------------------------------------------------- */
-article hr,
-.nextra-border {
-  border-color: var(--auxilia-sidebar-border) !important;
+article p > img,
+article p > a > img {
+  border-radius: var(--auxilia-radius-lg);
+  box-shadow: var(--auxilia-shadow-card);
 }
 
 /* ---------------------------------------------------------------- *
- * Body background
+ * Rules and Nextra's own borders
  * ---------------------------------------------------------------- */
-body {
-  background-color: rgb(var(--nextra-bg));
-  color: var(--auxilia-fg);
+article hr,
+.nextra-border {
+  border-color: var(--auxilia-border) !important;
 }
 
 /* ---------------------------------------------------------------- *
@@ -438,7 +512,7 @@ body {
   outline: none;
   box-shadow: 0 0 0 2px rgb(var(--nextra-bg)),
     0 0 0 4px var(--auxilia-primary);
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 /* ---------------------------------------------------------------- *
@@ -446,7 +520,7 @@ body {
  * ---------------------------------------------------------------- */
 .nextra-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: var(--auxilia-border-strong) transparent;
+  scrollbar-color: var(--auxilia-input) transparent;
 }
 
 .nextra-scrollbar::-webkit-scrollbar {
@@ -455,28 +529,29 @@ body {
 }
 
 .nextra-scrollbar::-webkit-scrollbar-thumb {
-  background-color: var(--auxilia-border-strong);
+  background-color: var(--auxilia-input);
   border-radius: 9999px;
 }
 
 /* ---------------------------------------------------------------- *
- * Steps
+ * Steps — the number is a white thumb
  * ---------------------------------------------------------------- */
-.nextra-steps h3::before,
-.nextra-steps h4::before {
-  background-color: var(--auxilia-sidebar-accent) !important;
+.nextra-steps {
   border-color: var(--auxilia-border) !important;
-  color: var(--auxilia-primary) !important;
-  font-family: "IBM Plex Mono", monospace;
 }
 
-.dark .nextra-steps h3::before,
-.dark .nextra-steps h4::before {
-  color: var(--auxilia-primary) !important;
+.nextra-steps h3::before,
+.nextra-steps h4::before {
+  background-color: var(--auxilia-raised) !important;
+  border: none !important;
+  box-shadow: var(--auxilia-shadow-pill);
+  color: var(--auxilia-fg) !important;
+  font-family: inherit;
+  font-weight: 600;
 }
 
 /* ================================================================ *
- * Landing page (design 1c — Petrol Mono)
+ * Landing page
  * ================================================================ */
 .pm-landing {
   max-width: 1120px;
@@ -487,29 +562,28 @@ body {
   padding: clamp(40px, 8vh, 88px) 0 0;
 }
 
-.pm-eyebrow {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--auxilia-primary);
-  letter-spacing: 0.06em;
+/* The design's page header: a muted line above a large, light title. */
+.pm-hero-lead {
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--auxilia-muted);
+  margin: 0;
 }
 
 .pm-hero-title {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: clamp(40px, 5.5vw, 68px);
-  font-weight: 700;
-  line-height: 1.03;
+  font-size: clamp(40px, 5.4vw, 64px);
+  font-weight: 500;
+  line-height: 1.05;
   letter-spacing: -0.035em;
   color: var(--auxilia-fg);
-  margin: 22px 0 0;
-  max-width: 920px;
+  margin: 12px 0 0;
+  max-width: 900px;
   text-wrap: balance;
 }
 
 .pm-hero-sub {
   font-size: 18px;
-  line-height: 1.65;
+  line-height: 1.6;
   color: var(--auxilia-body);
   margin: 24px 0 0;
   max-width: 600px;
@@ -520,70 +594,56 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
-  margin-top: 36px;
+  gap: 14px 28px;
+  margin-top: 32px;
 }
 
-.pm-btn-ink {
-  display: inline-flex;
-  align-items: center;
-  background: var(--auxilia-panel);
-  color: #ffffff !important;
-  padding: 14px 28px;
-  border-radius: var(--auxilia-radius);
+/* Actions are text, not filled buttons: petrol semibold for the main one. */
+.pm-action {
+  appearance: none;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 16px;
   font-weight: 600;
-  font-size: 15px;
-  text-decoration: none !important;
-  transition: opacity 0.15s ease;
+  color: var(--auxilia-primary) !important;
+  text-decoration: underline transparent 1px;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+  transition: text-decoration-color 0.15s ease;
 }
 
-.pm-btn-ink:hover {
-  opacity: 0.9;
-}
-
-/* Primary button on dark = light fill, ink text (design dark-panel rule). */
-.dark .pm-btn-ink {
-  background: #e6edee;
-  color: #101820 !important;
+.pm-action:hover {
+  text-decoration-color: currentColor;
 }
 
 .pm-clone-chip {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 13.5px;
-  background: var(--auxilia-panel);
-  color: var(--auxilia-terminal);
-  border-radius: var(--auxilia-radius);
-  padding: 14px 20px;
-  white-space: nowrap;
+  gap: 14px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 18px;
+  background: var(--auxilia-raised);
+  border-radius: var(--auxilia-radius-full);
+  box-shadow: var(--auxilia-shadow-pill);
   max-width: 100%;
+}
+
+.pm-clone-chip code {
+  background: none !important;
+  padding: 0 !important;
+  font-size: 13px;
+  color: var(--auxilia-fg);
+  white-space: nowrap;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.dark .pm-clone-chip {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.pm-clone-chip .pm-dollar {
-  color: var(--auxilia-terminal-dim);
-}
-
-.pm-clone-copy {
-  appearance: none;
-  background: none;
-  border: none;
-  font: inherit;
-  color: var(--auxilia-terminal-dim);
-  border-left: 1px solid #2a3840;
-  padding: 0 0 0 12px;
-  cursor: pointer;
-  transition: color 0.15s ease;
-}
-
-.pm-clone-copy:hover {
-  color: var(--auxilia-terminal);
+.pm-clone-chip .pm-action {
+  font-size: 13.5px;
+  flex-shrink: 0;
 }
 
 .pm-demo {
@@ -593,22 +653,17 @@ body {
 .pm-demo video {
   display: block;
   width: 100%;
-  border: 1px solid var(--auxilia-border);
-  border-radius: var(--auxilia-radius-lg);
-  background: var(--auxilia-inner-card);
+  border-radius: var(--auxilia-radius-xl);
+  background: var(--auxilia-card);
+  box-shadow: var(--auxilia-shadow-panel);
 }
 
-/* 4-column numbered feature strip in a single bordered container.
- * gap:1px over the border colour draws the internal hairlines. */
+/* Four plain columns: no boxes, no numbering. */
 .pm-feature-strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1px;
-  background: var(--auxilia-border);
-  border: 1px solid var(--auxilia-border);
-  border-radius: var(--auxilia-radius-lg);
-  overflow: hidden;
-  margin-top: 56px;
+  gap: 32px;
+  margin-top: 64px;
 }
 
 @media (max-width: 1024px) {
@@ -623,31 +678,18 @@ body {
   }
 }
 
-.pm-feature-cell {
-  background: var(--auxilia-card);
-  padding: 28px;
-}
-
-.pm-feature-num {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
-  color: var(--auxilia-primary);
-  letter-spacing: 0.08em;
-}
-
 .pm-feature-title {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 16px;
+  font-size: 18px;
+  line-height: 24px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--auxilia-fg);
-  margin-top: 10px;
 }
 
 .pm-feature-text {
-  font-size: 14px;
+  font-size: 14.5px;
   line-height: 1.6;
-  color: var(--auxilia-body);
+  color: var(--auxilia-muted);
   margin: 8px 0 0;
 }
 
@@ -656,36 +698,65 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 28px;
+  margin-top: 48px;
 }
 
 .pm-agent-chips-label {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 12px;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--auxilia-muted);
+  margin-right: 4px;
 }
 
 .pm-agent-chip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  background: var(--auxilia-card);
-  border: 1px solid var(--auxilia-border);
-  border-radius: var(--auxilia-radius);
-  padding: 6px 12px 6px 7px;
-  font-size: 13px;
-  font-weight: 600;
+  gap: 9px;
+  min-height: 40px;
+  box-sizing: border-box;
+  background: var(--auxilia-raised);
+  border-radius: var(--auxilia-radius-full);
+  box-shadow: var(--auxilia-shadow-pill);
+  padding: 0 16px 0 10px;
+  font-size: 13.5px;
+  font-weight: 500;
   color: var(--auxilia-fg);
 }
 
-.pm-agent-chip-emoji {
-  display: flex;
+/* A small take on the app's agent figure: a soft tinted body and two eyes.
+ * --h is the tint's hue (the agent colour). */
+.pm-avatar {
+  position: relative;
   width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  font-size: 13px;
+  height: 23px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background:
+    radial-gradient(95% 80% at 26% 14%, hsla(var(--h), 100%, 99%, 0.95) 0%, hsla(var(--h), 100%, 93%, 0.5) 38%, hsla(var(--h), 100%, 93%, 0) 68%),
+    linear-gradient(168deg, hsl(var(--h) 85% 86%) 30%, hsl(var(--h) 65% 72%) 118%);
+  box-shadow:
+    inset 0 -3px 4px -2px hsla(var(--h), 55%, 60%, 0.5),
+    inset 0 0.5px 0.75px rgba(255, 255, 255, 0.75),
+    0 2px 3px -1.5px hsla(var(--h), 45%, 47%, 0.35);
+}
+
+.pm-avatar::before,
+.pm-avatar::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  width: 3.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: #1f2a33;
+}
+
+.pm-avatar::before {
+  left: 6.5px;
+}
+
+.pm-avatar::after {
+  right: 6.5px;
 }
 
 /* Prose sections below the landing hero */
@@ -707,17 +778,19 @@ body {
   gap: 14px;
 }
 
+/* Underline field, as in the app's searches. */
 .pm-catalog-search {
   appearance: none;
   width: 100%;
   max-width: 420px;
   font: inherit;
-  font-size: 14px;
+  font-size: 15px;
   color: var(--auxilia-fg);
-  background: var(--auxilia-card);
-  border: 1px solid var(--auxilia-input);
-  border-radius: var(--auxilia-radius);
-  padding: 9px 14px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--auxilia-input);
+  border-radius: 0;
+  padding: 9px 0;
   transition: border-color 0.15s ease;
 }
 
@@ -725,15 +798,16 @@ body {
   color: var(--auxilia-meta);
 }
 
-.pm-catalog-search:focus {
+.pm-catalog-search:focus,
+.pm-catalog-search:focus-visible {
   outline: none;
-  border-color: var(--auxilia-primary);
+  border-bottom-color: var(--auxilia-primary);
   box-shadow: none;
+  border-radius: 0;
 }
 
 .pm-catalog-count {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--auxilia-muted);
   white-space: nowrap;
 }
@@ -742,7 +816,7 @@ body {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 14px;
-  margin-top: 20px;
+  margin-top: 24px;
 }
 
 @media (max-width: 720px) {
@@ -756,15 +830,9 @@ body {
   flex-direction: column;
   gap: 12px;
   background: var(--auxilia-card);
-  border: 1px solid var(--auxilia-border);
-  border-radius: 14px;
-  padding: 17px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.pm-catalog-card:hover {
-  border-color: var(--auxilia-input);
-  box-shadow: 0 6px 18px -4px rgba(10, 25, 30, 0.08);
+  border-radius: var(--auxilia-radius-lg);
+  box-shadow: var(--auxilia-shadow-card);
+  padding: 18px;
 }
 
 .pm-catalog-card-head {
@@ -779,15 +847,10 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: #ffffff;
-  box-shadow: 0 2px 6px rgba(10, 25, 30, 0.14);
-}
-
-.dark .pm-catalog-icon {
-  background: rgba(255, 255, 255, 0.1);
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--auxilia-chip);
 }
 
 .pm-catalog-icon img {
@@ -811,8 +874,8 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 14.5px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--auxilia-fg);
 }
@@ -821,32 +884,25 @@ body {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
-  border-radius: 4px;
-  padding: 2px 7px;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+  border-radius: var(--auxilia-radius-full);
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .pm-badge-oauth {
-  background: #e7f0fa;
-  color: #2e6fa8;
+  background: rgba(25, 23, 27, 0.8);
+  color: #ffffff;
 }
 
 .dark .pm-badge-oauth {
-  background: #082f49;
-  color: #7dd3fc;
+  background: rgba(255, 255, 255, 0.85);
+  color: #19171b;
 }
 
 .pm-badge-neutral {
-  background: var(--auxilia-code-bg);
-  color: var(--auxilia-muted);
-}
-
-.dark .pm-badge-neutral {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--auxilia-body);
+  background: var(--auxilia-chip);
+  color: var(--auxilia-fg);
 }
 
 .pm-catalog-url {
@@ -854,14 +910,13 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 10px;
-  color: var(--auxilia-meta);
+  font-size: 12.5px;
+  color: var(--auxilia-muted);
 }
 
 .pm-catalog-desc {
   margin: 0;
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.5;
   color: var(--auxilia-body);
   display: -webkit-box;
@@ -872,9 +927,8 @@ body {
 
 .pm-catalog-skeleton {
   height: 150px;
-  border: 1px solid var(--auxilia-border);
-  border-radius: 14px;
-  background: var(--auxilia-sidebar-hover);
+  border-radius: var(--auxilia-radius-lg);
+  background: var(--auxilia-chip);
   animation: pm-pulse 1.6s ease-in-out infinite;
 }
 
@@ -888,10 +942,14 @@ body {
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .pm-catalog-skeleton {
+    animation: none;
+  }
+}
+
 .pm-catalog-empty {
-  margin-top: 20px;
-  border: 1px dashed var(--auxilia-input);
-  border-radius: 14px;
+  margin-top: 24px;
   padding: 40px 20px;
   text-align: center;
   font-size: 14px;
@@ -900,7 +958,7 @@ body {
 }
 
 /* ------------------------------------------------------------------ */
-/* Case studies — Medium-like cards + article column                    */
+/* Case studies — cards on the index, an article column inside         */
 /* ------------------------------------------------------------------ */
 
 /* The section's pages render with layout: full (no sidebar, no toc); the
@@ -916,17 +974,15 @@ article:has(.pm-article-header) {
 }
 
 .pm-cs-hero {
-  padding: 48px 0 28px;
-  border-bottom: 1px solid var(--auxilia-border, rgba(16, 24, 32, 0.08));
-  margin-bottom: 36px;
+  padding: 48px 0 12px;
+  margin-bottom: 28px;
 }
 .pm-cs-hero-title {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: clamp(36px, 4.5vw, 52px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  margin: 12px 0 14px;
+  font-size: clamp(36px, 4.5vw, 48px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  margin: 0 0 14px;
   color: var(--auxilia-fg);
 }
 .pm-cs-hero-sub {
@@ -940,32 +996,37 @@ article:has(.pm-article-header) {
 .pm-cs-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 28px;
+  gap: 24px;
   margin-bottom: 56px;
 }
 .pm-cs-card {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--auxilia-border, rgba(16, 24, 32, 0.1));
-  border-radius: 14px;
-  background: var(--auxilia-card, #fff);
+  border-radius: var(--auxilia-radius-xl);
+  background: var(--auxilia-card);
+  box-shadow: var(--auxilia-shadow-card);
   overflow: hidden;
   text-decoration: none !important;
-  color: inherit;
+  font-weight: 400 !important;
+  color: inherit !important;
   transition:
     transform 180ms ease,
-    box-shadow 180ms ease,
-    border-color 180ms ease;
+    box-shadow 180ms ease;
 }
 .pm-cs-card:hover {
   transform: translateY(-2px);
-  border-color: var(--auxilia-border-strong, rgba(16, 24, 32, 0.18));
-  box-shadow: 0 18px 40px -22px rgba(10, 25, 30, 0.35);
+  box-shadow: var(--auxilia-shadow-panel);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pm-cs-card,
+  .pm-cs-card:hover {
+    transition: none;
+    transform: none;
+  }
 }
 .pm-cs-cover {
   aspect-ratio: 16 / 9;
-  background: var(--auxilia-tint, #e8f1f2);
-  border-bottom: 1px solid var(--auxilia-border, rgba(16, 24, 32, 0.08));
+  background: var(--auxilia-chip);
   overflow: hidden;
 }
 .pm-cs-cover img {
@@ -980,31 +1041,27 @@ article:has(.pm-article-header) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 18px 20px 20px;
+  padding: 18px 22px 22px;
   flex: 1;
 }
 .pm-cs-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 .pm-cs-tag {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--auxilia-primary, #16606e);
-  background: var(--auxilia-tint, #e8f1f2);
-  border-radius: 4px;
-  padding: 2px 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--auxilia-fg);
+  background: var(--auxilia-chip);
+  border-radius: var(--auxilia-radius-full);
+  padding: 3px 10px;
 }
 .pm-cs-card-title {
-  font-family: "Space Grotesk", sans-serif;
   font-size: 21px;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1.22;
   margin: 2px 0 0;
   color: var(--auxilia-fg);
 }
@@ -1029,20 +1086,18 @@ article:has(.pm-article-header) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--auxilia-primary, #16606e);
-  color: #fff;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 11px;
+  background: var(--auxilia-fg);
+  color: rgb(var(--nextra-bg));
+  font-size: 13px;
   font-weight: 600;
   flex-shrink: 0;
 }
 .pm-cs-byline-lg .pm-cs-avatar {
   width: 40px;
   height: 40px;
-  font-size: 13px;
 }
 .pm-cs-byline-text {
   display: flex;
@@ -1059,22 +1114,20 @@ article:has(.pm-article-header) {
   color: var(--auxilia-muted);
 }
 .pm-cs-meta {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 11.5px;
-  color: var(--auxilia-meta, #6b7c82);
+  font-size: 12px;
+  color: var(--auxilia-muted);
 }
 .pm-cs-byline-lg .pm-cs-author {
   font-size: 15px;
 }
 .pm-cs-byline-lg .pm-cs-meta {
-  font-size: 12.5px;
+  font-size: 13px;
 }
 .pm-cs-empty {
   color: var(--auxilia-muted);
 }
 .pm-cs-outro {
   max-width: 740px;
-  border-top: 1px solid var(--auxilia-border, rgba(16, 24, 32, 0.08));
   padding-top: 8px;
 }
 
@@ -1084,20 +1137,19 @@ article:has(.pm-article-header) {
 }
 .pm-cs-back {
   display: inline-block;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 12.5px;
-  color: var(--auxilia-muted);
-  text-decoration: none;
+  font-size: 13.5px;
+  font-weight: 500 !important;
+  color: var(--auxilia-muted) !important;
+  text-decoration: none !important;
   margin-bottom: 26px;
 }
 .pm-cs-back:hover {
-  color: var(--auxilia-primary, #16606e);
+  color: var(--auxilia-primary) !important;
 }
 .pm-article-title {
-  font-family: "Space Grotesk", sans-serif;
-  font-size: clamp(34px, 4.2vw, 46px);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: clamp(34px, 4.2vw, 44px);
+  font-weight: 500;
+  letter-spacing: -0.035em;
   line-height: 1.1;
   margin: 14px 0 16px;
   color: var(--auxilia-fg);
@@ -1113,15 +1165,15 @@ article:has(.pm-article-header) {
 }
 .pm-article-cover img {
   width: 100%;
-  border-radius: 12px;
-  border: 1px solid var(--auxilia-border, rgba(16, 24, 32, 0.1));
+  border-radius: var(--auxilia-radius-xl);
+  box-shadow: var(--auxilia-shadow-panel);
   display: block;
 }
 .pm-article-cover figcaption {
   text-align: center;
   font-size: 13px;
-  color: var(--auxilia-meta, #6b7c82);
-  margin-top: 10px;
+  color: var(--auxilia-meta);
+  margin-top: 12px;
 }
 
 /* Reading typography for the article body */
@@ -1139,22 +1191,9 @@ article:has(.pm-article-header) h3 {
 article:has(.pm-article-header) :is(pre, table) {
   font-size: 14px;
 }
-article:has(.pm-article-header) img {
-  border-radius: 10px;
-}
-/* Same specificity + later: the cover keeps its own radius. */
-article:has(.pm-article-header) .pm-article-cover img {
-  border-radius: 12px;
-}
 
-/* Nextra's h2 styling adds a rule and top margin; a card title wants neither. */
+/* Nextra's h2 styling adds top margin; a card title wants none. */
 .pm-cs-card-title,
 .pm-cs-card-title:where(h2) {
-  border-bottom: none !important;
-  padding-bottom: 0 !important;
   margin-top: 2px !important;
-}
-/* Petrol on dark is a light teal — ink initials read on it, white ones don't. */
-.dark .pm-cs-avatar {
-  color: #101820;
 }

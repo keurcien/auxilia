@@ -28,29 +28,16 @@ export default async function RootLayout({ children }) {
 	const navbar = (
 		<Navbar
 			logo={
-				<span
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "0.5rem",
-						fontFamily: "'Space Grotesk', sans-serif",
-						fontWeight: 700,
-						fontSize: "1.1rem",
-						letterSpacing: "-0.02em",
-						color: "var(--auxilia-fg)",
-					}}
-				>
+				<span className="pm-wordmark">
 					<img
 						src="/logo.svg"
 						alt="auxilia"
 						className="logo-light"
-						style={{ height: "1.5rem" }}
 					/>
 					<img
 						src="/logo-dark.svg"
 						alt="auxilia"
 						className="logo-dark"
-						style={{ height: "1.5rem" }}
 					/>
 					auxilia
 					<span className="pm-version-chip">v1.x</span>
@@ -67,11 +54,11 @@ export default async function RootLayout({ children }) {
 			<Head
 				backgroundColor={{
 					light: "#ffffff",
-					dark: "#101820",
+					dark: "#0e1417",
 				}}
 				color={{
-					hue: { light: 190, dark: 168 },
-					saturation: { light: 67, dark: 40 },
+					hue: { light: 188, dark: 168 },
+					saturation: { light: 55, dark: 40 },
 					lightness: { light: 26, dark: 73 },
 				}}
 			/>
@@ -82,9 +69,7 @@ export default async function RootLayout({ children }) {
 						<Footer
 							style={{
 								backgroundColor: "transparent",
-								borderTop: "1px solid var(--auxilia-sidebar-border)",
 								color: "var(--auxilia-muted)",
-								fontFamily: "'IBM Plex Mono', monospace",
 								fontSize: "13px",
 								display: "flex",
 								justifyContent: "space-between",

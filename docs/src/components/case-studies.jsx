@@ -61,7 +61,6 @@ function Tags({ tags }) {
 export function CaseStudiesHero() {
 	return (
 		<header className="pm-cs-hero">
-			<div className="pm-eyebrow">{"// CASE STUDIES"}</div>
 			<h1 className="pm-cs-hero-title">Built on auxilia</h1>
 			<p className="pm-cs-hero-sub">
 				Real builds, written up end to end: what the agent looked like, which
