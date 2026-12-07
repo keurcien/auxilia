@@ -6,9 +6,11 @@ import * as authApi from "@/lib/api/resources/auth";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { AuthShell } from "@/components/auth/auth-shell";
 import {
+	AuthActions,
 	AuthErrorAlert,
 	AuthField,
 	AuthSubmitButton,
+	PasswordHint,
 } from "@/components/auth/form";
 
 export default function SetupPage() {
@@ -58,28 +60,21 @@ export default function SetupPage() {
 
 	return (
 		<AuthShell
-			eyebrow="// FIRST RUN"
 			title="Set up your workspace"
-			description="Create the admin account for this workspace to get started."
-			footer={
-				<>
-					You&apos;ll be able to{" "}
-					<span className="font-semibold text-petrol">invite your team</span>{" "}
-					once you&apos;re in
-				</>
-			}
+			description="Create the admin account to get started."
+			footer="You can invite your team once you're in."
 		>
 			<AuthErrorAlert error={error} />
 
 			<form
-				className="flex flex-col gap-4"
+				className="flex flex-col gap-5"
 				onSubmit={(e) => {
 					void handleSubmit(e);
 				}}
 			>
 				<AuthField
 					id="name"
-					label="NAME"
+					label="Name"
 					type="text"
 					placeholder="John Doe"
 					value={name}
@@ -90,7 +85,7 @@ export default function SetupPage() {
 
 				<AuthField
 					id="email"
-					label="EMAIL"
+					label="Email"
 					type="email"
 					placeholder="you@example.com"
 					value={email}
@@ -102,7 +97,7 @@ export default function SetupPage() {
 
 				<AuthField
 					id="password"
-					label="PASSWORD"
+					label="Password"
 					type="password"
 					placeholder="••••••••••••"
 					value={password}
@@ -111,22 +106,14 @@ export default function SetupPage() {
 					}}
 					required
 				>
-					<div className="mt-[7px] h-4">
-						<p
-							className={`text-xs text-label transition-all duration-300 ease-in-out ${
-								password.length > 0 && password.length < 8
-									? "opacity-100 translate-y-0"
-									: "opacity-0 -translate-y-1 pointer-events-none"
-							}`}
-						>
-							Password must be at least 8 characters
-						</p>
-					</div>
+					<PasswordHint password={password} />
 				</AuthField>
 
-				<AuthSubmitButton disabled={isLoading}>
-					{isLoading ? "Creating account…" : "Create admin account →"}
-				</AuthSubmitButton>
+				<AuthActions>
+					<AuthSubmitButton disabled={isLoading}>
+						{isLoading ? "Creating account…" : "Create admin account"}
+					</AuthSubmitButton>
+				</AuthActions>
 			</form>
 		</AuthShell>
 	);

@@ -104,7 +104,7 @@ function surface({ n, A }: ShapeSpec, x: number, y: number) {
 
 /* ---------- one avatar ---------- */
 
-interface Built {
+export interface Built {
 	root: THREE.Group;
 	head: THREE.Group;
 	eyes: THREE.Group[];
@@ -113,7 +113,7 @@ interface Built {
 	halfHeight: number;
 }
 
-function buildAvatar(o: Look3D): Built {
+export function buildAvatar(o: Look3D): Built {
 	const spec = SHAPES[o.shape];
 	const color = new THREE.Color(o.tint);
 	const root = new THREE.Group();
@@ -172,7 +172,7 @@ function buildAvatar(o: Look3D): Built {
 }
 
 /** Frees what `buildAvatar` made; the shared head geometry and textures stay. */
-function dispose(root: THREE.Object3D) {
+export function dispose(root: THREE.Object3D) {
 	const materials = new Set<THREE.Material>();
 	root.traverse((obj) => {
 		if (!(obj instanceof THREE.Mesh)) return;
@@ -186,14 +186,8 @@ function dispose(root: THREE.Object3D) {
 
 /* ---------- stage: lights + camera framed on a w×h box ---------- */
 
-function makeStage(width: number, height: number) {
-	const scene = new THREE.Scene();
-	const aspect = width / height;
-	// Keep the horizontal span fixed so a taller box adds headroom, not zoom.
-	const fov = THREE.MathUtils.radToDeg(2 * Math.atan(FRAME_SPAN / aspect / 2 / CAMERA_Z));
-	const camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 50);
-	camera.position.set(0, 0.16, CAMERA_Z);
-	camera.lookAt(0, 0.02, 0);
+/** The studio every avatar is lit by, whatever the camera. */
+export function addLights(scene: THREE.Scene) {
 	scene.add(new THREE.HemisphereLight("#FFFFFF", "#D8DEE0", 2.1));
 	const key = new THREE.DirectionalLight("#FFFFFF", 1.9);
 	key.position.set(-2.6, 3.4, 4);
@@ -202,10 +196,21 @@ function makeStage(width: number, height: number) {
 	const rim = new THREE.DirectionalLight("#DDEEFF", 0.25);
 	rim.position.set(1.5, 2, -4);
 	scene.add(key, fill, rim);
+}
+
+function makeStage(width: number, height: number) {
+	const scene = new THREE.Scene();
+	const aspect = width / height;
+	// Keep the horizontal span fixed so a taller box adds headroom, not zoom.
+	const fov = THREE.MathUtils.radToDeg(2 * Math.atan(FRAME_SPAN / aspect / 2 / CAMERA_Z));
+	const camera = new THREE.PerspectiveCamera(fov, aspect, 0.1, 50);
+	camera.position.set(0, 0.16, CAMERA_Z);
+	camera.lookAt(0, 0.02, 0);
+	addLights(scene);
 	return { scene, camera };
 }
 
-function createRenderer(canvas?: HTMLCanvasElement, preserve = false): THREE.WebGLRenderer | null {
+export function createRenderer(canvas?: HTMLCanvasElement, preserve = false): THREE.WebGLRenderer | null {
 	try {
 		const renderer = new THREE.WebGLRenderer({
 			canvas,
