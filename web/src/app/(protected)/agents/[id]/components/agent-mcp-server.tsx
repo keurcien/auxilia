@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Search, X } from "lucide-react";
 import {
 	MCPServer,
 	MCPServerTool,
@@ -15,12 +16,16 @@ import {
 	ToolSourceHeader,
 } from "./tool-source";
 import AgentMCPTool from "./agent-mcp-tool";
+import { humanizeToolName } from "@/components/ai-elements/chain-of-thought";
 import MCPToolsDialog from "./mcp-tools-dialog";
 import { AgentMCPServerForm } from "../../lib/agent-form";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 
 const DEFAULT_MCP_ICON =
 	"https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/mcp.png";
+
+/** Above this many tools, an open server shows a search over its tools. */
+const SEARCH_THRESHOLD = 8;
 
 interface AgentMCPServerProps {
 	/** Saved agent id — undefined in create mode. */
@@ -67,6 +72,7 @@ export default function AgentMCPServer({
 	const [isConnected, setIsConnected] = useState(false);
 	const [isCheckingConnection, setIsCheckingConnection] = useState(true);
 	const [detailsOpen, setDetailsOpen] = useState(false);
+	const [query, setQuery] = useState("");
 
 	const handleToggleExpand = () => {
 		setIsExpanded(!isExpanded);
@@ -291,6 +297,35 @@ export default function AgentMCPServer({
 	const enabledTools = tools.filter((t) => statusFor(t.name) !== "disabled");
 	const shownTools = readOnly ? enabledTools : tools;
 
+	// Long servers get a search: it matches the raw name, the name as the row
+	// shows it, and the description.
+	const searchable = shownTools.length > SEARCH_THRESHOLD;
+	const needle = query.trim().toLowerCase();
+	const visibleTools =
+		searchable && needle
+			? shownTools.filter((t) =>
+					[t.name, humanizeToolName(t.name), t.description ?? ""].some((s) =>
+						s.toLowerCase().includes(needle),
+					),
+				)
+			: shownTools;
+
+	// Editing splits the list in two, what the agent can call first; a tool
+	// moves across as soon as its rule changes. Reading lists only enabled
+	// tools, so it needs no sections.
+	const sections = readOnly
+		? [{ label: null, tools: visibleTools }]
+		: [
+				{
+					label: "Enabled",
+					tools: visibleTools.filter((t) => statusFor(t.name) !== "disabled"),
+				},
+				{
+					label: "Disabled",
+					tools: visibleTools.filter((t) => statusFor(t.name) === "disabled"),
+				},
+			].filter((section) => section.tools.length > 0);
+
 	// The line under the name: what this server gives the agent, so the
 	// list reads without opening anything.
 	const needsApproval = tools.filter((t) => statusFor(t.name) === "needs_approval").length;
@@ -360,21 +395,69 @@ export default function AgentMCPServer({
 					) : hasTools && shownTools.length === 0 ? (
 						<ToolLine name="No tools enabled" muted />
 					) : hasTools ? (
-						// Long lists scroll inside the open source.
-						<div className="max-h-96 overflow-y-auto [scrollbar-width:thin]">
-							{shownTools.map((tool) => (
-								<AgentMCPTool
-									key={tool.name}
-									toolName={tool.name}
-									toolDescription={tool.description ?? undefined}
-									status={statusFor(tool.name)}
-									readOnly={readOnly}
-									onStatusChange={(status) => {
-										handleStatusChange(tool.name, status);
-									}}
-								/>
-							))}
-						</div>
+						<>
+							{searchable && (
+								<label className="flex h-9 cursor-text items-center gap-2 border-b border-foreground/15 text-muted-foreground transition-colors focus-within:border-petrol focus-within:text-petrol dark:border-white/20 dark:focus-within:border-panel-terminal dark:focus-within:text-panel-terminal">
+									<Search className="size-3.5 shrink-0" />
+									<input
+										type="search"
+										value={query}
+										onChange={(event) => {
+											setQuery(event.target.value);
+										}}
+										onKeyDown={(event) => {
+											if (event.key === "Escape" && query) {
+												event.stopPropagation();
+												setQuery("");
+											}
+										}}
+										placeholder={`Search ${shownTools.length} tools`}
+										aria-label={`Search ${server.name} tools`}
+										className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+									/>
+									{query && (
+										<button
+											type="button"
+											aria-label="Clear search"
+											className="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-petrol-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 dark:hover:bg-white/10"
+											onClick={() => {
+												setQuery("");
+											}}
+										>
+											<X className="size-3.5" />
+										</button>
+									)}
+								</label>
+							)}
+							{visibleTools.length === 0 ? (
+								<ToolLine name={`No tools match “${query.trim()}”`} muted />
+							) : (
+								// Long lists scroll inside the open source.
+								<div className="max-h-96 overflow-y-auto [scrollbar-width:thin]">
+									{sections.map((section) => (
+										<section key={section.label ?? "tools"}>
+											{section.label && (
+												<h4 className="pt-3 pb-1.5 text-[12.5px] font-semibold tabular-nums text-muted-foreground">
+													{section.label} · {section.tools.length}
+												</h4>
+											)}
+											{section.tools.map((tool) => (
+												<AgentMCPTool
+													key={tool.name}
+													toolName={tool.name}
+													toolDescription={tool.description ?? undefined}
+													status={statusFor(tool.name)}
+													readOnly={readOnly}
+													onStatusChange={(status) => {
+														handleStatusChange(tool.name, status);
+													}}
+												/>
+											))}
+										</section>
+									))}
+								</div>
+							)}
+						</>
 					) : (
 						<ToolLine name="No tools available" muted />
 					)}

@@ -32,6 +32,8 @@ export default function AgentMCPTool({
 			name={humanizeToolName(toolName)}
 			description={toolDescription}
 			muted={status === "disabled"}
+			highlight={!readOnly && status !== "disabled"}
+			faded={!readOnly && status === "disabled"}
 			trailing={
 				readOnly ? (
 					// Reading: the rule as a word, not a control nobody can use.

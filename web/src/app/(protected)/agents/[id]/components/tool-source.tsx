@@ -87,19 +87,26 @@ export function ToolLine({
 	name,
 	description,
 	muted = false,
+	highlight = false,
+	faded = false,
 	trailing,
 }: {
 	name: string;
 	description?: string;
 	muted?: boolean;
+	/** Picked out among its siblings (an enabled tool in a list being edited). */
+	highlight?: boolean;
+	/** Set back from its siblings (a disabled tool in a list being edited). */
+	faded?: boolean;
 	trailing?: ReactNode;
 }) {
 	return (
 		<div className="flex items-center gap-4 border-t border-hover py-2.5 dark:border-white/5">
-			<span className="min-w-0 flex-1">
+			<span className={cn("min-w-0 flex-1", faded && "opacity-70")}>
 				<span
 					className={cn(
-						"block truncate text-[13.5px] font-medium",
+						"block truncate text-[13.5px]",
+						highlight ? "font-semibold" : "font-medium",
 						muted ? "text-muted-foreground" : "text-foreground",
 					)}
 				>
