@@ -56,7 +56,7 @@ function HeaderFrost({ docked }: { docked: boolean }) {
 			data-docked={docked}
 			// -top-4 and the sides reach past the panel's edges (it clips);
 			// -bottom-6 leaves room for the feather.
-			className="pointer-events-none absolute -inset-x-4 -top-4 -bottom-6 -z-10 bg-card/40 opacity-0 backdrop-blur-md transition-opacity duration-300 ease-out [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] data-[docked=true]:opacity-100"
+			className="pointer-events-none absolute -inset-x-4 -top-4 -bottom-6 -z-10 bg-card/40 opacity-0 backdrop-blur-md [mask-image:linear-gradient(to_bottom,#000_calc(100%-24px),transparent)] data-[docked=true]:opacity-100"
 		/>
 	);
 }
