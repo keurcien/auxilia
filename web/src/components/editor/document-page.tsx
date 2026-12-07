@@ -12,9 +12,10 @@ import { cn } from "@/lib/utils";
 
 // Rail actions are text, not buttons: no fill, no border, an underline on
 // hover — the same treatment as the pages' "New …" actions. The primary one
-// (Test in chat, Save) is told apart by colour alone.
-const RAIL_ACTION =
-	"inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md text-sm underline-offset-[5px] transition-opacity hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 active:opacity-70 disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline";
+// (Test in chat, Save) is told apart by colour alone. Shared with the chat
+// header's actions (Artifacts).
+export const RAIL_ACTION =
+	"inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-md text-sm underline-offset-[5px] transition-opacity hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 active:opacity-70 disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline";
 
 /** One action in a document page's rail (Edit, Save, Archive…). */
 export function RailAction({
@@ -42,7 +43,7 @@ export function RailNote({ className, ...props }: ComponentProps<"span">) {
 	return (
 		<span
 			className={cn(
-				"inline-flex min-h-9 cursor-default items-center gap-1.5 text-sm font-medium text-muted-foreground",
+				"inline-flex min-h-9 cursor-default items-center gap-2 text-sm font-medium text-muted-foreground",
 				className,
 			)}
 			{...props}

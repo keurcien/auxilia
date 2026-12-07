@@ -46,14 +46,15 @@ export const ConversationContent = ({
 		{...props}
 	>
 		{children}
-		{/* Room under a pinned turn, sized by ConversationPin. */}
-		<div aria-hidden data-conversation-spacer="" className="shrink-0" />
+		{/* Room under a pinned turn: ConversationPin gives the content a
+		    min-height and this spacer grows into whatever the turns leave. */}
+		<div aria-hidden data-conversation-spacer="" className="shrink-0 grow" />
 	</StickToBottom.Content>
 );
 
-/** Gap kept above a pinned user turn: the content's own top padding, so a
- * pinned turn lands where the first message sits (clear of a floating
- * header). */
+/** Gap kept above a pinned user turn: the content's top padding, so a sent
+ * turn lands where the first one sits (below a header the conversation runs
+ * under, if the page pads for one). */
 const pinGap = (content: HTMLElement | null) =>
 	content ? parseFloat(getComputedStyle(content).paddingTop) || 0 : 0;
 /** Scrolled further down than the pin by more than this: follow the bottom. */
@@ -72,9 +73,10 @@ const offsetIn = (scroll: HTMLElement, el: HTMLElement) =>
 /**
  * Sending a message pins it to the top of the view, the way ChatGPT and
  * Claude do: the previous exchange scrolls away and the answer streams into
- * the space below, without the view chasing it. A spacer under the content
- * makes the room when the answer is still short; scrolling down past the pin
- * hands the view back to stick-to-bottom, which then follows the stream.
+ * the space below, without the view chasing it. A min-height on the content
+ * makes the room when the answer is still short (a spacer grows into it);
+ * scrolling down past the pin hands the view back to stick-to-bottom, which
+ * then follows the stream.
  *
  * A pin happens when a user turn is added during a run, or a run starts
  * (regenerate); turns that arrive by hydration are left where they are.
@@ -99,21 +101,20 @@ export const ConversationPin = ({
 		return Math.max(0, offsetIn(scroll, el) - pinGap(contentRef.current));
 	}, [scrollRef, contentRef]);
 
-	// Size the spacer so the pinned turn can reach the top of the view.
+	// Let the pinned turn reach the top of the view: the content is at least
+	// that tall, and the spacer (flex-grow) fills what the turns leave. Layout
+	// does it, in the same pass as any change to the turns: sizing the spacer
+	// from a ResizeObserver instead left a frame where streamed content that
+	// shrank (markdown re-laid out mid-stream, the composer's padding) made the
+	// page shorter than the scroll position. The browser clamped the scroll,
+	// the view jumped down, then glided back up to the pin.
 	const fit = useCallback(() => {
 		const scroll = scrollRef.current;
-		const spacer = spacerOf(contentRef.current);
-		if (!scroll || !spacer) return;
+		const content = contentRef.current;
+		if (!scroll || !content) return;
 		const top = pinTop();
-		const current = spacer.offsetHeight;
-		const needed =
-			top == null
-				? 0
-				: Math.max(
-						0,
-						Math.ceil(top + scroll.clientHeight - (scroll.scrollHeight - current)),
-					);
-		if (needed !== current) spacer.style.height = `${needed}px`;
+		const needed = top == null ? "" : `${Math.ceil(top + scroll.clientHeight)}px`;
+		if (content.style.minHeight !== needed) content.style.minHeight = needed;
 	}, [scrollRef, contentRef, pinTop]);
 
 	useEffect(() => {
@@ -157,17 +158,15 @@ export const ConversationPin = ({
 	return null;
 };
 
-/** Fade lengths at the conversation's edges (see `.conversation-edges`): they
- * soften the panel's top and bottom edges, behind the floating header and
- * composer. */
-const FADE_TOP_PX = 32;
+/** Fade length at the conversation's foot (see `.conversation-edges`),
+ * behind the floating composer. */
 const FADE_BOTTOM_PX = 32;
 
-/** Whether text lies above the view, and real content below it — not the pin
- * spacer, nor the bottom padding that clears a floating composer. */
+/** Whether real content lies below the view — not the pin spacer, nor the
+ * bottom padding that clears a floating composer. */
 const useConversationEdges = () => {
 	const { scrollRef, contentRef } = useStickToBottomContext();
-	const [edges, setEdges] = useState({ above: false, below: false });
+	const [below, setBelow] = useState(false);
 	useEffect(() => {
 		const scroll = scrollRef.current;
 		const content = contentRef.current;
@@ -181,10 +180,7 @@ const useConversationEdges = () => {
 				padding -
 				scroll.clientHeight -
 				scroll.scrollTop;
-			const next = { above: scroll.scrollTop > 4, below: below > 70 };
-			setEdges((prev) =>
-				prev.above === next.above && prev.below === next.below ? prev : next
-			);
+			setBelow(below > 70);
 		};
 		measure();
 		scroll.addEventListener("scroll", measure, { passive: true });
@@ -196,25 +192,25 @@ const useConversationEdges = () => {
 			observer.disconnect();
 		};
 	}, [scrollRef, contentRef]);
-	return edges;
+	return below;
 };
 
-/** Dissolves the conversation's edges: lines fade out at the panel's top and
- * foot instead of being sliced. Each edge fades only while text
- * lies beyond it, so the first and the real last message are never washed
- * out. Pair with `className="conversation-edges"` on `Conversation`. */
+/** Dissolves the conversation's foot: lines fade out behind the floating
+ * composer instead of being sliced, while real content lies below, so the
+ * last message is never washed out. The top needs no fade: text scrolls
+ * behind the frosted header. Pair with `className="conversation-edges"` on
+ * `Conversation`. */
 export const ConversationFade = () => {
 	const { scrollRef } = useStickToBottomContext();
-	const { above, below } = useConversationEdges();
+	const below = useConversationEdges();
 	useEffect(() => {
 		const scroll = scrollRef.current;
 		if (!scroll) return;
-		scroll.style.setProperty("--fade-top", above ? `${FADE_TOP_PX}px` : "0px");
 		scroll.style.setProperty(
 			"--fade-bottom",
 			below ? `${FADE_BOTTOM_PX}px` : "0px"
 		);
-	}, [scrollRef, above, below]);
+	}, [scrollRef, below]);
 	return null;
 };
 
@@ -225,7 +221,7 @@ export const ConversationScrollButton = ({
 	...props
 }: ConversationScrollButtonProps) => {
 	const { scrollRef, contentRef } = useStickToBottomContext();
-	const { below } = useConversationEdges();
+	const below = useConversationEdges();
 
 	// A native scroll, not scrollToBottom: under a pin that would stop at the
 	// pinned turn. Landing past the pin hands the view back to stick-to-bottom.

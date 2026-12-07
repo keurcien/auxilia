@@ -1,8 +1,12 @@
 "use client";
 
-import { ArtifactWorkspace } from "@/components/artifacts/workspace";
+import { ArtifactWorkspace, ArtifactsButton } from "@/components/artifacts/workspace";
+import { ChatHeaderActions } from "@/components/layout/chat-header";
+import { RAIL_ACTION } from "@/components/editor/document-page";
+import { cn } from "@/lib/utils";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { isHumanMessage } from "@langchain/core/messages";
+import { useStickToBottomContext } from "use-stick-to-bottom";
 import {
   Conversation,
   ConversationContent,
@@ -31,6 +35,27 @@ import { afterRevealsSettle } from "@/hooks/use-word-reveal";
  * the failed-run error all come from `useThreadSession`; this file owns only
  * what is visual — the banners, the composer and the header sync.
  */
+/** Turns the header's rails to glass once the conversation has scrolled under
+ * them, and back at the top (see ChatHeader). */
+const DockHeaderOnScroll = () => {
+  const { scrollRef } = useStickToBottomContext();
+  const setDocked = useChatHeaderStore((state) => state.setDocked);
+  useEffect(() => {
+    const scroll = scrollRef.current;
+    if (!scroll) return;
+    const update = () => {
+      setDocked(scroll.scrollTop > 4);
+    };
+    update();
+    scroll.addEventListener("scroll", update, { passive: true });
+    return () => {
+      scroll.removeEventListener("scroll", update);
+      setDocked(false);
+    };
+  }, [scrollRef, setDocked]);
+  return null;
+};
+
 const ChatPage = () => {
   const params = useParams();
   const agentId = params.id as string;
@@ -125,13 +150,18 @@ const ChatPage = () => {
 
   return (
     <ArtifactWorkspace key={threadId} threadId={threadId} running={run.isLoading} editable={meta.status === "ready" && meta.viewerRole !== "admin" && !meta.agentArchived} refreshKey={JSON.stringify(transcript.toolCalls.map(tc => [tc.id, tc.status]))} order={transcript.toolCalls.map(tc => tc.callId ?? tc.id)}>
+      <ChatHeaderActions>
+        {/* A text action like the pages' (Edit, Save…): ink words, underlined
+            on hover and while the list is open. */}
+        <ArtifactsButton className={cn(RAIL_ACTION, "font-medium text-foreground aria-pressed:underline [&>svg]:size-3.5")} />
+      </ChatHeaderActions>
     <div
       className="h-full flex flex-col w-full overflow-hidden"
       style={{ "--composer-h": `${footHeight}px` } as CSSProperties}
     >
       <div className="h-full relative flex flex-1 flex-col min-h-0 w-full">
         <Conversation className="conversation-edges">
-          <ConversationContent className="max-w-4xl mx-auto w-full lg:px-10 sm:px-6 px-2 pt-[calc(var(--chat-header-h,0px)+16px)] pb-[calc(var(--composer-h)+16px)]">
+          <ConversationContent className="max-w-4xl mx-auto w-full lg:px-10 sm:px-6 px-2 pt-[calc(var(--chat-header-h)+12px)] pb-[calc(var(--composer-h)+16px)]">
             <ConversationBody
               messages={transcript.messages}
               toolCalls={transcript.toolCalls}
@@ -154,6 +184,7 @@ const ChatPage = () => {
           </ConversationContent>
           <ConversationPin turns={userTurns} running={run.isLoading} />
           <ConversationFade />
+          <DockHeaderOnScroll />
           <ConversationScrollButton className="bottom-[calc(var(--composer-h)+8px)]" />
         </Conversation>
       <div

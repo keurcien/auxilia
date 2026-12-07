@@ -1,9 +1,20 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppSlot, ArtifactCards, ArtifactWorkspace } from "./workspace";
+import {
+  AppSlot,
+  ArtifactCards,
+  ArtifactsButton,
+  ArtifactWorkspace,
+} from "./workspace";
 import { listArtifacts, readArtifact } from "@/lib/api/resources/artifacts";
 import type { Artifact } from "@/lib/api/resources/artifacts";
-import { useChatHeaderStore } from "@/stores/chat-header-store";
 
 vi.mock("@/lib/api/resources/artifacts", () => ({
   listArtifacts: vi.fn(),
@@ -61,10 +72,6 @@ const item: Artifact = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  // Stand-in for the chat header's actions slot the Files button portals into.
-  const slot = document.createElement("div");
-  document.body.appendChild(slot);
-  useChatHeaderStore.getState().setActionsEl(slot);
   vi.mocked(listArtifacts).mockResolvedValue([item]);
   vi.mocked(readArtifact).mockResolvedValue(new ArrayBuffer(3));
 });
@@ -72,6 +79,7 @@ describe("artifact workspace", () => {
   it("does not reload the open file on an unchanged poll", async () => {
     const view = render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="1">
+        <ArtifactsButton />
         <ArtifactCards toolCallId="call" />
       </ArtifactWorkspace>,
     );
@@ -81,6 +89,7 @@ describe("artifact workspace", () => {
     vi.mocked(listArtifacts).mockResolvedValue([{ ...item }]);
     view.rerender(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="2">
+        <ArtifactsButton />
         <ArtifactCards toolCallId="call" />
       </ArtifactWorkspace>,
     );
@@ -96,6 +105,7 @@ describe("artifact workspace", () => {
   it("reloads the open file when it is updated in place", async () => {
     const view = render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="1">
+        <ArtifactsButton />
         <ArtifactCards toolCallId="call" />
       </ArtifactWorkspace>,
     );
@@ -105,6 +115,7 @@ describe("artifact workspace", () => {
     vi.mocked(listArtifacts).mockResolvedValue([{ ...item, sha256: "b" }]);
     view.rerender(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="2">
+        <ArtifactsButton />
         <ArtifactCards toolCallId="call" />
       </ArtifactWorkspace>,
     );
@@ -116,6 +127,7 @@ describe("artifact workspace", () => {
   it("rehydrates cards, opens the side panel and explains temporary retention", async () => {
     render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="">
+        <ArtifactsButton />
         <ArtifactCards toolCallId="call" />
       </ArtifactWorkspace>,
     );
@@ -123,7 +135,10 @@ describe("artifact workspace", () => {
     expect(await screen.findByText("File preview")).toBeInTheDocument();
     expect(screen.getByText(/temporary — download to keep/)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Close artifact viewer"));
-    expect(screen.queryByLabelText("Artifact viewer")).toBeNull();
+    // Gone once its exit animation has played.
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Artifact viewer")).toBeNull();
+    });
   });
   it("keeps the card and shows missing-file feedback", async () => {
     vi.mocked(readArtifact).mockRejectedValue(
@@ -131,6 +146,7 @@ describe("artifact workspace", () => {
     );
     render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="">
+        <ArtifactsButton />
         Chat
       </ArtifactWorkspace>,
     );
@@ -142,21 +158,23 @@ describe("artifact workspace", () => {
   it("lists thread files and returns to the list from the previewer", async () => {
     render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="">
+        <ArtifactsButton />
         Chat
       </ArtifactWorkspace>,
     );
     fireEvent.click(await screen.findByRole("button", { name: /Artifacts/ }));
-    expect(screen.getByText("Artifacts in this thread")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Artifacts" })).toBeInTheDocument();
     expect(screen.getByText(/Files are temporary/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Report"));
     expect(await screen.findByText("File preview")).toBeInTheDocument();
     expect(screen.getByText(/1 of 1 artifacts/)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Back to artifacts"));
-    expect(screen.getByText("Artifacts in this thread")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Artifacts" })).toBeInTheDocument();
   });
   it("opens an inline MCP app in the panel and collapses it to a card", async () => {
     render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="">
+        <ArtifactsButton />
         <AppSlot toolCallId="app-call" app={app} />
       </ArtifactWorkspace>,
     );
@@ -168,11 +186,12 @@ describe("artifact workspace", () => {
     expect(screen.queryByText("App inline")).toBeNull();
     expect(screen.getAllByText("Show dashboard")).toHaveLength(2);
     fireEvent.click(screen.getByLabelText("Close artifact viewer"));
-    expect(screen.getByText("App inline")).toBeInTheDocument();
+    expect(await screen.findByText("App inline")).toBeInTheDocument();
   });
   it("answers the app's display-mode requests", async () => {
     render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="">
+        <ArtifactsButton />
         <AppSlot toolCallId="app-call" app={app} />
       </ArtifactWorkspace>,
     );
@@ -180,8 +199,8 @@ describe("artifact workspace", () => {
     fireEvent.click(screen.getByText("Request mode"));
     expect(screen.getByText("App fullscreen")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Request mode"));
+    expect(await screen.findByText("App inline")).toBeInTheDocument();
     expect(screen.queryByLabelText("Artifact viewer")).toBeNull();
-    expect(screen.getByText("App inline")).toBeInTheDocument();
     // The reply is the mode now in effect, as the MCP Apps spec requires.
     expect(replies).toEqual(["fullscreen", "inline"]);
   });
@@ -189,6 +208,7 @@ describe("artifact workspace", () => {
     const next: Artifact = { ...item, id: "next", title: "Next" };
     const { rerender } = render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="1">
+        <ArtifactsButton />
         Chat
       </ArtifactWorkspace>,
     );
@@ -196,11 +216,12 @@ describe("artifact workspace", () => {
     vi.mocked(listArtifacts).mockResolvedValue([item, next]);
     rerender(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="2">
+        <ArtifactsButton />
         Chat
       </ArtifactWorkspace>,
     );
     expect(await screen.findByText("Next")).toBeInTheDocument();
-    expect(screen.getByText("Artifacts in this thread")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Artifacts" })).toBeInTheDocument();
     expect(screen.queryByText("File preview")).toBeNull();
   });
   it("lists apps with files in transcript order", async () => {
@@ -211,10 +232,11 @@ describe("artifact workspace", () => {
         refreshKey=""
         order={["call", "app-call"]}
       >
+        <ArtifactsButton />
         <AppSlot toolCallId="app-call" app={app} />
       </ArtifactWorkspace>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Artifacts\s*2/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Artifacts/ }));
     const rows = within(screen.getByRole("list")).getAllByRole("button");
     expect(rows[0]).toHaveTextContent("Show dashboard");
     expect(rows[0]).toHaveTextContent("Metabase");
@@ -227,24 +249,32 @@ describe("artifact workspace", () => {
     const next: Artifact = { ...item, id: "next", title: "Next" };
     const { rerender } = render(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="1">
+        <ArtifactsButton />
         <AppSlot toolCallId="app-call" app={app} />
       </ArtifactWorkspace>,
     );
     await screen.findByRole("button", { name: /Artifacts/ });
     fireEvent.click(screen.getByLabelText("Open Show dashboard in panel"));
     vi.mocked(listArtifacts).mockResolvedValue([item, next]);
+    const polls = vi.mocked(listArtifacts).mock.calls.length;
     rerender(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="2">
+        <ArtifactsButton />
         <AppSlot toolCallId="app-call" app={app} />
       </ArtifactWorkspace>,
     );
-    expect(await screen.findByRole("button", { name: /Artifacts\s*3/ })).toBeInTheDocument();
+    // The poll that brings the new file has landed.
+    await waitFor(() => {
+      expect(vi.mocked(listArtifacts).mock.calls.length).toBeGreaterThan(polls);
+    });
+    await act(async () => {});
     expect(screen.getByText("App fullscreen")).toBeInTheDocument();
 
     fireEvent.click(screen.getByLabelText("Close artifact viewer"));
     vi.mocked(listArtifacts).mockResolvedValue([item, next, { ...next, id: "last" }]);
     rerender(
       <ArtifactWorkspace threadId="thread" running={false} refreshKey="3">
+        <ArtifactsButton />
         <AppSlot toolCallId="app-call" app={app} />
       </ArtifactWorkspace>,
     );

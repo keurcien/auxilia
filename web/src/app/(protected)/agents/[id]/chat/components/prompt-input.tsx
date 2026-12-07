@@ -25,6 +25,12 @@ import { useChatHeaderStore } from "@/stores/chat-header-store";
 import { Model } from "@/types/models";
 import { MCPServer } from "@/types/mcp-servers";
 import { ConnectServersDialog } from "./connect-servers-dialog";
+import { CostBreakdown, formatPillCost } from "./thread-cost";
+import {
+	HoverCard,
+	HoverCardContent,
+	HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import {
 	Tooltip,
 	TooltipContent,
@@ -279,8 +285,8 @@ const ChatPromptInput = ({
 				<PromptInputFooter className={hero ? "px-4 pt-0 pb-4" : "px-2.5 pt-0 pb-2.5"}>
 					<PromptInputTools className="gap-2">
 						{leadingTools}
-						{/* The rest of the tools, as one block: on an agent switch it slides
-						    with the agent pill's new width instead of jumping. */}
+						{/* On an agent switch the attach button slides with the agent
+						    pill's new width instead of jumping. */}
 						<AgentPillTransition part="tools">
 							<div className="flex items-center gap-2">
 								{noAttachments ? (
@@ -306,134 +312,129 @@ const ChatPromptInput = ({
 										)}
 									/>
 								)}
-								{readOnlyModel ? (
-									<PromptInputButton disabled className={composerPillClass}>
-										{selectedModelData?.chefSlug && (
-											<ModelSelectorLogo provider={selectedModelData.chefSlug} />
-										)}
-										{selectedModelData?.name && (
-											<span className="truncate text-left">
-												{selectedModelData.name}
-											</span>
-										)}
-									</PromptInputButton>
-								) : (
-									<>
-										<PromptInputButton
-											className={composerPillClass}
-											onClick={() => {
-												handleModelSelectorOpenChange(true);
-											}}
-										>
-											{selectedModelData ? (
-												<>
-													<ModelSelectorLogo provider={selectedModelData.chefSlug} />
-													<span className="truncate text-left">
-														{selectedModelData.name}
-													</span>
-												</>
-											) : (
-												<span className="truncate text-left text-meta dark:text-panel-dim">
-													Select model
-												</span>
-											)}
-										</PromptInputButton>
-										<SearchModal
-											open={modelSelectorOpen}
-											onOpenChange={handleModelSelectorOpenChange}
-											title="Select a model"
-											description="Choose the model powering this chat."
-											searchPlaceholder="Search models"
-											search={modelSearch}
-											onSearchChange={setModelSearch}
-											isEmpty={!hasModelResults}
-											empty="No model by that name."
-											grouped
-										>
-											{Object.entries(groupedModels).map(([chefName, chefModels]) => (
-												<section key={chefName}>
-													<ModalSectionLabel>{chefName}</ModalSectionLabel>
-													<ModalList>
-														{chefModels.map((m) => (
-															<ModalRow
-																key={m.id}
-																figure={<ModelSelectorLogo provider={m.chefSlug} className="size-4" />}
-																title={m.name}
-																selected={currentModel === m.id}
-																onClick={() => {
-																	handleModelChange(m.id);
-																	handleModelSelectorOpenChange(false);
-																}}
-																className="py-2.5"
-															/>
-														))}
-													</ModalList>
-												</section>
-											))}
-										</SearchModal>
-									</>
-								)}
-								{readOnlyModel
-									? // Existing threads pin the effort with the model — show it
-										// only when one was explicitly chosen (and still declared).
-										validatedEffort && (
-											<PromptInputButton disabled className={composerPillClass}>
-												<BrainIcon className="size-3.5" />
-												<span className="truncate text-left">
-													{effortLabel(validatedEffort)}
-												</span>
-											</PromptInputButton>
-										)
-									: effortLevels.length > 0 && (
-											<DropdownMenu
-												align="start"
-												side="top"
-												items={[
-													{
-														label: effortDefault
-															? `Default (${effortLabel(effortDefault)})`
-															: "Auto",
-														active: !validatedEffort,
-														onClick: () => {
-															onEffortChange?.(null);
-														},
-													},
-													...effortLevels.map((level) => ({
-														label: effortLabel(level),
-														active: validatedEffort === level,
-														onClick: () => {
-															onEffortChange?.(level);
-														},
-													})),
-												]}
-												trigger={
-													<PromptInputButton className={composerPillClass}>
-														<BrainIcon className="size-3.5" />
-														<span className="truncate text-left">
-															{effortPillLabel}
-														</span>
-													</PromptInputButton>
-												}
-											/>
-										)}
 							</div>
 						</AgentPillTransition>
 					</PromptInputTools>
-					{agentReady === false ? (
-						<ConnectButton
-							onClick={() => {
-								setConnectDialogOpen(true);
-							}}
-						/>
-					) : (
-						<SubmitButton
-							status={status}
-							stop={stop}
-							queueFull={queueFull}
-							uploading={uploading}
-							blocked={blocked}
-						/>
-					)}
+					{/* The model sits by Send, as in other chat apps: what answers next
+					    to what sends it. */}
+					<div className="flex min-w-0 items-center gap-2">
+						{readOnlyModel ? (
+							<ThreadModelPill model={selectedModelData} />
+						) : (
+							<>
+								<PromptInputButton
+									className={composerPillClass}
+									onClick={() => {
+										handleModelSelectorOpenChange(true);
+									}}
+								>
+									{selectedModelData ? (
+										<>
+											<ModelSelectorLogo provider={selectedModelData.chefSlug} />
+											<span className="truncate text-left">
+												{selectedModelData.name}
+											</span>
+										</>
+									) : (
+										<span className="truncate text-left text-meta dark:text-panel-dim">
+											Select model
+										</span>
+									)}
+								</PromptInputButton>
+								<SearchModal
+									open={modelSelectorOpen}
+									onOpenChange={handleModelSelectorOpenChange}
+									title="Select a model"
+									description="Choose the model powering this chat."
+									searchPlaceholder="Search models"
+									search={modelSearch}
+									onSearchChange={setModelSearch}
+									isEmpty={!hasModelResults}
+									empty="No model by that name."
+									grouped
+								>
+									{Object.entries(groupedModels).map(([chefName, chefModels]) => (
+										<section key={chefName}>
+											<ModalSectionLabel>{chefName}</ModalSectionLabel>
+											<ModalList>
+												{chefModels.map((m) => (
+													<ModalRow
+														key={m.id}
+														figure={<ModelSelectorLogo provider={m.chefSlug} className="size-4" />}
+														title={m.name}
+														selected={currentModel === m.id}
+														onClick={() => {
+															handleModelChange(m.id);
+															handleModelSelectorOpenChange(false);
+														}}
+														className="py-2.5"
+													/>
+												))}
+											</ModalList>
+										</section>
+									))}
+								</SearchModal>
+							</>
+						)}
+						{readOnlyModel
+							? // Existing threads pin the effort with the model — show it
+								// only when one was explicitly chosen (and still declared).
+								validatedEffort && (
+									<PromptInputButton disabled className={composerPillClass}>
+										<BrainIcon className="size-3.5" />
+										<span className="truncate text-left">
+											{effortLabel(validatedEffort)}
+										</span>
+									</PromptInputButton>
+								)
+							: effortLevels.length > 0 && (
+									<DropdownMenu
+										align="end"
+										side="top"
+										items={[
+											{
+												label: effortDefault
+													? `Default (${effortLabel(effortDefault)})`
+													: "Auto",
+												active: !validatedEffort,
+												onClick: () => {
+													onEffortChange?.(null);
+												},
+											},
+											...effortLevels.map((level) => ({
+												label: effortLabel(level),
+												active: validatedEffort === level,
+												onClick: () => {
+													onEffortChange?.(level);
+												},
+											})),
+										]}
+										trigger={
+											<PromptInputButton className={composerPillClass}>
+												<BrainIcon className="size-3.5" />
+												<span className="truncate text-left">
+													{effortPillLabel}
+												</span>
+											</PromptInputButton>
+										}
+									/>
+								)}
+						{agentReady === false ? (
+							<ConnectButton
+								onClick={() => {
+									setConnectDialogOpen(true);
+								}}
+							/>
+						) : (
+							<SubmitButton
+								status={status}
+								stop={stop}
+								queueFull={queueFull}
+								uploading={uploading}
+								blocked={blocked}
+							/>
+						)}
+					</div>
 				</PromptInputFooter>
 			</PromptInput>
 			<ConnectServersDialog
@@ -534,3 +535,42 @@ const ConnectButton = ({ onClick }: { onClick: () => void }) => {
 };
 
 export default ChatPromptInput;
+
+/**
+ * A thread's model pill: the model, fixed once a thread exists, and what the
+ * conversation has cost so far, after a thin divider (7ch fits "999.99$", so
+ * the pill doesn't jump as the cost grows). Hovering or focusing it shows the
+ * breakdown.
+ */
+function ThreadModelPill({ model }: { model: Model | undefined }) {
+	const cost = useChatHeaderStore((state) => state.cost);
+	const showCost = cost !== null && cost.callCount > 0;
+	const pill = (
+		<span
+			// Focusable when it opens the breakdown: the hover card also opens on focus.
+			tabIndex={showCost ? 0 : undefined}
+			className={cn(
+				composerPillClass,
+				// Not a button: no hover dimming.
+				"inline-flex min-w-0 cursor-default items-center outline-none hover:brightness-100 dark:hover:brightness-100 focus-visible:ring-2 focus-visible:ring-petrol/40",
+			)}
+		>
+			{model?.chefSlug && <ModelSelectorLogo provider={model.chefSlug} />}
+			{model?.name && <span className="truncate text-left">{model.name}</span>}
+			{showCost && (
+				<span className="ml-1 min-w-[7ch] flex-none border-l border-foreground/15 pl-2.5 text-right tabular-nums text-subtle">
+					{formatPillCost(cost.knownCost)}
+				</span>
+			)}
+		</span>
+	);
+	if (!showCost) return pill;
+	return (
+		<HoverCard openDelay={150} closeDelay={100}>
+			<HoverCardTrigger asChild>{pill}</HoverCardTrigger>
+			<HoverCardContent side="top" align="end" className="w-80">
+				<CostBreakdown cost={cost} />
+			</HoverCardContent>
+		</HoverCard>
+	);
+}

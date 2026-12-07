@@ -26,6 +26,12 @@ interface ChatHeaderState {
     triggerRunAt?: string | null;
   }) => void;
   clearCurrentChat: () => void;
+  /** Beside the chat panel, full height: the artifact panel portals into it. */
+  sidePanelEl: HTMLElement | null;
+  setSidePanelEl: (el: HTMLElement | null) => void;
+  /** The conversation has scrolled under the header: its rails turn to glass. */
+  docked: boolean;
+  setDocked: (docked: boolean) => void;
   /** Right-hand slot in the header; pages portal into it via ChatHeaderActions. */
   actionsEl: HTMLElement | null;
   setActionsEl: (el: HTMLElement | null) => void;
@@ -43,6 +49,14 @@ export const useChatHeaderStore = create<ChatHeaderState>((set) => ({
   cost: null,
   setCost: (cost) => {
     set({ cost });
+  },
+  sidePanelEl: null,
+  setSidePanelEl: (sidePanelEl) => {
+    set({ sidePanelEl });
+  },
+  docked: false,
+  setDocked: (docked) => {
+    set({ docked });
   },
   actionsEl: null,
   setActionsEl: (actionsEl) => {

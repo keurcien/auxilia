@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatExactCost, formatPillCost } from "./chat-header";
+import { formatExactCost, formatPillCost } from "./thread-cost";
 
 describe("formatPillCost", () => {
 	it("rounds to two decimals and reserves room for hundreds", () => {

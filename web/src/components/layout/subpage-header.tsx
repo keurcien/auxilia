@@ -18,7 +18,7 @@ export function SubpageHeader({
 	children?: React.ReactNode;
 }) {
 	return (
-		<header className="flex min-h-[68px] shrink-0 flex-wrap items-center gap-3 py-3 pl-16 pr-4 md:px-7">
+		<header className="flex min-h-[68px] shrink-0 flex-wrap items-center gap-3 py-3 px-7">
 			{back && <BackButton fallbackHref={back.href} label={back.label} />}
 			{badge}
 			<div className="ml-auto flex shrink-0 items-center gap-2.5">{children}</div>

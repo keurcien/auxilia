@@ -8,14 +8,15 @@ import {
   useRef,
   useState,
 } from "react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { ChevronLeft, Download, ExternalLink, FileText, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatBytes } from "@/app/(protected)/skills/lib/skill-form";
 import { relativeTime } from "@/app/(protected)/skills/lib/relative-time";
-import { ChatHeaderActions } from "@/components/layout/chat-header";
+import { useChatHeaderStore } from "@/stores/chat-header-store";
 import { humanizeToolName } from "@/components/ai-elements/chain-of-thought";
 import { McpAppWidget } from "@/app/(protected)/agents/[id]/chat/components/mcp-app-widget";
 import type { DisplayedApp } from "@/app/(protected)/agents/[id]/chat/components/mcp-app-widget";
@@ -41,13 +42,66 @@ const ArtifactContext = createContext<{
   openApp: (toolCallId: string) => void;
   registerApp: (toolCallId: string, app: SlotApp) => void;
   unregisterApp: (toolCallId: string) => void;
+  /** What the Artifacts button (in the chat header) shows and does. */
+  list: {
+    count: number;
+    /** A failed poll with nothing loaded: the button offers a retry. */
+    failed: boolean;
+    retry: () => void;
+    /** The panel shows the list (not a file). */
+    showing: boolean;
+    toggle: () => void;
+  };
 }>({
   items: [],
   open: () => {},
   openApp: () => {},
   registerApp: () => {},
   unregisterApp: () => {},
+  list: {
+    count: 0,
+    failed: false,
+    retry: () => {},
+    showing: false,
+    toggle: () => {},
+  },
 });
+
+/**
+ * Opens the thread's files and apps in the side panel. The thread page puts
+ * it in the chat header's actions; nothing until the thread has some.
+ */
+export function ArtifactsButton({ className }: { className?: string }) {
+  const { list } = useContext(ArtifactContext);
+  if (list.failed)
+    return (
+      <button
+        type="button"
+        onClick={list.retry}
+        className={cn(
+          "inline-flex cursor-pointer items-center whitespace-nowrap",
+          className,
+        )}
+      >
+        Retry loading artifacts
+      </button>
+    );
+  if (list.count === 0) return null;
+  return (
+    <button
+      type="button"
+      aria-pressed={list.showing}
+      onClick={list.toggle}
+      className={cn(
+        "inline-flex cursor-pointer items-center whitespace-nowrap",
+        className,
+      )}
+    >
+      <FileText className="size-4" />
+      Artifacts
+    </button>
+  );
+}
 
 type Entry =
   | { kind: "file"; key: string; toolCallId: string; item: Artifact }
@@ -379,7 +433,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       aria-label="Close artifact viewer"
       onClick={onClose}
-      className="flex size-8 flex-none items-center justify-center rounded-lg text-subtle hover:bg-hover"
+      className="flex size-8 flex-none cursor-pointer items-center justify-center rounded-lg text-subtle hover:bg-hover"
     >
       <X className="size-3.5" />
     </button>
@@ -397,11 +451,10 @@ function FileList({
 }) {
   return (
     <>
-      <header className="flex items-center gap-2.5 border-b border-hairline py-3 pl-5 pr-3">
-        <h2 className="text-[14.5px] font-bold">Artifacts in this thread</h2>
-        <span className="flex-1 tabular-nums text-xs text-label">
-          {entries.length}
-        </span>
+      {/* Same height as the preview's header: the close button stays put
+          when switching between the list and a preview. */}
+      <header className="flex h-16 shrink-0 items-center gap-2.5 pl-5 pr-3">
+        <h2 className="flex-1 text-[14.5px] font-bold">Artifacts</h2>
         <CloseButton onClose={onClose} />
       </header>
       <ul className="min-h-0 flex-1 overflow-auto p-2.5">
@@ -448,29 +501,28 @@ function FileList({
 }
 
 const MIN_PANEL = 320;
-const MIN_CHAT = 360;
+
+/** The panel's widest: up to the rail (its 88px, and the panel's 12px
+ * right gutter). */
+const maxPanelWidth = () => window.innerWidth - 100;
 
 function ResizeHandle({
-  container,
   width,
   onResize,
 }: {
-  container: RefObject<HTMLDivElement | null>;
   width?: number;
   onResize: (width: number) => void;
 }) {
+  const panelOf = (handle: HTMLElement) => handle.parentElement;
   const resize = (next: number) => {
-    const total = container.current?.getBoundingClientRect().width ?? 0;
-    onResize(Math.round(Math.min(Math.max(next, MIN_PANEL), total - MIN_CHAT)));
+    onResize(Math.round(Math.min(Math.max(next, MIN_PANEL), maxPanelWidth())));
   };
-  const current = () =>
-    width ?? (container.current?.getBoundingClientRect().width ?? 0) / 2;
   return (
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label="Resize file panel"
-      aria-valuenow={Math.round(current())}
+      aria-label="Resize artifact panel"
+      aria-valuenow={width}
       tabIndex={0}
       onPointerDown={(event) => {
         // Capture keeps the drag alive over iframes (PDF/HTML previews).
@@ -479,7 +531,7 @@ function ResizeHandle({
       }}
       onPointerMove={(event) => {
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-        const right = container.current?.getBoundingClientRect().right ?? 0;
+        const right = panelOf(event.currentTarget)?.getBoundingClientRect().right ?? 0;
         resize(right - event.clientX);
       }}
       onPointerUp={() => {
@@ -489,15 +541,23 @@ function ResizeHandle({
         document.body.style.userSelect = "";
       }}
       onKeyDown={(event) => {
-        if (event.key === "ArrowLeft") resize(current() + 32);
-        if (event.key === "ArrowRight") resize(current() - 32);
+        const current =
+          width ?? panelOf(event.currentTarget)?.getBoundingClientRect().width ?? 0;
+        if (event.key === "ArrowLeft") resize(current + 32);
+        if (event.key === "ArrowRight") resize(current - 32);
       }}
-      className="group absolute inset-y-0 -left-1.5 z-10 hidden w-3 cursor-col-resize touch-none @min-[680px]/ws:block"
+      // Just inside the panel's left edge (the panel clips its corners), clear
+      // of the rounded corners. From lg up: below it the panel spans the
+      // window anyway.
+      className="group absolute inset-y-6 left-0 z-10 hidden w-3 cursor-col-resize touch-none lg:block"
     >
-      <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 transition-colors group-hover:w-0.5 group-hover:bg-petrol group-focus-visible:w-0.5 group-focus-visible:bg-petrol group-active:w-0.5 group-active:bg-petrol" />
+      <span className="absolute inset-y-0 left-px w-0.5 rounded-full transition-colors group-hover:bg-petrol/60 group-focus-visible:bg-petrol group-active:bg-petrol" />
     </div>
   );
 }
+
+/** The panel's exit animation (`duration-200`), before it unmounts. */
+const PANEL_EXIT_MS = 200;
 
 export function ArtifactWorkspace({
   threadId,
@@ -530,21 +590,53 @@ export function ArtifactWorkspace({
   const [attempt, setAttempt] = useState(0);
   // Artifact id → sha256: an agent update in place shows like a new file.
   const known = useRef<Map<string, string> | null>(null);
-  const container = useRef<HTMLDivElement>(null);
+  const sidePanelEl = useChatHeaderStore((state) => state.sidePanelEl);
+  // Into the page shell's slot beside the chat panel when there is one
+  // (the thread page); in place otherwise.
+  const inSidePanel = (node: ReactNode) =>
+    sidePanelEl ? createPortal(node, sidePanelEl) : node;
   // One width for list and previewer, so switching views never jumps.
   const [width, setWidth] = useState<number>();
+  // Closing plays the opening animation in reverse: the panel keeps its
+  // content until it has faded out, then it empties and unmounts.
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const cancelClose = useCallback(() => {
+    clearTimeout(closeTimer.current);
+    setClosing(false);
+  }, []);
+  const close = () => {
+    clearTimeout(closeTimer.current);
+    setClosing(true);
+    // Released now: a file that lands while the panel fades out reopens it.
+    userPicked.current = false;
+    closeTimer.current = setTimeout(() => {
+      setListOpen(false);
+      setSelected(undefined);
+      setOpenAppId(undefined);
+      setClosing(false);
+    }, PANEL_EXIT_MS);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(closeTimer.current);
+    },
+    [],
+  );
   const open = useCallback((item: Artifact) => {
+    cancelClose();
     userPicked.current = true;
     setListOpen(false);
     setOpenAppId(undefined);
     setSelected(item);
-  }, []);
+  }, [cancelClose]);
   const openApp = useCallback((toolCallId: string) => {
+    cancelClose();
     userPicked.current = true;
     setListOpen(false);
     setSelected(undefined);
     setOpenAppId(toolCallId);
-  }, []);
+  }, [cancelClose]);
   const registerApp = useCallback((toolCallId: string, app: SlotApp) => {
     setApps((prev) => {
       const known = prev.get(toolCallId);
@@ -561,12 +653,6 @@ export function ArtifactWorkspace({
       return next;
     });
   }, []);
-  const close = () => {
-    userPicked.current = false;
-    setListOpen(false);
-    setSelected(undefined);
-    setOpenAppId(undefined);
-  };
   // From the list: keeps `listOpen`, so the header offers a way back.
   const pick = (entry: Entry) => {
     userPicked.current = true;
@@ -602,6 +688,7 @@ export function ArtifactWorkspace({
         });
         setError(undefined);
         if (fresh.length && !userPicked.current) {
+          cancelClose();
           setOpenAppId(undefined);
           setSelected(fresh[fresh.length - 1]);
         }
@@ -624,7 +711,7 @@ export function ArtifactWorkspace({
       controller.abort();
       clearInterval(timer);
     };
-  }, [threadId, running, refreshKey, attempt]);
+  }, [threadId, running, refreshKey, attempt, cancelClose]);
   const app = openAppId ? apps.get(openAppId) : undefined;
   const entries: Entry[] = [
     // The user's attachments show on their message, not in the panel's list.
@@ -666,68 +753,60 @@ export function ArtifactWorkspace({
         openApp,
         registerApp,
         unregisterApp,
+        list: {
+          count: entries.length,
+          // A failed poll keeps already-loaded files reachable; the next
+          // successful poll clears the error.
+          failed: Boolean(error) && entries.length === 0,
+          retry: () => {
+            setAttempt((x) => x + 1);
+          },
+          showing: listOpen && !currentKey && !closing,
+          toggle: () => {
+            if (listOpen && !currentKey && !closing) {
+              close();
+              return;
+            }
+            cancelClose();
+            // An open list is the user's pick too: no auto-open over it.
+            userPicked.current = true;
+            setSelected(undefined);
+            setOpenAppId(undefined);
+            setListOpen(true);
+          },
+        },
       }}
     >
-      {/* Side by side only once both minimums fit (MIN_PANEL + MIN_CHAT); overlay below. */}
       <div
-        ref={container}
         className="@container/ws relative flex h-full min-w-0"
       >
         <div className="relative flex min-w-0 flex-1 flex-col">
-          {(entries.length > 0 || error) && (
-            <ChatHeaderActions>
-              {/* A failed poll keeps already-loaded files reachable; the next
-                  successful poll clears the error. */}
-              {error && entries.length === 0 ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-[30px] rounded-full"
-                  onClick={() => {
-                    setAttempt((x) => x + 1);
-                  }}
-                >
-                  Retry loading artifacts
-                </Button>
-              ) : (
-                <button
-                  type="button"
-                  aria-pressed={listOpen && !currentKey}
-                  onClick={() => {
-                    const showing = listOpen && !currentKey;
-                    // An open list is the user's pick too: no auto-open over it.
-                    userPicked.current = !showing;
-                    setSelected(undefined);
-                    setOpenAppId(undefined);
-                    setListOpen(!showing);
-                  }}
-                  className="flex h-[30px] cursor-pointer items-center gap-1.5 rounded-full bg-petrol-chip px-3 text-[12.5px] font-semibold text-petrol hover:bg-petrol-tint aria-pressed:ring-1 aria-pressed:ring-petrol/40"
-                >
-                  <FileText className="size-3.5" />
-                  Artifacts
-                  <span className="tabular-nums text-xs">{entries.length}</span>
-                </button>
-              )}
-            </ChatHeaderActions>
-          )}
           <div className="min-h-0 flex-1">{children}</div>
         </div>
-        {(selected || app || listOpen) && (
+        {(selected || app || listOpen) &&
+          inSidePanel(
           <aside
             aria-label="Artifact viewer"
             style={
-              { "--panel-w": width ? `${width}px` : "50%" } as CSSProperties
+              { "--panel-w": width ? `${width}px` : "42%" } as CSSProperties
             }
-            className="@container/panel absolute inset-0 top-(--chat-header-h,0px) z-30 flex min-w-0 flex-col border-l border-hairline bg-background @min-[680px]/ws:relative @min-[680px]/ws:inset-auto @min-[680px]/ws:mt-(--chat-header-h,0px) @min-[680px]/ws:w-[var(--panel-w)] @min-[680px]/ws:min-w-80 @min-[680px]/ws:max-w-[calc(100%-22.5rem)] @min-[680px]/ws:flex-none"
+            // A full-height glass panel over the chat, like History: pinned
+            // to the window's right edge, the chat keeps its width beneath.
+            // Same surface and radius as the chat panel. Below lg it spans
+            // from the rail to the right edge.
+            className={cn(
+              "glass-panel @container/panel fixed inset-y-3 right-3 left-[88px] z-40 flex min-w-0 flex-col overflow-hidden rounded-3xl bg-(--glass-strong)! duration-200",
+              closing
+                ? "pointer-events-none animate-out fade-out slide-out-to-right-2 fill-mode-forwards"
+                : "animate-in fade-in slide-in-from-right-2",
+              "lg:left-auto lg:w-(--panel-w) lg:min-w-80 lg:max-w-[calc(100vw-100px)]",
+            )}
           >
-            <ResizeHandle
-              container={container}
-              width={width}
-              onResize={setWidth}
-            />
+            <ResizeHandle width={width} onResize={setWidth} />
             {selected || app ? (
               <>
-                <header className="flex items-center gap-2.5 border-b border-hairline py-3 pl-3 pr-3">
+                {/* Same height as the list's header (see FileList). */}
+                <header className="flex h-16 shrink-0 items-center gap-2.5 pl-3 pr-3">
                   {listOpen ? (
                     <button
                       type="button"
@@ -736,9 +815,11 @@ export function ArtifactWorkspace({
                         setSelected(undefined);
                         setOpenAppId(undefined);
                       }}
-                      className="flex size-[30px] flex-none items-center justify-center rounded-lg bg-hover text-ink"
+                      // Same as the pages' back button (BackButton): no fill
+                      // at rest, a soft round one on hover.
+                      className="flex size-9 flex-none cursor-pointer items-center justify-center rounded-full text-foreground/70 transition-colors hover:bg-foreground/[0.05] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 active:scale-95 dark:hover:bg-white/[0.06]"
                     >
-                      <ChevronLeft className="size-3.5" />
+                      <ChevronLeft className="size-5" strokeWidth={2.2} />
                     </button>
                   ) : (
                     <span className="w-2" />
@@ -820,8 +901,8 @@ export function ArtifactWorkspace({
                 onClose={close}
               />
             )}
-          </aside>
-        )}
+          </aside>,
+          )}
       </div>
     </ArtifactContext.Provider>
   );

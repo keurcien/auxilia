@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/input-group";
 import { cn } from "@/lib/utils";
 import type { FileUIPart } from "./attachments";
-import { PlusIcon, XIcon } from "lucide-react";
+import { PaperclipIcon, XIcon } from "lucide-react";
 import { FileIcon } from "@/components/artifacts/file-type-icon";
 import { nanoid } from "nanoid";
 import {
@@ -423,9 +423,11 @@ export const PromptInputAddAttachmentButton = ({
 		<PromptInputButton
 			onClick={() => { attachments.openFileDialog(); }}
 			disabled={disabled || attachmentsDisabled}
+			aria-label="Attach files"
+			title="Attach files"
 			{...props}
 		>
-			{children ?? <PlusIcon className="size-4 cursor-pointer" />}
+			{children ?? <PaperclipIcon className="size-4 cursor-pointer" />}
 		</PromptInputButton>
 	);
 };

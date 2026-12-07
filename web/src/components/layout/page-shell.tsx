@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 
 import { ChatHeader } from "@/components/layout/chat-header";
+import { useChatHeaderStore } from "@/stores/chat-header-store";
 import { useTrackPageViews } from "@/components/layout/back-button";
 
 // The starter chat (an agent's /chat with no thread yet) has no panel: the
@@ -28,6 +29,7 @@ const PANEL_CLASS =
 
 export function PageShell({ children }: { children: React.ReactNode }) {
 	const pathname = usePathname();
+	const setSidePanelEl = useChatHeaderStore((state) => state.setSidePanelEl);
 	// Lets the pages' back buttons tell a previous page from a direct landing.
 	useTrackPageViews();
 	const isStarter = STARTER_ROUTE.test(pathname);
@@ -46,17 +48,24 @@ export function PageShell({ children }: { children: React.ReactNode }) {
 					{children}
 				</main>
 			) : isChat ? (
-				// The header floats over the conversation, which runs to the
-				// panel's top edge (see ChatHeader); pages offset what must stay
-				// clear of it by --chat-header-h.
-				<main
-					className={`${PANEL_CLASS} relative flex flex-col bg-(--glass-strong)! [--chat-header-h:84px]`}
-				>
-					<ChatHeader />
-					<div className="flex flex-1 flex-col min-h-0 overflow-hidden">
-						{children}
-					</div>
-				</main>
+				// A slim frosted header over the conversation, which runs under it
+				// to the panel's top edge (see ChatHeader); the thread page pads its
+				// first message clear of it by --chat-header-h.
+				<>
+					<main
+						className={`${PANEL_CLASS} relative flex flex-col bg-(--glass-strong)! [--chat-header-h:56px]`}
+					>
+						<div className="relative z-10">
+							<ChatHeader />
+						</div>
+						<div className="-mt-(--chat-header-h) flex flex-1 flex-col min-h-0 overflow-hidden">
+							{children}
+						</div>
+					</main>
+					{/* The artifact panel's slot: outside the chat panel, so the
+					    panel (fixed, over the chat) shares no stacking context with it. */}
+					<div ref={setSidePanelEl} className="contents" />
+				</>
 			) : isWorkspace ? (
 				<main className={`${PANEL_CLASS} flex`}>
 					{children}
