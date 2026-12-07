@@ -57,7 +57,6 @@ interface ThreadRowProps {
 	running?: boolean;
 	onNavigate?: () => void;
 	className?: string;
-	whenClassName?: string;
 	/**
 	 * Where the agent name goes: under the title (narrow lists), beside the
 	 * time, or nowhere (a list that is all one agent's).
@@ -79,12 +78,35 @@ export function ThreadRow({
 	running = false,
 	onNavigate,
 	className,
-	whenClassName,
 	agentPlacement = "below",
 	prefetch = false,
 }: ThreadRowProps) {
 	const { title, agent, subtitle } = threadLabels(thread);
 	const failed = thread.lastRunStatus === "error" || thread.lastRunStatus === "timeout";
+	// Running, failed and Slack marks, beside the time.
+	const status = (
+		<>
+			{running ? (
+				<Loader2 aria-label="Running" className="size-3 animate-spin text-subtle" />
+			) : (
+				failed && (
+					<AlertCircle aria-label="Last run failed" className="size-3 text-destructive">
+						<title>Last run failed</title>
+					</AlertCircle>
+				)
+			)}
+			{thread.source === "slack" && (
+				<Image
+					src="https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/slack.png"
+					alt="Slack"
+					height={12}
+					width={12}
+					className="size-3"
+					title="Thread initiated in Slack"
+				/>
+			)}
+		</>
+	);
 	return (
 		<Link
 			href={threadHref(thread)}
@@ -120,33 +142,25 @@ export function ThreadRow({
 					{title}
 				</span>
 			)}
-			<span className="flex shrink-0 items-center gap-1.5">
-				{agentPlacement === "inline" && agent && (
-					<span className="max-w-48 truncate text-[13px] text-meta">{agent} ·</span>
-				)}
-				{running ? (
-					<Loader2 aria-label="Running" className="size-3 animate-spin text-subtle" />
-				) : (
-					failed && (
-						<AlertCircle aria-label="Last run failed" className="size-3 text-destructive">
-							<title>Last run failed</title>
-						</AlertCircle>
-					)
-				)}
-				{thread.source === "slack" && (
-					<Image
-						src="https://pub-7a6e8912b3c448b8a8bfa47a0363f7bc.r2.dev/assets/icons/slack.png"
-						alt="Slack"
-						height={12}
-						width={12}
-						className="size-3"
-						title="Thread initiated in Slack"
-					/>
-				)}
-				<span className={cn("tabular-nums text-[13px] text-meta transition-opacity", whenClassName)}>
-					{when}
+			{agentPlacement === "below" ? (
+				// Time on the title's line, status icons on the agent's.
+				<span className="flex shrink-0 flex-col items-end self-start">
+					<span className="tabular-nums text-[12px] leading-5 text-meta">{when}</span>
+					<span className="flex h-4 items-center gap-1.5">
+						{status}
+					</span>
 				</span>
-			</span>
+			) : (
+				<span className="flex shrink-0 items-center gap-1.5">
+					{agentPlacement === "inline" && agent && (
+						<span className="max-w-48 truncate text-[13px] text-meta">{agent} ·</span>
+					)}
+					{status}
+					<span className="tabular-nums text-[12px] text-meta">
+						{when}
+					</span>
+				</span>
+			)}
 		</Link>
 	);
 }

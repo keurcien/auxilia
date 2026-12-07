@@ -75,12 +75,19 @@ export function HistoryPanel() {
 		if (!open) return;
 		// Only a deliberate open takes focus: a hover must not steal it from the composer.
 		if (pinned) searchRef.current?.focus();
+		// While a thread's menu is open, a click anywhere (its ⋯ button
+		// included: the open menu makes the page unclickable, so the click
+		// lands on the body) closes that menu only, not the panel.
+		const menuOpen = () => document.querySelector("[role=menu][data-state=open]") !== null;
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key === "Escape") setRailOpen(null);
+			// An Escape a menu or dialog already handled (Radix prevents its
+			// default) closes that layer only.
+			if (event.key === "Escape" && !event.defaultPrevented) setRailOpen(null);
 		};
 		// Outside clicks close it, except on the rail (its History button toggles)
 		// and on menus/dialogs portalled out of the panel.
 		const onPointer = (event: PointerEvent) => {
+			if (menuOpen()) return;
 			const target = event.target as HTMLElement;
 			if (panelRef.current?.contains(target)) return;
 			if (target.closest("[data-app-rail], [role=menu], [role=dialog]")) return;
@@ -174,17 +181,19 @@ export function HistoryPanel() {
 										when={whenLabel(thread.createdAt)}
 										active={pathname === threadHref(thread)}
 										running={activeRunThreadIds.has(thread.id)}
-										className="pr-9"
-										whenClassName="group-hover/row:opacity-0 group-focus-within/row:opacity-0"
+										// The row stays lit while the pointer is on its ⋯ button
+										// (a sibling, not a child of the link) or its menu is open.
+										className="pr-9 group-hover/row:bg-hover group-has-data-[state=open]/row:bg-hover dark:group-hover/row:bg-white/5 dark:group-has-data-[state=open]/row:bg-white/5"
 									/>
 									<DropdownMenu
-										side="right"
-										align="start"
+										side="bottom"
+										align="end"
+										compact
 										trigger={
 											<button
 												type="button"
 												aria-label="Thread options"
-												className="absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-meta opacity-0 transition-opacity group-hover/row:opacity-100 hover:bg-track focus-visible:opacity-100 data-[state=open]:opacity-100"
+												className="absolute top-1/2 right-1.5 flex size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-meta opacity-0 transition-opacity group-hover/row:opacity-100 hover:bg-track hover:text-foreground focus-visible:opacity-100 data-[state=open]:bg-track data-[state=open]:text-foreground data-[state=open]:opacity-100"
 											>
 												<MoreVertical className="size-4" />
 											</button>

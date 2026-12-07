@@ -13,6 +13,13 @@ import {
 	type LucideIcon,
 } from "lucide-react";
 
+import {
+	menuItemActiveClass,
+	menuItemClass,
+	menuItemToneClass,
+	menuIconClass,
+	menuSurfaceClass,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { RAIL_MENU_LEFT } from "./rail-geometry";
 import { useHoverMenu } from "./use-hover-menu";
@@ -53,7 +60,8 @@ export function MoreMenu({
 						{...menuProps}
 						aria-label="More"
 						className={cn(
-							"glass-panel fixed z-50 w-[180px] rounded-2xl p-1.5",
+							menuSurfaceClass,
+							"fixed z-50 w-[200px]",
 							RAIL_MENU_LEFT,
 							"transition-[opacity,transform] duration-150 ease-out",
 							open
@@ -70,12 +78,14 @@ export function MoreMenu({
 									role="menuitem"
 									aria-current={active ? "page" : undefined}
 									className={cn(
-										"flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] outline-none transition-colors",
-										"hover:bg-hover focus-visible:bg-hover dark:hover:bg-white/5 dark:focus-visible:bg-white/5",
-										active ? "font-medium text-foreground" : "text-subtle",
+										menuItemClass,
+										menuItemToneClass,
+										active && menuItemActiveClass,
 									)}
 								>
-									<item.icon className="size-4 shrink-0" strokeWidth={1.9} />
+									<span className={menuIconClass}>
+										<item.icon />
+									</span>
 									{item.title}
 								</Link>
 							);

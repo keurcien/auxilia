@@ -6,6 +6,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Plus } from "lucide-react";
 
+import {
+	menuIconClass,
+	menuItemClass,
+	menuItemToneClass,
+	menuSeparatorClass,
+	menuSurfaceClass,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 import {
@@ -76,10 +83,7 @@ export function recentAgents(agents: Agent[], threads: Thread[], limit = MENU_SI
 	return picked;
 }
 
-const itemClass = cn(
-	"flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[14px] outline-none transition-colors",
-	"hover:bg-hover focus-visible:bg-hover dark:hover:bg-white/5 dark:focus-visible:bg-white/5",
-);
+const itemClass = cn(menuItemClass, menuItemToneClass);
 
 /**
  * The rail's Agents button and its menu: the agents you used last (a click
@@ -125,7 +129,8 @@ export function AgentsMenu({
 						{...menuProps}
 						aria-label="Agents"
 						className={cn(
-							"glass-panel fixed z-50 flex w-[232px] flex-col rounded-[18px] p-1.5",
+							menuSurfaceClass,
+							"fixed z-50 flex w-[232px] flex-col",
 							RAIL_MENU_LEFT,
 							"transition-[opacity,transform] duration-150 ease-out",
 							open ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-1 opacity-0",
@@ -138,7 +143,7 @@ export function AgentsMenu({
 								transitionTypes={starterTransitionTypes(pathname)}
 								role="menuitem"
 								title={`New chat with ${agent.name}`}
-								className={cn(itemClass, "font-medium text-foreground")}
+								className={itemClass}
 								onClick={() => {
 									setLeavingId(heroAgentId);
 								}}
@@ -150,15 +155,19 @@ export function AgentsMenu({
 							</Link>
 						))}
 						{recent.length > 0 && (
-							<span aria-hidden="true" className="mx-2.5 my-1.5 h-px bg-foreground/10" />
+							<span aria-hidden="true" className={menuSeparatorClass} />
 						)}
-						<Link href="/agents" role="menuitem" className={cn(itemClass, "text-subtle")}>
-							<ArrowRight className="size-4 shrink-0" strokeWidth={1.9} />
+						<Link href="/agents" role="menuitem" className={itemClass}>
+							<span className={menuIconClass}>
+								<ArrowRight />
+							</span>
 							All agents
 						</Link>
 						{role && role !== "member" && (
-							<Link href="/agents/new" role="menuitem" className={cn(itemClass, "text-subtle")}>
-								<Plus className="size-4 shrink-0" strokeWidth={1.9} />
+							<Link href="/agents/new" role="menuitem" className={itemClass}>
+								<span className={menuIconClass}>
+									<Plus />
+								</span>
 								New agent
 							</Link>
 						)}

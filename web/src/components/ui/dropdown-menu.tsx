@@ -5,9 +5,26 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, EllipsisVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/**
+ * The app's one menu look. DropdownMenu uses these, and so do the rail's
+ * hover menus (More, Agents), which are not Radix menus.
+ */
+export const menuSurfaceClass =
+	"rounded-[18px] border border-(--glass-border) bg-canvas p-1.5 shadow-[0_1px_2px_rgba(14,15,43,0.08),0_24px_48px_-20px_rgba(20,70,64,0.32)] dark:bg-card";
+export const menuItemClass =
+	"flex cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-medium outline-none transition-colors";
+/** Hover/focus for a plain item; Radix items use `focus:`, links `hover:` + `focus-visible:`. */
+export const menuItemToneClass =
+	"text-ink focus:bg-hover hover:bg-hover focus-visible:bg-hover dark:text-panel-button dark:focus:bg-white/5 dark:hover:bg-white/5 dark:focus-visible:bg-white/5";
+export const menuItemActiveClass = "bg-petrol-tint dark:bg-white/10";
+export const menuIconClass = "shrink-0 text-label [&_svg]:size-[15px]";
+export const menuSeparatorClass = "mx-1 my-1 h-px bg-hairline dark:bg-white/10";
+
 type DropdownItem =
+	| { label: React.ReactNode; header: true; separator?: false }
 	| {
 			label: React.ReactNode;
+			header?: false;
 			icon?: React.ReactNode;
 			destructive?: boolean;
 			separator?: false;
@@ -22,6 +39,8 @@ interface DropdownMenuProps {
 	align?: "start" | "end";
 	side?: "bottom" | "right" | "left" | "top";
 	sideOffset?: number;
+	/** A small menu sized to its words, for a row's few actions. */
+	compact?: boolean;
 	className?: string;
 }
 
@@ -31,6 +50,7 @@ export function DropdownMenu({
 	align = "end",
 	side = "bottom",
 	sideOffset = 6,
+	compact = false,
 	className,
 }: DropdownMenuProps) {
 	return (
@@ -52,7 +72,9 @@ export function DropdownMenu({
 					align={align}
 					sideOffset={sideOffset}
 					className={cn(
-						"z-50 min-w-[200px] rounded-[18px] border border-(--glass-border) bg-canvas p-1.5 shadow-[0_1px_2px_rgba(14,15,43,0.08),0_24px_48px_-20px_rgba(20,70,64,0.32)] dark:bg-card",
+						"z-50",
+						menuSurfaceClass,
+						compact ? "min-w-0 rounded-[14px] p-1" : "min-w-[200px]",
 						"data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-top-1",
 						"data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
 						className,
@@ -63,8 +85,16 @@ export function DropdownMenu({
 							return (
 								<DropdownMenuPrimitive.Separator
 									key={i}
-									className="mx-1 my-1 h-px bg-hairline dark:bg-white/10"
+									className={menuSeparatorClass}
 								/>
+							);
+						}
+
+						if (item.header) {
+							return (
+								<DropdownMenuPrimitive.Label key={i} className="px-3 py-2 text-[13.5px] text-ink dark:text-panel-button">
+									{item.label}
+								</DropdownMenuPrimitive.Label>
 							);
 						}
 
@@ -73,20 +103,19 @@ export function DropdownMenu({
 								key={i}
 								onSelect={item.onClick}
 								className={cn(
-									"flex cursor-pointer select-none items-center gap-2.5 rounded-xl px-3 py-2 text-[13.5px] font-medium outline-none transition-colors",
+									menuItemClass,
+									compact && "gap-2 rounded-[10px] px-2.5 py-1.5 text-[13px]",
 									item.destructive
 										? "text-[#B04A3A] focus:bg-[#FBEFED] dark:focus:bg-[#B04A3A]/10"
-										: "text-ink focus:bg-hover dark:text-panel-button dark:focus:bg-white/5",
-									item.active &&
-										!item.destructive &&
-										"bg-petrol-tint dark:bg-white/10",
+										: menuItemToneClass,
+									item.active && !item.destructive && menuItemActiveClass,
 								)}
 							>
 								{item.icon && (
 									<span
 										className={cn(
-											"shrink-0 [&_svg]:size-[15px]",
-											item.destructive ? "text-[#B04A3A]" : "text-label",
+											menuIconClass,
+											item.destructive && "text-[#B04A3A]",
 										)}
 									>
 										{item.icon}

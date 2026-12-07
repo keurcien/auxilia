@@ -163,6 +163,7 @@ export function AppRail() {
 					}
 					items={[
 						{
+							header: true,
 							label: (
 								<span className="grid leading-tight">
 									<span className="truncate font-semibold">{user?.name || "User"}</span>
