@@ -4,7 +4,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Bot, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
@@ -21,6 +21,27 @@ import { RAIL_MENU_LEFT } from "./rail-geometry";
 import { useHoverMenu } from "./use-hover-menu";
 
 const MENU_SIZE = 5;
+
+/** The rail's Agents glyph (public/avatar.svg), inline so it takes currentColor. */
+function AgentGlyph({ className }: { className?: string }) {
+	return (
+		<svg
+			xmlns="http://www.w3.org/2000/svg"
+			viewBox="0 0 24 24"
+			fill="none"
+			stroke="currentColor"
+			strokeWidth={2}
+			strokeLinecap="round"
+			strokeLinejoin="round"
+			aria-hidden="true"
+			className={className}
+		>
+			<rect x="4" y="6" width="16" height="12" rx="3" />
+			<path d="M9 11v2" />
+			<path d="M15 11v2" />
+		</svg>
+	);
+}
 const AGENTS_ROUTE = /^\/agents(\/new|\/[^/]+)?\/?$/;
 /** The agent whose starter page is open — its hero holds its avatar's name. */
 const STARTER_AGENT = /^\/agents\/([^/]+)\/chat\/?$/;
@@ -96,7 +117,7 @@ export function AgentsMenu({
 				aria-label="Agents"
 				className={buttonClassName(open, AGENTS_ROUTE.test(pathname))}
 			>
-				<Bot className="size-5" strokeWidth={2} />
+				<AgentGlyph className="size-5" />
 			</button>
 			{mounted &&
 				createPortal(
