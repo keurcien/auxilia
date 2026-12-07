@@ -52,3 +52,39 @@ export function callMcpAppTool(
 	// The backend body is snake_case by hand: no axios conversion on this path.
 	return postMcpApp<CallToolResult>(serverId, "call-tool", { tool_name: toolName, arguments: args });
 }
+
+export type AppToolRequest = {
+	id: string;
+	app_id: string;
+	app_title: string;
+	name: string;
+	arguments: Record<string, unknown>;
+};
+
+export type AppToolReply = { result: CallToolResult } | { error: string };
+
+function appToolCallsUrl(threadId: string, sessionId: string) {
+	return `${API_BASE_URL}/threads/${encodeURIComponent(threadId)}/mcp-app-tool-calls/${encodeURIComponent(sessionId)}`;
+}
+
+export async function listAppToolCalls(threadId: string, sessionId: string, signal: AbortSignal): Promise<AppToolRequest[]> {
+	const response = await protocolFetch(appToolCallsUrl(threadId, sessionId), { signal, cache: "no-store" });
+	if (!response.ok) throw new ApiError({ status: response.status });
+	return response.json();
+}
+
+export async function replyToAppToolCall(
+	threadId: string,
+	sessionId: string,
+	requestId: string,
+	claimId: string,
+	response?: AppToolReply,
+): Promise<boolean> {
+	const reply = await protocolFetch(`${appToolCallsUrl(threadId, sessionId)}/${encodeURIComponent(requestId)}`, {
+		method: "POST",
+		headers: { "content-type": "application/json" },
+		body: JSON.stringify({ claim_id: claimId, response }),
+	});
+	if (!reply.ok) throw new ApiError({ status: reply.status });
+	return (await reply.json() as { accepted: boolean }).accepted;
+}

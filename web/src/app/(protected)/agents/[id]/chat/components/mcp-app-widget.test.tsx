@@ -7,8 +7,8 @@ type Fallback = (request: JSONRPCRequest) => Promise<Record<string, unknown>>;
 const renderer = vi.hoisted(() => ({
   props: {} as { onFallbackRequest?: Fallback; hostContext?: Record<string, unknown> },
 }));
-vi.mock("@mcp-ui/client", () => ({
-  AppRenderer: (props: typeof renderer.props) => {
+vi.mock("./mcp-app-frame", () => ({
+  McpAppFrame: (props: typeof renderer.props) => {
     renderer.props = props;
     return null;
   },
