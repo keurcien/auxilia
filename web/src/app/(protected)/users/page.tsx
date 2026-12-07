@@ -31,7 +31,7 @@ import {
 	type ListColumn,
 } from "@/components/layout/list-rows";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { PaginationFooter } from "@/components/ui/data-table";
+import { PaginationFooter } from "@/components/ui/pagination-footer";
 import { cn } from "@/lib/utils";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import * as invitesApi from "@/lib/api/resources/invites";

@@ -2,48 +2,75 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { AlertCircle, ChevronRight, MessageSquare } from "lucide-react";
 import * as agentsApi from "@/lib/api/resources/agents";
 import * as threadsApi from "@/lib/api/resources/threads";
-import { PageContainer } from "@/components/layout/page-container";
-import { AgentAvatar } from "@/components/ui/agent-avatar";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { WorkspacePage } from "@/components/layout/workspace-page";
+import { ListEmptyState } from "@/components/layout/list-toolbar";
+import {
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
+import { threadHref, threadLabels } from "@/components/layout/app-rail/thread-row";
+import { PaginationFooter } from "@/components/ui/pagination-footer";
 import { ThreadSourceBadge } from "@/components/ui/thread-source-badge";
+import { AgentAvatar } from "@/components/ui/agent-avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
+import { useUserStore } from "@/stores/user-store";
+import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/agents";
 import type { AgentThread } from "@/types/threads";
 
 const PAGE_SIZE = 10;
 
-function initials(name: string | null, email: string | null): string {
-	const source = name || email || "?";
-	const parts = source.trim().split(/\s+/);
-	if (parts.length >= 2) {
-		return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-	}
-	return source.substring(0, 2).toUpperCase();
-}
+// Who started it and what they asked, where it came from, when.
+const GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_104px_96px_16px]";
 
-function formatDate(dateStr: string): string {
-	const diff = Date.now() - new Date(dateStr).getTime();
-	const minutes = Math.floor(diff / (1000 * 60));
-	if (minutes < 1) return "just now";
+const COLUMNS: ListColumn[] = [
+	{ label: "Conversation" },
+	{ label: "Source", wide: true },
+	{ label: "Started" },
+	{ label: "", wide: true },
+];
+
+/** Relative within the week ("5m ago", "3d ago"), then a date. */
+function startedLabel(dateStr: string): string {
+	const date = new Date(dateStr);
+	const minutes = Math.floor((Date.now() - date.getTime()) / 60_000);
+	if (minutes < 1) return "Just now";
 	if (minutes < 60) return `${minutes}m ago`;
 	const hours = Math.floor(minutes / 60);
 	if (hours < 24) return `${hours}h ago`;
 	const days = Math.floor(hours / 24);
 	if (days < 7) return `${days}d ago`;
-	return new Date(dateStr).toLocaleDateString("en-US", {
+	return date.toLocaleDateString("en-US", {
 		month: "short",
 		day: "numeric",
-		year: "numeric",
+		year: date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
 	});
 }
 
+function isForbidden(error: unknown): boolean {
+	return (
+		error instanceof Object &&
+		"status" in error &&
+		(error.status === 403 || error.status === 401)
+	);
+}
+
+/** Every conversation with one agent, from anyone and any source, newest
+ * first — reached from the agent page's History action. */
 export default function AgentThreadsPage() {
 	const params = useParams();
 	const router = useRouter();
 	const agentId = params.id as string;
+	const currentUserId = useUserStore((state) => state.user?.id);
 	const [agent, setAgent] = useState<Agent | null>(null);
 	const [threads, setThreads] = useState<AgentThread[]>([]);
 	const [total, setTotal] = useState(0);
@@ -53,7 +80,7 @@ export default function AgentThreadsPage() {
 	const [hasError, setHasError] = useState(false);
 
 	useEffect(() => {
-		const fetch = async () => {
+		const load = async () => {
 			setIsLoading(true);
 			try {
 				const [agentRes, threadsRes] = await Promise.all([
@@ -63,12 +90,9 @@ export default function AgentThreadsPage() {
 				setAgent(agentRes);
 				setThreads(threadsRes.items);
 				setTotal(threadsRes.total);
+				setHasError(false);
 			} catch (error: unknown) {
-				if (
-					error instanceof Object &&
-					"status" in error &&
-					(error.status === 403 || error.status === 401)
-				) {
+				if (isForbidden(error)) {
 					setForbiddenOpen(true);
 				} else {
 					console.error("Error fetching agent threads:", error);
@@ -78,61 +102,83 @@ export default function AgentThreadsPage() {
 				setIsLoading(false);
 			}
 		};
-		void fetch();
+		void load();
 	}, [agentId, offset]);
 
-	const columns: DataTableColumn<AgentThread>[] = [
-		{
-			key: "firstMessage",
-			header: "First message",
-			width: "1fr",
-			cell: (thread) => (
-				<span className="block truncate font-[family-name:var(--font-dm-sans)] text-[13.5px] font-medium text-[#3F524B] dark:text-foreground/80">
-					{thread.firstMessageContent || (
-						<span className="italic text-[#A3B5AD]">No message</span>
-					)}
-				</span>
-			),
-		},
-		{
-			key: "user",
-			header: "User",
-			width: "220px",
-			hideBelowMd: true,
-			cell: (thread) => (
-				<div className="flex min-w-0 items-center gap-2.5">
-					<span className="flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#e7f0eb] font-[family-name:var(--font-jakarta-sans)] text-[10px] font-bold text-[#3d8b63] dark:bg-emerald-950 dark:text-emerald-300">
-						{initials(thread.userName, thread.userEmail)}
-					</span>
-					<span className="truncate font-[family-name:var(--font-dm-sans)] text-[13px] font-medium text-[#5f7068] dark:text-muted-foreground">
-						{thread.userName || thread.userEmail || "Unknown"}
-					</span>
-				</div>
-			),
-		},
-		{
-			key: "source",
-			header: "Source",
-			width: "110px",
-			mobileWidth: "auto",
-			cell: (thread) => <ThreadSourceBadge source={thread.source} />,
-		},
-		{
-			key: "created",
-			header: "Created",
-			width: "110px",
-			mobileWidth: "auto",
-			align: "right",
-			cell: (thread) => (
-				<span className="font-[family-name:var(--font-dm-sans)] text-[13px] font-medium text-[#8FA89E] dark:text-muted-foreground">
-					{formatDate(thread.createdAt)}
-				</span>
-			),
-		},
-	];
+	const content = () => {
+		if (hasError) {
+			return (
+				<p className="py-16 text-center text-sm text-muted-foreground">
+					The history couldn&apos;t be loaded. Try again in a moment.
+				</p>
+			);
+		}
+
+		// The first page is still on its way.
+		if (isLoading && threads.length === 0) return null;
+
+		if (threads.length === 0) {
+			return (
+				<ListEmptyState
+					icon={<MessageSquare />}
+					title="No conversations yet"
+					subtitle={`Conversations with ${agent?.name ?? "this agent"} show up here, whether they started in the app, Slack, the API or a trigger.`}
+					action={{
+						label: "Start a chat",
+						icon: <MessageSquare />,
+						onClick: () => {
+							router.push(`/agents/${agentId}/chat`);
+						},
+					}}
+				/>
+			);
+		}
+
+		return (
+			<div
+				className={cn(
+					"transition-opacity",
+					isLoading ? "pointer-events-none opacity-40 delay-150" : "opacity-100",
+				)}
+			>
+				<ListHeader grid={GRID} columns={COLUMNS} indent={54} />
+				<ListRows>
+					{threads.map((thread) => (
+						<li key={thread.id}>
+							<ThreadHistoryRow
+								thread={thread}
+								isMine={thread.userId === currentUserId}
+							/>
+						</li>
+					))}
+				</ListRows>
+				<PaginationFooter
+					total={total}
+					limit={PAGE_SIZE}
+					offset={offset}
+					onOffsetChange={setOffset}
+					itemLabel={total === 1 ? "conversation" : "conversations"}
+				/>
+			</div>
+		);
+	};
 
 	return (
-		<PageContainer>
+		<WorkspacePage
+			slug="agent-threads"
+			title="History"
+			back={{ href: `/agents/${agentId}`, label: agent?.name ?? "the agent" }}
+			actions={
+				// Whose history this is, on the title's line.
+				agent && (
+					<span className="flex min-h-11 min-w-0 items-center gap-2.5 text-lg font-medium tracking-[-0.01em] text-foreground">
+						<AgentAvatar color={agent.color} emoji={agent.emoji} size="sm" />
+						<span className="truncate">{agent.name}</span>
+					</span>
+				)
+			}
+			column
+		>
 			<ForbiddenErrorDialog
 				open={forbiddenOpen}
 				onOpenChange={(open) => {
@@ -142,59 +188,60 @@ export default function AgentThreadsPage() {
 				title="Insufficient privileges"
 				message="You don't have permission to view this agent's threads."
 			/>
+			{content()}
+		</WorkspacePage>
+	);
+}
 
-			<div className="flex items-start gap-4 my-8">
-				<button
-					type="button"
-					onClick={() => {
-						router.push(`/agents/${agentId}`);
-					}}
-					className="shrink-0 w-10 h-10 rounded-full bg-[#F5F8F6] dark:bg-white/10 flex items-center justify-center cursor-pointer transition-colors hover:bg-[#EDF4F0] dark:hover:bg-white/15"
-					aria-label="Back to agent"
-				>
-					<ArrowLeft className="w-[18px] h-[18px] text-[#6B7F76]" />
-				</button>
+function ThreadHistoryRow({
+	thread,
+	isMine,
+}: {
+	thread: AgentThread;
+	isMine: boolean;
+}) {
+	const { title } = threadLabels(thread);
+	const person = isMine ? "You" : thread.userName || thread.userEmail || "Unknown";
+	const failed =
+		thread.lastRunStatus === "error" || thread.lastRunStatus === "timeout";
 
-				<div className="flex-1 min-w-0">
-					<div className="mb-7 flex items-center justify-between gap-4">
-						<h1 className="font-[family-name:var(--font-jakarta-sans)] font-extrabold text-[28px] tracking-[-0.03em] text-[#111111] dark:text-white truncate">
-							Thread history
-						</h1>
-						{agent && (
-							<div className="flex items-center gap-2 shrink-0 min-w-0">
-								<AgentAvatar
-									color={agent.color}
-									emoji={agent.emoji}
-									size="sm"
-								/>
-								<h2 className="text-md font-bold truncate">{agent.name}</h2>
-							</div>
-						)}
-					</div>
+	return (
+		<ListRow grid={GRID} label={title} href={threadHref(thread)}>
+			<ListRowLead
+				figure={
+					<UserAvatar
+						name={thread.userName || thread.userEmail}
+						pictureUrl={null}
+						className="size-10 shrink-0"
+						fallbackClassName="text-[12px]"
+					/>
+				}
+				title={title}
+				subtitle={person}
+			/>
 
-					{hasError ? (
-						<div className="text-center py-16 text-[14px] text-[#A3B5AD] dark:text-muted-foreground font-medium">
-							Failed to load threads. Please try again.
-						</div>
-					) : (
-						<DataTable
-							columns={columns}
-							rows={threads}
-							rowKey={(thread) => thread.id}
-							isLoading={isLoading}
-							emptyMessage="No threads yet for this agent."
-							getRowHref={(thread) => `/agents/${agentId}/chat/${thread.id}`}
-							pagination={{
-								total,
-								limit: PAGE_SIZE,
-								offset,
-								onOffsetChange: setOffset,
-								itemLabel: total === 1 ? "thread" : "threads",
-							}}
-						/>
-					)}
-				</div>
-			</div>
-		</PageContainer>
+			<span className="hidden min-w-0 items-center md:flex">
+				<ThreadSourceBadge source={thread.source} />
+			</span>
+
+			<span
+				title={new Date(thread.createdAt).toLocaleString()}
+				className="flex items-center justify-end gap-1.5 text-[13.5px] tabular-nums text-muted-foreground md:justify-start"
+			>
+				{failed && (
+					<AlertCircle aria-label="Last run failed" className="size-3.5 shrink-0 text-destructive">
+						<title>Last run failed</title>
+					</AlertCircle>
+				)}
+				{startedLabel(thread.createdAt)}
+			</span>
+
+			<ListCell className="justify-self-end">
+				<ChevronRight
+					aria-hidden
+					className="size-4 text-meta transition-[color,transform] duration-200 group-hover:translate-x-0.5 group-hover:text-foreground dark:text-panel-dim"
+				/>
+			</ListCell>
+		</ListRow>
 	);
 }
