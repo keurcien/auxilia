@@ -1,14 +1,21 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+	AlarmClock,
 	BookOpen,
 	Clock,
 	LogOut,
 	Moon,
+	Building2,
+	ScrollText,
+	SlidersHorizontal,
 	SquarePen,
 	Sun,
+	Users,
+	type LucideIcon,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -21,11 +28,21 @@ import { useThreadsStore } from "@/stores/threads-store";
 import { useUserStore } from "@/stores/user-store";
 import { useRailStore } from "@/stores/rail-store";
 import { HistoryPanel } from "./history-panel";
-import { MoreMenu } from "./more-menu";
 import { AgentsMenu } from "./agents-menu";
 import { STARTER_ROUTE, starterTransitionTypes } from "@/components/ui/shared-transitions";
 
+/** Sections reached straight from the rail. */
+const RAIL_LINKS: { title: string; href: string; icon: LucideIcon }[] = [
+	{ title: "Triggers", href: "/triggers", icon: AlarmClock },
+	{ title: "Skills", href: "/skills", icon: ScrollText },
+];
 
+/** Workspace administration, reached from the account menu. */
+const ACCOUNT_LINKS: { title: string; href: string; icon: LucideIcon }[] = [
+	{ title: "Settings", href: "/settings", icon: SlidersHorizontal },
+	{ title: "Workspace settings", href: "/workspace", icon: Building2 },
+	{ title: "Users", href: "/users", icon: Users },
+];
 
 /** 44px rail button; the active one is a raised white tile. */
 const railItemClass = (active: boolean) =>
@@ -51,8 +68,9 @@ function RailTip({ label, children }: { label: string; children: React.ReactNode
 
 /**
  * Chat-first navigation: a minimal frosted rail of icons
- * at mid-height (New chat, History, Agents, More), and the account at the
- * bottom. History opens as a glass panel beside the rail.
+ * at mid-height (New chat, History, Agents, then Triggers and Skills), and
+ * the account at the bottom, whose menu also holds Settings, Workspace
+ * settings and Users. History opens as a glass panel beside the rail.
  */
 export function AppRail() {
 	const router = useRouter();
@@ -136,8 +154,18 @@ export function AppRail() {
 				</button>
 				{/* No tooltip: hovering shows the agents menu itself. */}
 				<AgentsMenu buttonClassName={itemClass} />
-				<span aria-hidden="true" className="mx-2 my-1 h-px bg-border" />
-				<MoreMenu buttonClassName={itemClass} />
+				{RAIL_LINKS.map((item) => (
+					<RailTip key={item.href} label={item.title}>
+						<Link
+							href={item.href}
+							aria-label={item.title}
+							aria-current={pathname.startsWith(item.href) ? "page" : undefined}
+							className={itemClass(false, pathname.startsWith(item.href))}
+						>
+							<item.icon className="size-5" strokeWidth={2} />
+						</Link>
+					</RailTip>
+				))}
 			</nav>
 
 			<div className="fixed bottom-5 left-5 z-50" data-app-rail>
@@ -171,6 +199,14 @@ export function AppRail() {
 								</span>
 							),
 						},
+						{ separator: true },
+						...ACCOUNT_LINKS.map((item) => ({
+							label: item.title,
+							icon: <item.icon />,
+							onClick: () => {
+								router.push(item.href);
+							},
+						})),
 						{ separator: true },
 						{
 							label: "Documentation",

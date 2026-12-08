@@ -32,7 +32,7 @@ import { confirmDialog } from "@/components/ui/confirm-dialog";
 // The agents list's language: rows straight on the page, split by
 // hairlines, no card.
 const GRID =
-	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_168px_80px_104px_88px]";
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_80px_104px_88px]";
 
 /** Servers in name order, A to Z, case and accents ignored. */
 export function sortByName<T extends { name: string }>(servers: T[]): T[] {
@@ -48,7 +48,6 @@ export function endpointLabel(url: string): string {
 
 const COLUMNS: ListColumn[] = [
 	{ label: "Server" },
-	{ label: "Endpoint", wide: true },
 	{ label: "Auth", wide: true },
 	{ label: "Agents", wide: true },
 	{},
@@ -301,11 +300,6 @@ function MCPServerRow({
 				title={server.name}
 				subtitle={server.description}
 			/>
-
-			{/* Where it lives */}
-			<ListCell title={server.url} className="text-[13px]">
-				{endpointLabel(server.url)}
-			</ListCell>
 
 			{/* How it authenticates */}
 			<ListCell>{authTypeLabel(server.authType)}</ListCell>

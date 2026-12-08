@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 /** The rail's menus. Only one is open at a time. */
-export type RailMenu = "history" | "agents" | "more";
+export type RailMenu = "history" | "agents";
 
 /** Grace period for the pointer to travel between a rail button and its menu. */
 const HOVER_CLOSE_DELAY_MS = 180;

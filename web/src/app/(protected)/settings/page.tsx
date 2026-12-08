@@ -1,15 +1,31 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useTheme } from "next-themes";
 import { Copy, Check, KeyRound, Plus, Trash2 } from "lucide-react";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import CreateTokenDialog, { type PersonalAccessToken } from "./create-token-dialog";
-import WorkspaceModels from "./workspace-models";
-import WorkspaceSandboxes from "./workspace-sandboxes";
-import { SubpageHeader } from "@/components/layout/subpage-header";
-import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import {
+	RoundFigure,
+	SettingsAction,
+	SettingsIntro,
+} from "@/components/layout/settings-ui";
+import { ListEmptyState } from "@/components/layout/list-toolbar";
+import {
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowActions,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
+import { WorkspacePage } from "@/components/layout/workspace-page";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { UnderlineTabs } from "@/components/ui/underline-tabs";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import * as authApi from "@/lib/api/resources/auth";
-import { useQueryParamState } from "@/hooks/use-query-param-state";
+import { cn } from "@/lib/utils";
 import { useUserStore } from "@/stores/user-store";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
 
@@ -19,11 +35,11 @@ function formatDate(dateStr: string): string {
 			year: "numeric",
 			month: "short",
 			day: "numeric",
-		})
-		.toLowerCase();
+		});
 }
 
-/** One-time reveal of a freshly created token (design 18a banner). */
+/** One-time reveal of a freshly created token: a white card over the list,
+ * the token in mono, Copy as a text action. */
 function TokenRevealBanner({ plaintext }: { plaintext: string }) {
 	const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
 		"idle",
@@ -56,54 +72,131 @@ function TokenRevealBanner({ plaintext }: { plaintext: string }) {
 	};
 
 	return (
-		<div className="mb-3 flex items-center gap-3 rounded-[18px] border border-sparkline bg-[#F2F8F8] px-4 py-[13px] dark:border-petrol/40 dark:bg-petrol/10">
-			<span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#DCE9EB] bg-white text-petrol dark:border-white/10 dark:bg-white/10 dark:text-panel-terminal">
-				<KeyRound className="size-[15px]" />
-			</span>
+		<div className="mb-10 flex items-center gap-4 rounded-[20px] bg-raised px-5 py-4 shadow-card animate-in fade-in slide-in-from-bottom-1 duration-300">
+			<RoundFigure>
+				<KeyRound className="size-4 text-petrol dark:text-panel-terminal" />
+			</RoundFigure>
 			<span className="min-w-0 flex-1">
-				<span className="block text-[13px] font-semibold text-foreground">
-					Copy your new token now — you won&apos;t be able to see it again.
+				<span className="block text-[15px] font-semibold tracking-[-0.01em] text-foreground">
+					Copy your new token now
 				</span>
-				<span className="mt-[3px] block truncate font-mono text-[12px] text-petrol dark:text-panel-terminal">
+				<span className="mt-0.5 block text-[13px] text-muted-foreground">
+					You won&apos;t be able to see it again.
+				</span>
+				<span className="mt-2 block truncate font-mono text-[13px] text-petrol dark:text-panel-terminal">
 					{plaintext}
 				</span>
 				{copyState === "failed" && (
-					<span className="mt-1 block text-[11.5px] font-medium text-destructive">
+					<span className="mt-1.5 block text-[12.5px] font-medium text-destructive">
 						Copying failed — select the token above and copy it manually.
 					</span>
 				)}
 			</span>
-			<button
-				type="button"
+			<SettingsAction
 				onClick={handleCopy}
-				className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-petrol px-3.5 py-[7px] text-[12.5px] font-semibold text-white transition-opacity hover:opacity-90"
+				className="text-petrol dark:text-panel-terminal"
 			>
-				{copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-				{copied ? "Copied!" : "Copy"}
-			</button>
+				{copied ? <Check /> : <Copy />}
+				{copied ? "Copied" : "Copy"}
+			</SettingsAction>
 		</div>
 	);
 }
 
-type SettingsTab = "tokens" | "models" | "sandboxes";
+// Token, Created, the row's menu.
+const TOKEN_GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_140px_32px]";
+
+const TOKEN_COLUMNS: ListColumn[] = [
+	{ label: "Token" },
+	{ label: "Created", wide: true },
+	{},
+];
+
+/** A titled block of the Settings page. */
+function SettingsSection({
+	id,
+	title,
+	children,
+}: {
+	id: string;
+	title: string;
+	children: React.ReactNode;
+}) {
+	return (
+		<section aria-labelledby={id}>
+			<h2
+				id={id}
+				className="mb-4 text-xl font-semibold tracking-[-0.015em] text-foreground"
+			>
+				{title}
+			</h2>
+			{children}
+		</section>
+	);
+}
+
+/** A label and its value (or control) on one hairline row. A value reads
+ * in a column beside its label; a control sits at the row's end. */
+function SettingsField({
+	label,
+	hint,
+	control = false,
+	children,
+}: {
+	label: string;
+	hint?: string;
+	control?: boolean;
+	children: React.ReactNode;
+}) {
+	return (
+		<div
+			className={cn(
+				"grid min-h-16 grid-cols-1 items-center gap-x-6 gap-y-2 border-t border-hover py-3 dark:border-white/5",
+				control
+					? "sm:grid-cols-[minmax(0,1fr)_auto]"
+					: "sm:grid-cols-[180px_minmax(0,1fr)]",
+			)}
+		>
+			<span>
+				<span className="block text-[15px] font-medium text-foreground">{label}</span>
+				{hint && (
+					<span className="mt-0.5 block text-[13px] text-muted-foreground">{hint}</span>
+				)}
+			</span>
+			<span className="flex min-w-0 items-center gap-3 text-[15px] text-foreground">
+				{children}
+			</span>
+		</div>
+	);
+}
+
+const ROLE_LABEL = { admin: "Admin", editor: "Editor", member: "Member" } as const;
+
+type ThemeChoice = "light" | "dark" | "system";
+const THEME_CHOICES = [
+	{ key: "light", label: "Light" },
+	{ key: "dark", label: "Dark" },
+	{ key: "system", label: "System" },
+] as const;
+
+const subscribeNever = () => () => {};
 
 export default function SettingsPage() {
 	const [tokens, setTokens] = useState<PersonalAccessToken[]>([]);
 	const [isLoading, setIsLoading] = useState(true);
 	const [revealedToken, setRevealedToken] = useState<string | null>(null);
-	const [modelCount, setModelCount] = useState<number | null>(null);
-	const [sandboxCount, setSandboxCount] = useState<number | null>(null);
 	const [errorDialogOpen, setErrorDialogOpen] = useState(false);
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const user = useUserStore((state) => state.user);
 	const fetchUser = useUserStore((state) => state.fetchUser);
 	const isAdmin = user?.role === "admin";
 
-	const [tabParam, setTab] = useQueryParamState("tab", "tokens");
-	const tab: SettingsTab =
-		(tabParam === "models" || tabParam === "sandboxes") && isAdmin
-			? tabParam
-			: "tokens";
+	const { theme, setTheme } = useTheme();
+	// The stored theme is only known in the browser: render "System" until then.
+	const hydrated = useSyncExternalStore(subscribeNever, () => true, () => false);
+	const themeChoice: ThemeChoice =
+		hydrated && (theme === "light" || theme === "dark") ? theme : "system";
 
 	useEffect(() => {
 		void fetchUser();
@@ -154,64 +247,81 @@ export default function SettingsPage() {
 		});
 	};
 
-	const tokenColumns: DataTableColumn<PersonalAccessToken>[] = [
-		{
-			key: "token",
-			header: "Token",
-			width: "minmax(0, 1fr)",
-			cell: (token) => (
-				<div className="min-w-0">
-					<span className="block truncate text-[13.5px] font-semibold text-foreground">
-						{token.name}
-					</span>
-					<span className="mt-0.5 block truncate font-mono text-[10.5px] text-meta dark:text-panel-dim">
-						{token.prefix}…
-					</span>
-				</div>
-			),
-		},
-		{
-			key: "created",
-			header: "Created",
-			width: "160px",
-			mobileWidth: "auto",
-			cell: (token) => (
-				<span className="tabular-nums text-xs text-subtle dark:text-muted-foreground">
-					{formatDate(token.createdAt)}
-				</span>
-			),
-		},
-		{
-			key: "actions",
-			header: "",
-			width: "40px",
-			cell: (token) => (
-				<button
-					type="button"
-					title="Revoke token"
-					aria-label={`Revoke ${token.name}`}
-					onClick={() => {
-						void handleDelete(token);
+	const tokenList = () => {
+		if (!isAdmin) {
+			return (
+				<ListEmptyState
+					icon={<KeyRound className="size-[22px] text-[#4CA882]" />}
+					title="Managed by admins"
+					subtitle="Personal access tokens are created and revoked by workspace admins."
+				/>
+			);
+		}
+		if (isLoading) return null;
+		if (tokens.length === 0) {
+			return (
+				<ListEmptyState
+					icon={<KeyRound className="size-[22px] text-[#4CA882]" />}
+					title="No access tokens yet"
+					subtitle="Generate a token to authenticate an external service against the API."
+					action={{
+						label: "Generate token",
+						icon: <Plus className="size-[15px] text-[#4CA882]" />,
+						onClick: () => {
+							setCreateDialogOpen(true);
+						},
 					}}
-					className="flex size-7 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-[#FBEFED] hover:text-[#B04A3A] dark:hover:bg-rose-950"
-				>
-					<Trash2 className="size-3.5" />
-				</button>
-			),
-		},
-	];
-
-	const railTabClass = (active: boolean) =>
-		`flex cursor-pointer items-center gap-2 border-l-2 px-3 py-[7px] text-left text-[13px] transition-colors ${
-			active
-				? "border-petrol font-semibold text-foreground"
-				: "border-transparent font-medium text-subtle hover:text-foreground dark:text-panel-body"
-		}`;
+				/>
+			);
+		}
+		return (
+			<>
+				{/* Indented past the figure (40) and its gap (14), over the names. */}
+				<ListHeader grid={TOKEN_GRID} columns={TOKEN_COLUMNS} indent={54} />
+				<ListRows>
+					{tokens.map((token) => (
+						<li key={token.id}>
+							<ListRow grid={TOKEN_GRID} label={token.name}>
+								<ListRowLead
+									figure={
+										<RoundFigure>
+											<KeyRound className="size-4" />
+										</RoundFigure>
+									}
+									title={token.name}
+									subtitle={
+										<span className="font-mono text-[12.5px]">
+											{token.prefix}…
+										</span>
+									}
+								/>
+								<ListCell className="tabular-nums">
+									{formatDate(token.createdAt)}
+								</ListCell>
+								<ListRowActions>
+									<DropdownMenu
+										items={[
+											{
+												label: "Revoke token",
+												icon: <Trash2 />,
+												destructive: true,
+												onClick: () => {
+													void handleDelete(token);
+												},
+											},
+										]}
+									/>
+								</ListRowActions>
+							</ListRow>
+						</li>
+					))}
+				</ListRows>
+			</>
+		);
+	};
 
 	return (
-		<div className="flex h-full min-w-0 flex-1 flex-col animate-in fade-in duration-300">
-			<SubpageHeader />
-
+		<WorkspacePage slug="settings" title="Settings" column>
 			<ForbiddenErrorDialog
 				open={errorDialogOpen}
 				onOpenChange={setErrorDialogOpen}
@@ -227,141 +337,65 @@ export default function SettingsPage() {
 				}}
 			/>
 
-			<div className="flex min-h-0 flex-1">
-				{/* Left rail: title + vertical section tabs */}
-				<div className="w-[200px] flex-none pl-7 pt-8">
-					<h1 className="mb-[18px] pl-3.5 font-display text-[22px] font-bold tracking-[-0.03em] text-foreground">
-						Settings
-					</h1>
-					<div className="flex flex-col gap-0.5">
-						<button
-							type="button"
-							className={railTabClass(tab === "tokens")}
-							onClick={() => {
-								setTab("tokens");
-							}}
+			<div className="flex flex-col gap-14">
+				<SettingsSection id="settings-profile" title="Profile">
+					<div className="border-b border-hover dark:border-white/5">
+						<SettingsField label="Picture">
+							<UserAvatar
+								name={user?.name}
+								pictureUrl={user?.pictureUrl}
+								className="size-11"
+								fallbackClassName="bg-primary text-[15px] font-semibold text-primary-foreground dark:bg-primary"
+							/>
+						</SettingsField>
+						<SettingsField label="Name">{user?.name || "—"}</SettingsField>
+						<SettingsField label="Email" hint="From your sign-in">
+							{user?.email || "—"}
+						</SettingsField>
+						<SettingsField label="Role" hint="Set by a workspace admin">
+							{user ? ROLE_LABEL[user.role] : "—"}
+						</SettingsField>
+					</div>
+				</SettingsSection>
+
+				<SettingsSection id="settings-preferences" title="Preferences">
+					<div className="border-b border-hover dark:border-white/5">
+						<SettingsField
+							label="Theme"
+							hint="Follows your system unless you pick one"
+							control
 						>
-							Access tokens
-							{isAdmin && (
-								<span className="tabular-nums text-[11.5px] font-normal text-meta dark:text-panel-dim">
-									{tokens.length}
-								</span>
-							)}
-						</button>
-						{isAdmin && (
-							<button
-								type="button"
-								className={railTabClass(tab === "models")}
-								onClick={() => {
-									setTab("models");
-								}}
-							>
-								Models
-								{modelCount !== null && (
-									<span className="tabular-nums text-[11.5px] font-normal text-meta dark:text-panel-dim">
-										{modelCount}
-									</span>
-								)}
-							</button>
-						)}
-						{isAdmin && (
-							<button
-								type="button"
-								className={railTabClass(tab === "sandboxes")}
-								onClick={() => {
-									setTab("sandboxes");
-								}}
-							>
-								Sandboxes
-								{sandboxCount !== null && (
-									<span className="tabular-nums text-[11.5px] font-normal text-meta dark:text-panel-dim">
-										{sandboxCount}
-									</span>
-								)}
-							</button>
-						)}
+							<UnderlineTabs<ThemeChoice>
+								tabs={THEME_CHOICES}
+								value={themeChoice}
+								onChange={setTheme}
+							/>
+						</SettingsField>
 					</div>
-				</div>
+				</SettingsSection>
 
-				{/* Content */}
-				<div className="min-w-0 flex-1 overflow-y-auto px-9 py-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-					<div className="mx-auto max-w-[800px]">
-						{/* Access tokens — kept mounted so the rail count stays live */}
-						<section className={tab === "tokens" ? "" : "hidden"}>
-							<div className="mb-1.5 flex items-baseline gap-2.5">
-								<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
-									Personal access tokens
-								</span>
-								<span className="flex-1" />
-								{isAdmin && (
-									<button
-										type="button"
-										onClick={() => {
-											setCreateDialogOpen(true);
-										}}
-										className="flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-									>
-										<Plus className="size-3.5" />
-										Generate token
-									</button>
-								)}
-							</div>
-							<p className="mb-3.5 max-w-[620px] text-[13px] leading-[1.55] text-subtle dark:text-panel-body">
-								Authenticate external services against the API — n8n, the
-								invoke endpoint, scripts. Tokens act as you.
-							</p>
-
-							{revealedToken && <TokenRevealBanner plaintext={revealedToken} />}
-
-							{isAdmin ? (
-								<DataTable
-									columns={tokenColumns}
-									rows={tokens}
-									rowKey={(token) => token.id}
-									isLoading={isLoading}
-									emptyMessage={
-										<span>
-											No personal access tokens yet.
-											<br />
-											<span className="text-[13px] font-normal">
-												Generate a token to authenticate external services.
-											</span>
-										</span>
-									}
-								/>
-							) : (
-								<div className="rounded-[18px] border border-dashed border-input px-5 py-8 text-center text-[13px] font-medium text-meta dark:border-white/15 dark:text-panel-dim">
-									Personal access tokens are managed by workspace admins.
-								</div>
-							)}
-						</section>
-
-						{/* Workspace models — admin only */}
-						{isAdmin && (
-							<section className={tab === "models" ? "" : "hidden"}>
-								<WorkspaceModels
-									onForbidden={() => {
-										setErrorDialogOpen(true);
+				<SettingsSection id="settings-tokens" title="Access tokens">
+					<SettingsIntro
+						action={
+							isAdmin && tokens.length > 0 ? (
+								<SettingsAction
+									onClick={() => {
+										setCreateDialogOpen(true);
 									}}
-									onCountChange={setModelCount}
-								/>
-							</section>
-						)}
-
-						{/* Workspace sandboxes — admin only */}
-						{isAdmin && (
-							<section className={tab === "sandboxes" ? "" : "hidden"}>
-								<WorkspaceSandboxes
-									onForbidden={() => {
-										setErrorDialogOpen(true);
-									}}
-									onCountChange={setSandboxCount}
-								/>
-							</section>
-						)}
-					</div>
-				</div>
+								>
+									<Plus />
+									Generate token
+								</SettingsAction>
+							) : undefined
+						}
+					>
+						Authenticate external services against the API: n8n, the invoke
+						endpoint, scripts. A token acts as you.
+					</SettingsIntro>
+					{revealedToken && <TokenRevealBanner plaintext={revealedToken} />}
+					{tokenList()}
+				</SettingsSection>
 			</div>
-		</div>
+		</WorkspacePage>
 	);
 }

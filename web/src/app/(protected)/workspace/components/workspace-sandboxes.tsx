@@ -2,8 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { HeaderButton } from "@/components/layout/subpage-header";
+import { Box, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
+import { ListEmptyState } from "@/components/layout/list-toolbar";
+import {
+	ListCell,
+	ListHeader,
+	ListRow,
+	ListRowActions,
+	ListRowLead,
+	ListRows,
+	type ListColumn,
+} from "@/components/layout/list-rows";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import ResourceInUseDialog from "@/components/resource-in-use-dialog";
 import {
 	SANDBOX_PROVIDER_ICONS,
@@ -14,6 +24,22 @@ import type { BoundAgent } from "@/types/agents";
 import type { Sandbox } from "@/types/sandboxes";
 import SandboxDialog from "./sandbox-dialog";
 import { confirmDialog } from "@/components/ui/confirm-dialog";
+import {
+	RoundFigure,
+	SettingsAction,
+	SettingsIntro,
+	SettingsStatus,
+} from "@/components/layout/settings-ui";
+
+// Sandbox, Provider, the row's menu.
+const SANDBOX_GRID =
+	"grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 md:grid-cols-[minmax(0,1fr)_136px_32px]";
+
+const SANDBOX_COLUMNS: ListColumn[] = [
+	{ label: "Sandbox" },
+	{ label: "Provider", wide: true },
+	{},
+];
 
 interface WorkspaceSandboxesProps {
 	onForbidden: () => void;
@@ -152,6 +178,113 @@ export default function WorkspaceSandboxes({
 		);
 	};
 
+	const openCreate = () => {
+		setEditing(null);
+		setDialogOpen(true);
+	};
+
+	const openEdit = (sandbox: Sandbox) => {
+		setEditing(sandbox);
+		setDialogOpen(true);
+	};
+
+	const body = () => {
+		if (isLoading && !hasLoaded) return null;
+		if (loadFailed) {
+			return (
+				<ListEmptyState
+					icon={<Box className="size-[22px] text-[#4CA882]" />}
+					title="Could not load the sandboxes"
+					subtitle="The sandbox registry didn't load. Try again in a moment."
+					action={{
+						label: "Retry",
+						icon: <RefreshCw className="size-[15px] text-[#4CA882]" />,
+						onClick: () => {
+							void loadSandboxes();
+						},
+					}}
+				/>
+			);
+		}
+		if (sandboxes.length === 0) {
+			return (
+				<ListEmptyState
+					icon={<Box className="size-[22px] text-[#4CA882]" />}
+					title="No sandboxes yet"
+					subtitle="Add one to give agents code execution."
+					action={{
+						label: "Add sandbox",
+						icon: <Plus className="size-[15px] text-[#4CA882]" />,
+						onClick: openCreate,
+					}}
+				/>
+			);
+		}
+		return (
+			<>
+				{/* Indented past the figure (40) and its gap (14), over the names. */}
+				<ListHeader grid={SANDBOX_GRID} columns={SANDBOX_COLUMNS} indent={54} />
+				<ListRows>
+					{sandboxes.map((sandbox) => (
+						<li key={sandbox.id}>
+							<ListRow
+								grid={SANDBOX_GRID}
+								label={`Edit ${sandbox.name}`}
+								onOpen={() => {
+									openEdit(sandbox);
+								}}
+							>
+								<ListRowLead
+									figure={
+										<RoundFigure>
+											<Image
+												unoptimized
+												width={18}
+												height={18}
+												src={SANDBOX_PROVIDER_ICONS[sandbox.provider]}
+												alt=""
+												className="rounded-[3px] object-contain"
+											/>
+										</RoundFigure>
+									}
+									title={sandbox.name}
+									subtitle={sandbox.url}
+								/>
+								<ListCell>{SANDBOX_PROVIDER_LABELS[sandbox.provider]}</ListCell>
+								<ListRowActions>
+									<DropdownMenu
+										items={[
+											{
+												label: "Edit",
+												icon: <Pencil />,
+												onClick: () => {
+													openEdit(sandbox);
+												},
+											},
+											{ separator: true as const },
+											{
+												label: pendingIds.has(sandbox.id)
+													? "Deleting…"
+													: "Delete sandbox",
+												icon: <Trash2 />,
+												destructive: true,
+												onClick: () => {
+													if (!pendingIds.has(sandbox.id)) {
+														void handleDelete(sandbox);
+													}
+												},
+											},
+										]}
+									/>
+								</ListRowActions>
+							</ListRow>
+						</li>
+					))}
+				</ListRows>
+			</>
+		);
+	};
+
 	return (
 		<>
 			<SandboxDialog
@@ -172,123 +305,21 @@ export default function WorkspaceSandboxes({
 				onConfirm={handleDetachAndDelete}
 			/>
 
-			<div className="mb-1.5 flex items-baseline gap-2.5">
-				<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
-					Sandboxes
-				</span>
-				<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-					admin
-				</span>
-				<span className="flex-1" />
-				<button
-					type="button"
-					onClick={() => {
-						setEditing(null);
-						setDialogOpen(true);
-					}}
-					className="flex cursor-pointer items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-[12.5px] font-semibold text-primary-foreground transition-opacity hover:opacity-90"
-				>
-					<Plus className="size-3.5" />
-					Add sandbox
-				</button>
-			</div>
-			<p className="mb-3.5 max-w-[640px] text-[13px] leading-[1.55] text-subtle text-pretty dark:text-panel-body">
+			<SettingsIntro
+				action={
+					sandboxes.length > 0 ? (
+						<SettingsAction onClick={openCreate}>
+							<Plus />
+							Add sandbox
+						</SettingsAction>
+					) : undefined
+				}
+			>
 				Execution backends where agents run code. Register OpenSandbox VMs,
 				Cloud Run gateways or Daytona workspaces, then attach one to an agent.
-			</p>
-
-			{status && (
-				<p
-					className={`mb-3 text-[13px] font-medium ${
-						status.kind === "error"
-							? "text-destructive"
-							: "text-subtle dark:text-panel-body"
-					}`}
-				>
-					{status.text}
-				</p>
-			)}
-
-			<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:border-white/10">
-				{isLoading ? (
-					<div className="px-4 py-12 text-center text-[14px] font-medium text-faint dark:text-muted-foreground">
-						Loading…
-					</div>
-				) : loadFailed ? (
-					<div className="px-4 py-12 text-center">
-						<p className="mb-3 text-[14px] font-medium text-faint dark:text-muted-foreground">
-							Could not load sandboxes.
-						</p>
-						<HeaderButton
-							className="mx-auto"
-							onClick={() => {
-								void loadSandboxes();
-							}}
-						>
-							Retry
-						</HeaderButton>
-					</div>
-				) : sandboxes.length === 0 ? (
-					<div className="px-4 py-12 text-center text-[14px] font-medium text-faint dark:text-muted-foreground">
-						No sandboxes yet. Add one to give agents code execution.
-					</div>
-				) : (
-					sandboxes.map((sandbox) => (
-						<div
-							key={sandbox.id}
-							className="flex items-center gap-3 border-b border-hairline px-4 py-3 transition-colors last:border-b-0 hover:bg-sidebar dark:border-white/5 dark:hover:bg-white/5"
-						>
-							<span className="flex size-[26px] shrink-0 items-center justify-center rounded-[14px] border border-border bg-card dark:border-white/10">
-								<Image
-									unoptimized
-									width={14}
-									height={14}
-									src={SANDBOX_PROVIDER_ICONS[sandbox.provider]}
-									alt={SANDBOX_PROVIDER_LABELS[sandbox.provider]}
-									className="rounded-[2px] object-contain"
-								/>
-							</span>
-							<div className="min-w-0 flex-1">
-								<div className="flex flex-wrap items-center gap-2">
-									<span className="text-[13.5px] font-semibold text-foreground">
-										{sandbox.name}
-									</span>
-									<span className="rounded-full bg-hover px-2 py-0.5 text-xs font-medium text-subtle capitalize dark:bg-white/10 dark:text-panel-dim">
-										{SANDBOX_PROVIDER_LABELS[sandbox.provider]}
-									</span>
-								</div>
-								<span className="mt-0.5 block truncate tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-									{sandbox.url}
-								</span>
-							</div>
-							<button
-								type="button"
-								title="Edit sandbox"
-								aria-label={`Edit ${sandbox.name}`}
-								onClick={() => {
-									setEditing(sandbox);
-									setDialogOpen(true);
-								}}
-								className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-hover hover:text-foreground dark:hover:bg-white/10"
-							>
-								<Pencil className="size-3.5" />
-							</button>
-							<button
-								type="button"
-								title="Delete sandbox"
-								aria-label={`Delete ${sandbox.name}`}
-								disabled={pendingIds.has(sandbox.id)}
-								onClick={() => {
-									void handleDelete(sandbox);
-								}}
-								className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-meta transition-colors hover:bg-[#FBEFED] hover:text-[#B04A3A] disabled:cursor-default disabled:opacity-50 dark:hover:bg-rose-950"
-							>
-								<Trash2 className="size-3.5" />
-							</button>
-						</div>
-					))
-				)}
-			</div>
+			</SettingsIntro>
+			<SettingsStatus status={status} />
+			{body()}
 		</>
 	);
 }

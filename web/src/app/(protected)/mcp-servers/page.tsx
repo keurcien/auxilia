@@ -6,9 +6,11 @@ import { Plus, RefreshCw } from "lucide-react";
 import MCPServerList from "@/app/(protected)/mcp-servers/components/mcp-server-list";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import {
-	WorkspacePage,
-	WorkspaceTopBarButton,
-} from "@/components/layout/workspace-page";
+	SettingsAction,
+	SettingsIntro,
+	SettingsStatus,
+} from "@/components/layout/settings-ui";
+import { WorkspaceSettingsPage } from "@/components/layout/workspace-settings";
 import { useQueryParamState } from "@/hooks/use-query-param-state";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { isApiError } from "@/lib/api/errors";
@@ -69,27 +71,23 @@ export default function MCPServersPage() {
 	};
 
 	return (
-		<WorkspacePage
-			slug="mcp-servers"
-			title="MCP servers"
-			column
+		<WorkspaceSettingsPage
+			section="mcp-servers"
 			actions={
 				<>
 					{isAdmin && (
-						<WorkspaceTopBarButton
+						<SettingsAction
 							className="text-muted-foreground"
 							disabled={isSyncing}
 							onClick={() => {
 								void handleSyncCatalog();
 							}}
 						>
-							<RefreshCw
-								className={isSyncing ? "animate-spin" : undefined}
-							/>
+							<RefreshCw className={isSyncing ? "animate-spin" : undefined} />
 							Sync catalog
-						</WorkspaceTopBarButton>
+						</SettingsAction>
 					)}
-					<WorkspaceTopBarButton
+					<SettingsAction
 						// Until /auth/me resolves the role check can't run — a click
 						// would silently no-op, so keep the button disabled.
 						disabled={!user}
@@ -97,9 +95,9 @@ export default function MCPServersPage() {
 							handleAddServer();
 						}}
 					>
-						<Plus className="size-3.5" />
+						<Plus />
 						Add MCP server
-					</WorkspaceTopBarButton>
+					</SettingsAction>
 				</>
 			}
 		>
@@ -109,17 +107,11 @@ export default function MCPServersPage() {
 				title="Insufficient privileges"
 				message="You need admin permissions to add MCP servers."
 			/>
-			{syncStatus && (
-				<p
-					className={`-mt-6 mb-6 text-[13px] font-medium ${
-						syncStatus.kind === "error"
-							? "text-destructive"
-							: "text-subtle dark:text-panel-body"
-					}`}
-				>
-					{syncStatus.text}
-				</p>
-			)}
+			<SettingsIntro>
+				Servers any agent in the workspace can use. On OAuth servers, each
+				member signs in with their own account.
+			</SettingsIntro>
+			<SettingsStatus status={syncStatus} />
 			<MCPServerList
 				search={search}
 				onSearchChange={setSearch}
@@ -134,6 +126,6 @@ export default function MCPServersPage() {
 						: undefined
 				}
 			/>
-		</WorkspacePage>
+		</WorkspaceSettingsPage>
 	);
 }

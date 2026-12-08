@@ -1,14 +1,28 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Star } from "lucide-react";
+import { Cpu, RefreshCw, Star } from "lucide-react";
 import { ModelSelectorLogo } from "@/components/ai-elements/model-selector";
-import { HeaderButton } from "@/components/layout/subpage-header";
+import { ListEmptyState } from "@/components/layout/list-toolbar";
+import {
+	ListRow,
+	ListRowActions,
+	ListRowLead,
+	ListRows,
+} from "@/components/layout/list-rows";
 import { Switch } from "@/components/ui/switch";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import * as modelsApi from "@/lib/api/resources/models";
 import { isApiError } from "@/lib/api/errors";
 import { useModelsStore } from "@/stores/models-store";
 import type { ManagedModel, WhitelistSyncResult } from "@/types/models";
+import {
+	RoundFigure,
+	SettingsAction,
+	SettingsGroupHeading,
+	SettingsIntro,
+	SettingsStatus,
+} from "@/components/layout/settings-ui";
 
 const PROVIDER_LABELS = new Map<string, string>([
 	["openai", "OpenAI"],
@@ -38,27 +52,18 @@ function syncSummary(result: WhitelistSyncResult): string {
 	return `Catalog synced — ${changes || "no changes"} (${result.modelCount} models).`;
 }
 
-/** Mono-caps chip on a model row (DEFAULT / capabilities / deprecation). */
-function ModelBadge({
-	tone,
-	children,
-}: {
-	tone: "accent" | "neutral" | "destructive";
-	children: React.ReactNode;
-}) {
-	const toneClass =
-		tone === "accent"
-			? "bg-petrol-tint text-petrol dark:bg-white/10 dark:text-panel-terminal"
-			: tone === "destructive"
-				? "bg-[#FBEFED] text-[#B04A3A] dark:bg-[#B04A3A]/10"
-				: "bg-hover text-subtle dark:bg-white/10 dark:text-panel-body";
-	return (
-		<span
-			className={`shrink-0 rounded-full px-[7px] py-[2px] text-xs font-medium ${toneClass}`}
-		>
-			{children}
-		</span>
-	);
+// The model, then the star and the switch.
+const MODEL_GRID = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6";
+
+/** What the model can do, in words under its id. */
+function capabilities(model: ManagedModel): string {
+	return [
+		model.modelId,
+		model.multimodal && "Multimodal",
+		model.supportsStructuredOutput && "Structured output",
+	]
+		.filter(Boolean)
+		.join(" · ");
 }
 
 interface WorkspaceModelsProps {
@@ -269,172 +274,108 @@ export default function WorkspaceModels({
 		await refreshModels().catch(() => {});
 	};
 
-	return (
-		<div>
-			<div className="mb-1.5 flex items-baseline gap-2.5">
-				<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
-					Workspace models
-				</span>
-				<span className="tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-					admin
-				</span>
-				<span className="flex-1" />
-				<HeaderButton
-					accent
-					className="gap-1.5 px-3.5 py-[7px] text-[12.5px]"
-					disabled={isSyncing}
-					onClick={() => {
-						void handleSync();
+	const body = () => {
+		if (isLoading) return null;
+		if (loadFailed) {
+			return (
+				<ListEmptyState
+					icon={<Cpu className="size-[22px] text-[#4CA882]" />}
+					title="Could not load the models"
+					subtitle="The workspace models didn't load. Try again in a moment."
+					action={{
+						label: "Retry",
+						icon: <RefreshCw className="size-[15px] text-[#4CA882]" />,
+						onClick: () => {
+							void loadManaged();
+						},
 					}}
-				>
-					<RefreshCw
-						className={isSyncing ? "size-[13px] animate-spin" : "size-[13px]"}
-					/>
-					Sync catalog
-				</HeaderButton>
-			</div>
-			<p className="mb-3.5 max-w-[640px] text-[13px] leading-[1.55] text-subtle text-pretty dark:text-panel-body">
-				Choose which models members can use in chats and triggers. New catalog
-				models start disabled. Star a model to make it the workspace default —
-				it preselects pickers and is used by Slack; without one, the first
-				available model is used.
-			</p>
-			{status && (
-				<p
-					className={`mb-3 text-[13px] font-medium ${
-						status.kind === "error"
-							? "text-destructive"
-							: "text-subtle dark:text-panel-body"
-					}`}
-				>
-					{status.text}
-				</p>
-			)}
-
-			<div className="overflow-hidden rounded-[18px] bg-card shadow-card dark:border-white/10">
-				{isLoading ? (
-					<div className="px-4 py-12 text-center text-[14px] font-medium text-faint dark:text-muted-foreground">
-						Loading…
-					</div>
-				) : loadFailed ? (
-					<div className="px-4 py-12 text-center">
-						<p className="mb-3 text-[14px] font-medium text-faint dark:text-muted-foreground">
-							Could not load the workspace models.
-						</p>
-						<HeaderButton
-							className="mx-auto"
-							onClick={() => {
-								void loadManaged();
-							}}
-						>
-							Retry
-						</HeaderButton>
-					</div>
-				) : providerGroups.length === 0 ? (
-					<div className="px-4 py-12 text-center text-[14px] font-medium text-faint dark:text-muted-foreground">
-						No providers configured. Set provider API keys in the backend
-						environment to offer models.
-					</div>
-				) : (
-					providerGroups.map(([provider, providerModels]) => (
-						<div key={provider}>
-							<div className="flex items-center border-b border-hairline bg-sidebar px-4 py-[9px] dark:border-white/5 dark:bg-white/[0.03]">
-								<span className="text-[12.5px] font-medium text-subtle dark:text-panel-dim">
-									{providerLabel(provider)}
-								</span>
-								<span className="ml-auto tabular-nums text-[11.5px] text-meta dark:text-panel-dim">
-									{providerModels.filter((m) => m.isEnabled).length}/
-									{providerModels.length} enabled
-								</span>
-							</div>
-							{providerModels.map((model) => {
-								const key = `${model.provider}/${model.modelId}`;
-								return (
-									<div
-										key={key}
-										className="flex items-center gap-3 border-b border-hairline px-4 py-3 transition-colors last:border-b-0 hover:bg-sidebar dark:border-white/5 dark:hover:bg-white/5"
-									>
-										<ModelSelectorLogo
-											provider={model.chefSlug}
-											className={
-												model.isEnabled
-													? "size-4 shrink-0"
-													: "size-4 shrink-0 opacity-45"
-											}
-										/>
-										<div className="min-w-0 flex-1">
-											<div className="flex flex-wrap items-center gap-2">
-												<span
-													className={`text-[13.5px] font-semibold ${
-														model.isEnabled
-															? "text-foreground"
-															: "text-meta dark:text-panel-dim"
-													}`}
-												>
-													{model.displayName}
+				/>
+			);
+		}
+		if (providerGroups.length === 0) {
+			return (
+				<ListEmptyState
+					icon={<Cpu className="size-[22px] text-[#4CA882]" />}
+					title="No providers configured"
+					subtitle="Set provider API keys in the backend environment to offer models."
+				/>
+			);
+		}
+		return providerGroups.map(([provider, providerModels], i) => (
+			<div key={provider}>
+				<SettingsGroupHeading
+					first={i === 0}
+					title={providerLabel(provider)}
+					count={`${providerModels.filter((m) => m.isEnabled).length} of ${providerModels.length} enabled`}
+				/>
+				<ListRows>
+					{providerModels.map((model) => {
+						const key = `${model.provider}/${model.modelId}`;
+						return (
+							<li key={key}>
+								<ListRow grid={MODEL_GRID} label={model.displayName}>
+									<ListRowLead
+										muted={!model.isEnabled}
+										figure={
+											<RoundFigure muted={!model.isEnabled}>
+												<ModelSelectorLogo
+													provider={model.chefSlug}
+													className="size-[18px]"
+												/>
+											</RoundFigure>
+										}
+										title={model.displayName}
+										meta={
+											model.deprecated ? (
+												<span className="text-destructive">No longer supported</span>
+											) : model.isDefault ? (
+												<span className="font-medium text-petrol dark:text-panel-terminal">
+													Default
 												</span>
-												{model.isDefault && (
-													<ModelBadge tone="accent">DEFAULT</ModelBadge>
-												)}
-												{model.deprecated && (
-													<ModelBadge tone="destructive">
-														No longer supported
-													</ModelBadge>
-												)}
-												{model.multimodal && (
-													<ModelBadge tone="neutral">MULTIMODAL</ModelBadge>
-												)}
-												{model.supportsStructuredOutput && (
-													<ModelBadge tone="neutral">
-														Structured output
-													</ModelBadge>
-												)}
-											</div>
-											<span
-												className={`mt-0.5 block truncate tabular-nums text-[11.5px] ${
-													model.isEnabled
-														? "text-meta dark:text-panel-dim"
-														: "text-faint dark:text-panel-dim/70"
-												}`}
-											>
-												{model.modelId}
-											</span>
-										</div>
-										<button
-											type="button"
-											aria-label={
-												model.isDefault
-													? `Unset ${model.displayName} as the workspace default`
-													: `Set ${model.displayName} as the workspace default`
-											}
-											title={
-												model.isDefault
+											) : undefined
+										}
+										subtitle={capabilities(model)}
+									/>
+									<ListRowActions>
+										<Tooltip>
+											<TooltipTrigger asChild>
+												<button
+													type="button"
+													aria-label={
+														model.isDefault
+															? `Unset ${model.displayName} as the workspace default`
+															: `Set ${model.displayName} as the workspace default`
+													}
+													// Only an enabled, supported model can be the default;
+													// default changes are serialized (they rewrite every
+													// row's flag), so all stars lock while one is in flight.
+													disabled={
+														pendingKeys.has(key) ||
+														isSyncing ||
+														isDefaultUpdating ||
+														!model.isEnabled ||
+														model.deprecated
+													}
+													onClick={() => {
+														void handleSetDefault(model);
+													}}
+													className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-white/5"
+												>
+													<Star
+														className={
+															model.isDefault
+																? "size-4 fill-current text-petrol dark:text-panel-terminal"
+																: "size-4"
+														}
+													/>
+												</button>
+											</TooltipTrigger>
+											<TooltipContent side="top" sideOffset={6}>
+												{model.isDefault
 													? "Unset as default (back to automatic)"
-													: "Set as workspace default"
-											}
-											// Only an enabled, supported model can be the default;
-											// default changes are serialized (they rewrite every
-											// row's flag), so all stars lock while one is in flight.
-											disabled={
-												pendingKeys.has(key) ||
-												isSyncing ||
-												isDefaultUpdating ||
-												!model.isEnabled ||
-												model.deprecated
-											}
-											onClick={() => {
-												void handleSetDefault(model);
-											}}
-											className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors hover:bg-hover disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent dark:hover:bg-white/10"
-										>
-											<Star
-												className={
-													model.isDefault
-														? "size-[15px] fill-current text-ink dark:text-white"
-														: "size-[15px] text-faint"
-												}
-											/>
-										</button>
+													: "Set as workspace default"}
+											</TooltipContent>
+										</Tooltip>
 										<Switch
 											checked={model.isEnabled}
 											aria-label={`Enable ${model.displayName} (${model.modelId})`}
@@ -449,15 +390,39 @@ export default function WorkspaceModels({
 											onCheckedChange={(checked) => {
 												void handleToggle(model, checked);
 											}}
-											className="cursor-pointer data-[state=checked]:bg-petrol"
+											className="ml-2 cursor-pointer data-[state=checked]:bg-petrol"
 										/>
-									</div>
-								);
-							})}
-						</div>
-					))
-				)}
+									</ListRowActions>
+								</ListRow>
+							</li>
+						);
+					})}
+				</ListRows>
 			</div>
+		));
+	};
+
+	return (
+		<div>
+			<SettingsIntro
+				action={
+					<SettingsAction
+						disabled={isSyncing}
+						onClick={() => {
+							void handleSync();
+						}}
+					>
+						<RefreshCw className={isSyncing ? "animate-spin" : undefined} />
+						{isSyncing ? "Syncing…" : "Sync catalog"}
+					</SettingsAction>
+				}
+			>
+				Choose which models members can use in chats and triggers; new catalog
+				models start off. Star one to make it the workspace default: it is
+				preselected in pickers and used by Slack.
+			</SettingsIntro>
+			<SettingsStatus status={status} />
+			{body()}
 		</div>
 	);
 }
