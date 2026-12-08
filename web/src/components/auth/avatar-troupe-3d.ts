@@ -37,7 +37,7 @@ const FACE_UP = -TILT;
  * one before it is the head it lands on first.
  */
 const SPOTS = [
-	{ x: -1.85, z: -1.9, k: 0.8, rest: 0.16 },
+	{ x: -2.6, z: 0.6, k: 1.0, rest: 0.12 },
 	{ x: -0.9, z: 2.6, k: 1.2, rest: -0.08 },
 	{ x: 0.8, z: -0.9, k: 0.9, rest: -0.05 },
 	{ x: 2.45, z: 0.9, k: 1.05, rest: -0.16 },
