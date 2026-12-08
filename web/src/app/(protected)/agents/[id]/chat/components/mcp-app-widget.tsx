@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo } from "react";
-import { AppRenderer } from "@mcp-ui/client";
+import { McpAppFrame } from "./mcp-app-frame";
 import * as mcpAppsApi from "@/lib/api/resources/mcp-apps";
 import { cn } from "@/lib/utils";
 import {
@@ -32,6 +32,7 @@ type McpAppWidgetProps = {
 	structuredContent?: Record<string, unknown>;
 	errorText?: string;
 	toolName: string;
+	sourceCallId?: string;
 	appToolInfo: McpAppToolInfo;
 	className?: string;
 	/** Told to the app through `hostContext.displayMode`; `fullscreen` fills its container. */
@@ -111,7 +112,6 @@ const toCallToolResult = (
 // Stable (module-level) references so AppRenderer doesn't re-sync the iframe on
 // every render. Advertise the capabilities the host actually proxies: tool calls
 // (onCallTool), resource reads (onReadResource) and link opening (onOpenLink).
-const HOST_INFO = { name: "auxilia", version: "1.0.0" };
 const HOST_CAPABILITIES = {
 	serverTools: {},
 	serverResources: {},
@@ -124,6 +124,7 @@ export const McpAppWidget = ({
 	structuredContent,
 	errorText,
 	toolName,
+	sourceCallId,
 	appToolInfo,
 	className,
 	displayMode = "inline",
@@ -226,7 +227,7 @@ export const McpAppWidget = ({
 		return {};
 	}, []);
 
-	// AppRenderer registers no `ui/request-display-mode` handler, so it lands here.
+	// Display mode is handled by the widget rather than the bridge.
 	const onFallbackRequest = useCallback(
 		async (request: JSONRPCRequest) => {
 			const mode = (request.params as { mode?: McpUiDisplayMode } | undefined)?.mode;
@@ -262,17 +263,12 @@ export const McpAppWidget = ({
 				className,
 			)}
 		>
-			{/* Dev-only gotcha: React StrictMode (Next dev default) double-mounts,
-			    and @mcp-ui/client 7.1.1 can't survive it — AppRenderer tears down its
-			    host↔app transport mid-connect, surfacing protocol.ts "Not connected"
-			    and leaving the app stuck on Metabase's "press Run" state. Renders fine
-			    in production builds; tracked upstream. */}
-			<AppRenderer
+			<McpAppFrame
 				toolName={toolName}
-				toolResourceUri={appToolInfo.resourceUri}
+				sourceCallId={sourceCallId}
+				resourceUri={appToolInfo.resourceUri}
 				sandbox={sandboxConfig}
 				hostContext={hostContext}
-				hostInfo={HOST_INFO}
 				hostCapabilities={HOST_CAPABILITIES}
 				toolInput={effectiveToolInput}
 				toolResult={toolResult}

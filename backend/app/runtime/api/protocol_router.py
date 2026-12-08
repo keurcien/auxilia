@@ -11,13 +11,18 @@ Authorization: the read endpoints (`/state`, `/history`, `/messages/{id}`,
 admin's read-only view hydrates. `/commands` stays owner-only.
 """
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user  # noqa: F401 — via authorize_thread
 from app.database import get_db
+from app.exceptions import DomainValidationError
 from app.mcp.client.responses import oauth_required_response
+from app.redis_client import get_redis
 from app.runtime.api.costs import (
     ConversationCost,
     CostService,
@@ -36,6 +41,7 @@ from app.runtime.api.runs_router import (
     get_protocol_service,
     get_run_service,
 )
+from app.runtime.app_tools import MAX_PAYLOAD, AppToolCalls, AppToolResult
 from app.runtime.runs.service import RunService
 from app.threads.dependencies import authorize_thread_read
 from app.threads.models import ThreadDB
@@ -151,3 +157,32 @@ async def get_message(
     `TOOL_PREVIEW_CHARS`; the client fetches the rest from here on demand.
     Served raw, like `/state`."""
     return await service.message(thread_id, message_id)
+
+
+class AppToolReply(BaseModel):
+    claim_id: UUID
+    response: AppToolResult | None = None
+
+
+@router.get("/mcp-app-tool-calls/{session_id}")
+async def pending_app_tools(
+    thread_id: str, session_id: UUID, thread: ThreadResponse = Depends(authorize_thread)
+) -> list[dict]:
+    calls = AppToolCalls(get_redis(), thread_id, str(thread.user_id), session_id)
+    return await calls.pending()
+
+
+@router.post("/mcp-app-tool-calls/{session_id}/{request_id}")
+async def handle_app_tool(
+    thread_id: str,
+    session_id: UUID,
+    request_id: UUID,
+    reply: AppToolReply,
+    thread: ThreadResponse = Depends(authorize_thread),
+) -> dict[str, bool]:
+    calls = AppToolCalls(get_redis(), thread_id, str(thread.user_id), session_id)
+    if reply.response is None:
+        return {"accepted": await calls.claim(request_id, reply.claim_id)}
+    if len(reply.response.model_dump_json()) > MAX_PAYLOAD:
+        raise DomainValidationError("The app tool result is too large.")
+    return {"accepted": await calls.settle(request_id, reply.claim_id, reply.response)}

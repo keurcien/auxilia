@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.21](https://github.com/keurcien/auxilia/compare/web-v0.10.20...web-v0.10.21) (2026-12-07)
+
+
+### Features
+
+* **mcp:** support tools provided by open MCP apps ([#483](https://github.com/keurcien/auxilia/issues/483)) ([4c6b314](https://github.com/keurcien/auxilia/commit/4c6b3148dfdeaa6c9d9ae787fb15719473bb5b2f))
+
 ## [0.10.20](https://github.com/keurcien/auxilia/compare/web-v0.10.19...web-v0.10.20) (2026-11-23)
 
 

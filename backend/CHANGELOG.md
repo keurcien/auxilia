@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.32](https://github.com/keurcien/auxilia/compare/backend-v0.9.31...backend-v0.9.32) (2026-12-07)
+
+
+### Features
+
+* **mcp:** support tools provided by open MCP apps ([#483](https://github.com/keurcien/auxilia/issues/483)) ([4c6b314](https://github.com/keurcien/auxilia/commit/4c6b3148dfdeaa6c9d9ae787fb15719473bb5b2f))
+
 ## [0.9.31](https://github.com/keurcien/auxilia/compare/backend-v0.9.30...backend-v0.9.31) (2026-11-23)
 
 
