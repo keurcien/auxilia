@@ -64,7 +64,7 @@ const CONTROL_CLASS =
 	"inline-flex h-8 min-w-0 cursor-pointer items-center gap-[7px] rounded-full px-2 text-[13.5px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 data-[state=open]:bg-hover data-[state=open]:text-foreground dark:hover:bg-white/5 dark:data-[state=open]:bg-white/5";
 
 const SECTION_ACTION_CLASS =
-	"inline-flex cursor-pointer items-center gap-1.5 rounded-md text-[14px] font-medium text-ink underline-offset-[5px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+	"inline-flex cursor-pointer items-center gap-1.5 rounded-md text-[14px] font-medium text-foreground underline-offset-[5px] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
 // Role stays on small screens too: it's what the page is for.
 const USER_GRID =

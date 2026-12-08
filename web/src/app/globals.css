@@ -111,6 +111,10 @@
 	/* Provisional dark glass: the design is light-only. Alpha neutrals flip
 	   to white so tracks, hairlines and hovers stay visible on the dark
 	   backdrop. */
+	/* Secondary and quiet text: the light theme's greys vanish on the dark
+	   backdrop, so they lift towards white. */
+	--pm-subtle: #b4bfc2;
+	--pm-meta: #8f9a9e;
 	--pm-petrol-chip: rgba(255, 255, 255, 0.09);
 	--pm-petrol-tint: rgba(255, 255, 255, 0.08);
 	--pm-sidebar: rgba(255, 255, 255, 0.03);
