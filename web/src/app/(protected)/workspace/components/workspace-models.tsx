@@ -390,7 +390,7 @@ export default function WorkspaceModels({
 											onCheckedChange={(checked) => {
 												void handleToggle(model, checked);
 											}}
-											className="ml-2 cursor-pointer data-[state=checked]:bg-petrol"
+											className="ml-2"
 										/>
 									</ListRowActions>
 								</ListRow>

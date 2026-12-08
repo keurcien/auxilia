@@ -210,7 +210,6 @@ function SwitchRow({
 			<Switch
 				checked={checked}
 				onCheckedChange={onCheckedChange}
-				className="cursor-pointer data-[state=checked]:bg-petrol"
 			/>
 		</div>
 	);

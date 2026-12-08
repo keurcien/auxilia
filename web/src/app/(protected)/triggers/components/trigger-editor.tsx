@@ -349,14 +349,11 @@ export default function TriggerEditor({
 								checked={trigger.isActive}
 								onCheckedChange={handleToggleActive}
 								aria-label={trigger.isActive ? "Pause the trigger" : "Resume the trigger"}
-								className="cursor-pointer data-[state=checked]:bg-success"
 							/>
 							<span
 								className={cn(
-									"text-[13px] font-semibold",
-									trigger.isActive
-										? "text-success dark:text-emerald-400"
-										: "text-muted-foreground",
+									"text-[13px] font-medium",
+									trigger.isActive ? "text-foreground" : "text-muted-foreground",
 								)}
 							>
 								{trigger.isActive ? "Active" : "Paused"}
