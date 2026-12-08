@@ -11,7 +11,7 @@ export function formatExactCost(amount: string): string {
 	return `${Number(amount).toLocaleString("en-US", { maximumFractionDigits: 10 })}$`;
 }
 
-/** The thread's cost so far, then tokens and cost per kind. */
+/** The thread's tokens and cost per kind; the Total row is its cost so far. */
 export function CostBreakdown({ cost }: { cost: ThreadCost }) {
 	const rows = [
 		["Input", cost.usageDetails.input, cost.costDetails.input],
@@ -21,10 +21,7 @@ export function CostBreakdown({ cost }: { cost: ThreadCost }) {
 	] as const;
 	return (
 		<div className="text-[12px]">
-			<p className="mb-2 flex items-baseline justify-between gap-4 text-[13px]">
-				<span className="font-semibold text-foreground">This conversation</span>
-				<span className="tabular-nums font-semibold">{formatPillCost(cost.knownCost)}</span>
-			</p>
+			<p className="mb-2 text-[13px] font-semibold text-foreground">This conversation</p>
 			<table className="w-full tabular-nums">
 				<thead>
 					<tr className="text-meta">
