@@ -16,15 +16,10 @@ const SECTIONS: {
 	icon: LucideIcon;
 	adminOnly: boolean;
 }[] = [
-	{ key: "models", title: "Models", href: "/workspace/models", icon: Sparkles, adminOnly: true },
 	{ key: "mcp-servers", title: "MCP servers", href: "/mcp-servers", icon: Server, adminOnly: false },
+	{ key: "models", title: "Models", href: "/workspace/models", icon: Sparkles, adminOnly: true },
 	{ key: "sandboxes", title: "Sandboxes", href: "/workspace/sandboxes", icon: Box, adminOnly: true },
 ];
-
-/** Where "Workspace settings" lands: the first section the user can open. */
-export function workspaceSettingsHref(isAdmin: boolean): string {
-	return isAdmin ? "/workspace/models" : "/mcp-servers";
-}
 
 /**
  * Workspace settings: what the whole workspace shares (models, MCP servers,
