@@ -34,6 +34,10 @@ const googleSansFlex = Google_Sans_Flex({
 	subsets: ["latin"],
 	weight: "variable",
 	preload: false,
+	// Next ships no size-adjust metrics for this font, so it cannot generate
+	// the metric-matched fallback and warns on every compile. `font-chat`
+	// already falls back to Figtree.
+	adjustFontFallback: false,
 });
 
 export const metadata: Metadata = {
