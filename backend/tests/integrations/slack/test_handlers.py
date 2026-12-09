@@ -131,16 +131,27 @@ async def test_native_card_is_read_and_settled_like_any_other_card():
         client, "C1", "1.1", card_blocks(message), "reject"
     )
     (settled,) = client.updated["blocks"]
-    # The decision is an icon closing the summary, not a line of its own.
-    assert settled["type"] == "card" and "actions" not in settled
-    assert settled["subtitle"]["text"] == "Counting orders  :no_entry_sign:"
-    assert "Denied" not in str(settled)
+    # Deny / Approve gave way to one inert button reading the decision; the
+    # rest of the card is as it was.
+    assert settled["type"] == "card"
+    assert settled["subtitle"]["text"] == "Counting orders"
+    (button,) = settled["actions"]
+    assert button["text"]["text"] == "Denied" and "style" not in button
+    assert button["action_id"] == "tool_decided"
     decided = {"blocks": [settled], "ts": "1.1"}
     assert handlers_mod._addressed_cards([decided], IID) == (
         {"call_1": "reject"},
         False,
     )
-    assert _extract_decision(decided) == "reject"
+    # No longer pending, and a click on the inert button is not an answer.
+    assert not handlers_mod._is_pending(decided)
+    assert handlers_mod._card_interrupt_id(card_blocks(decided)) is None
+
+    await handlers_mod._update_approval_message(
+        client, "C1", "1.1", card_blocks(message), "approve"
+    )
+    (approved,) = client.updated["blocks"][0]["actions"]
+    assert approved["text"]["text"] == "Approved" and approved["style"] == "primary"
 
 
 async def test_approval_decision_round_trips_through_context_block():

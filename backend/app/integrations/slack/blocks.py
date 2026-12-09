@@ -287,42 +287,58 @@ def with_server_emoji(title: str, server: str) -> str:
     return f":{server_emoji_name(server)}: {title}"
 
 
+# The one button of an answered card. It does nothing: Block Kit has no
+# disabled button, and a card shows a decision nowhere else.
+DECIDED_ACTION_ID = "tool_decided"
+_PENDING_ACTION_IDS = ("tool_approve", "tool_reject")
+
+
 def settle_native_card(card: dict, marker: str, decision: str) -> dict:
-    """A native card once it is answered: no buttons, the decision's icon
-    at the end of the summary, and the decision at the end of its
-    ``block_id``. (A card has no place to the right of its text: its
-    buttons, the only thing it right-aligns, sit under it.)"""
-    emoji = marker.partition(" ")[0]
-    settled = {k: v for k, v in card.items() if k != "actions"}
-    settled["block_id"] = f"{card['block_id']}:{decision}"
-    subtitle = card.get("subtitle") or {}
-    settled["subtitle"] = {
-        "type": "mrkdwn",
-        "text": f"{subtitle.get('text', '')}  {emoji}".strip(),
-        "verbatim": False,
+    """A native card once it is answered: Deny / Approve give way to one
+    inert button that reads the decision ("Approved", "Denied"), and the
+    decision closes its ``block_id``. The rest of the card stays as it was.
+
+    A button, because a card right-aligns nothing else and has no line of
+    its own for a status; clicking it is acknowledged and ignored."""
+    label = marker.partition(" ")[2] or marker
+    button: dict = {
+        "type": "button",
+        "text": {"type": "plain_text", "text": label[:75], "emoji": False},
+        "action_id": DECIDED_ACTION_ID,
+        "value": decision,
     }
-    return settled
+    if decision == "approve":
+        button["style"] = "primary"
+    return {
+        **card,
+        "block_id": f"{card['block_id']}:{decision}",
+        "actions": [button],
+    }
 
 
 def _as_plain_blocks(block: dict) -> dict:
     """A native approval card as the block the approval logic reads: an
-    `actions` block while it has buttons, a `context` marker once decided —
-    both carrying the card's ``block_id``. Anything else is returned as is."""
+    `actions` block while it has Approve / Deny, a `context` marker once
+    decided — both carrying the card's ``block_id``. Anything else is
+    returned as is."""
     block_id = block.get("block_id")
     if block.get("type") != "card" or not str(block_id or "").startswith("hitl:"):
         return block
-    if block.get("actions"):
+    actions = block.get("actions") or []
+    if any(el.get("action_id") in _PENDING_ACTION_IDS for el in actions):
         return {
             "type": "actions",
             "block_id": block_id,
-            "elements": block["actions"],
+            "elements": actions,
             NATIVE_CARD_KEY: block,
         }
     return {
         "type": "context",
         "block_id": block_id,
-        # The decision's icon closes the summary (see `settle_native_card`).
-        "elements": [block.get("subtitle") or {}],
+        "elements": [
+            {"type": "mrkdwn", "text": (el.get("text") or {}).get("text", "")}
+            for el in actions
+        ],
     }
 
 
