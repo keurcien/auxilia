@@ -590,7 +590,6 @@ export default function UsersPage() {
 			{/* Teams */}
 			<ListSection
 				title="Teams"
-				count={teams.length}
 				action={
 					<button type="button" onClick={openCreateTeam} className={SECTION_ACTION_CLASS}>
 						<Plus className="size-4" />
@@ -712,14 +711,14 @@ export default function UsersPage() {
 	);
 }
 
-/** A section under the users: a title, its count, an optional quiet action. */
+/** A section under the users: a title, an optional count, an optional quiet action. */
 function ListSection({
 	title,
 	count,
 	action,
 }: {
 	title: string;
-	count: number;
+	count?: number;
 	action?: React.ReactNode;
 }) {
 	return (
@@ -727,7 +726,9 @@ function ListSection({
 			<h2 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
 				{title}
 			</h2>
-			<span className="tabular-nums text-[13px] text-muted-foreground">{count}</span>
+			{count !== undefined && (
+				<span className="tabular-nums text-[13px] text-muted-foreground">{count}</span>
+			)}
 			{action && <span className="ml-auto">{action}</span>}
 		</div>
 	);
