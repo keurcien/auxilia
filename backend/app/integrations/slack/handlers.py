@@ -8,7 +8,7 @@
 import logging
 
 from aiohttp import ClientError
-from slack_sdk.errors import SlackClientError
+from slack_sdk.errors import SlackApiError, SlackClientError
 from slack_sdk.web.async_client import AsyncWebClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,7 +21,13 @@ from app.exceptions import (
     SandboxUnavailableError,
     StaleApprovalError,
 )
-from app.integrations.slack.blocks import build_connect_prompt_blocks
+from app.integrations.slack.blocks import (
+    NATIVE_CARD_KEY,
+    approval_card,
+    build_connect_prompt_blocks,
+    card_blocks,
+    settle_native_card,
+)
 from app.integrations.slack.commands.chat import (
     build_agent_picker_blocks,
     list_pickable_agents,
@@ -85,12 +91,16 @@ async def _enqueue_slack_run(
 # keyed by the checkpoint's interrupt id via each card's block_id)
 # ---------------------------------------------------------------------------
 
+APPROVE_ACTION_ID = "tool_approve"
+REJECT_ACTION_ID = "tool_reject"
+APPROVAL_ACTION_IDS = (APPROVE_ACTION_ID, REJECT_ACTION_ID)
+
 #: Marker text per decision — presentation only. The machine-readable copy of
 #: the decision lives in the marker's block_id; nothing reads these emoji back
 #: except the legacy scan over cards posted before the block-id protocol.
 _DECISION_MARKERS = {
     "approve": ":white_check_mark: Approved",
-    "reject": ":no_entry_sign: Rejected",
+    "reject": ":no_entry_sign: Denied",
     "stale": ":information_source: Already handled elsewhere",
 }
 
@@ -145,7 +155,7 @@ def _addressed_cards(
     decided: dict[str, str] = {}
     any_pending = False
     for msg in messages:
-        for block in msg.get("blocks", []):
+        for block in card_blocks(msg):
             block_type = block.get("type")
             if block_type == "actions":
                 parsed = _parse_hitl_block_id(block.get("block_id"), decided=False)
@@ -170,9 +180,9 @@ def _addressed_cards(
 
 def _is_pending(msg: dict) -> bool:
     """Check if a message still has approval action buttons."""
-    for block in msg.get("blocks", []):
+    for block in card_blocks(msg):
         if block.get("type") == "actions" and any(
-            el.get("action_id") in ("tool_approve", "tool_reject")
+            el.get("action_id") in APPROVAL_ACTION_IDS
             for el in block.get("elements", [])
         ):
             return True
@@ -185,7 +195,7 @@ def _extract_decision(msg: dict) -> str | None:
     The decision lives in the `context` block that `_update_approval_message`
     swaps in for the buttons; that block is the only one carrying the status emoji.
     """
-    for block in msg.get("blocks", []):
+    for block in card_blocks(msg):
         if block.get("type") != "context":
             continue
         text = " ".join(el.get("text", "") for el in block.get("elements", []))
@@ -304,6 +314,44 @@ def _collect_batch_command(
     return {"resume": {"decisions": [{"type": c} for c in commands]}}
 
 
+def _decided_message(
+    blocks: list[dict],
+    decision: str,
+) -> dict:
+    """What a card becomes once answered, as `chat.update` arguments: the
+    buttons give way to a status marker.
+
+    The marker's ``block_id`` (the actions block's id plus a ``:<decision>``
+    suffix) is what the batch-resume logic reads back; the emoji is
+    presentation. A legacy card has no id to carry over — its emoji stays
+    load-bearing for the legacy scan until those cards drain.
+    """
+    actions = next((b for b in blocks if b.get("type") == "actions"), None)
+    native = actions.get(NATIVE_CARD_KEY) if actions is not None else None
+    if native is not None:
+        # Slack's own card block: it keeps its shape, minus the buttons.
+        return {
+            "blocks": [
+                settle_native_card(native, _DECISION_MARKERS[decision], decision)
+            ],
+            "attachments": [],
+            "text": _DECISION_MARKERS[decision].split(" ", 1)[1],
+        }
+    marker: dict = {
+        "type": "context",
+        "elements": [{"type": "mrkdwn", "text": _DECISION_MARKERS[decision]}],
+    }
+    if actions is not None and isinstance(actions.get("block_id"), str):
+        marker["block_id"] = f"{actions['block_id']}:{decision}"
+    # The marker takes the buttons' place. A card that's already decided has
+    # no actions block to replace, so it's left untouched.
+    updated_blocks = [marker if b is actions else b for b in blocks]
+    # The card lives in an attachment (the bar down its left edge); an older
+    # card, posted as plain blocks, moves into one here. No `text`: beside
+    # an attachment Slack would print it above the card.
+    return {"blocks": [], "attachments": approval_card(updated_blocks)}
+
+
 async def _update_approval_message(
     client: AsyncWebClient,
     channel_id: str,
@@ -311,32 +359,11 @@ async def _update_approval_message(
     blocks: list[dict],
     decision: str,
 ) -> None:
-    """Record the decision: drop the buttons and append a status context block.
-
-    The card no longer carries a tool-name header (the streamed label above it
-    already shows it), so the decision marker lives in its own `context` block.
-    The marker's ``block_id`` (the actions block's id plus a ``:<decision>``
-    suffix) is what the batch-resume logic reads back; the emoji is
-    presentation. A legacy card has no id to carry over — its emoji stays
-    load-bearing for the legacy scan until those cards drain.
-    """
-    marker: dict = {
-        "type": "context",
-        "elements": [{"type": "mrkdwn", "text": _DECISION_MARKERS[decision]}],
-    }
-    actions = next((b for b in blocks if b.get("type") == "actions"), None)
-    if actions is not None and isinstance(actions.get("block_id"), str):
-        marker["block_id"] = f"{actions['block_id']}:{decision}"
-    # Replace the Approve/Reject buttons in place with the decision marker, so it
-    # sits where the buttons were (above the trailing divider). A card that's
-    # already decided has no actions block to replace, so it's left untouched.
-    updated_blocks = [marker if b.get("type") == "actions" else b for b in blocks]
-
+    """Record the decision on the card (see `_decided_message`)."""
     await client.chat_update(
         channel=channel_id,
         ts=message_ts,
-        blocks=updated_blocks,
-        text=_DECISION_MARKERS[decision].split(" ", 1)[1],
+        **_decided_message(blocks, decision),
     )
 
 
@@ -572,16 +599,16 @@ async def handle_interaction(payload: SlackInteractionPayload) -> None:
         return
 
     action = payload.actions[0]
-    if action.action_id not in ("tool_approve", "tool_reject"):
+    if action.action_id not in APPROVAL_ACTION_IDS:
         return
 
-    approved = action.action_id == "tool_approve"
+    approved = action.action_id == APPROVE_ACTION_ID
     channel_id, thread_ts, message_ts = _extract_interaction_context(payload)
     if not channel_id or not thread_ts:
         return
 
     client = AsyncWebClient(token=slack_settings.slack_bot_token)
-    original_blocks = payload.message.blocks if payload.message else []
+    original_blocks = card_blocks(payload.message) if payload.message else []
 
     # The checkpoint arbitrates: which interrupt is pending, and is the
     # clicked card part of it? A card for a resolved interrupt (approved from
@@ -600,6 +627,7 @@ async def handle_interaction(payload: SlackInteractionPayload) -> None:
             )
         return
 
+    assert state is not None  # `stale` covers the None case above
     interrupt, requests = state
     if card_interrupt_id is None and interrupt.id is not None:
         # A pre-block-id card clicked against an interrupt the checkpoint can
@@ -617,30 +645,75 @@ async def handle_interaction(payload: SlackInteractionPayload) -> None:
         )
         return
 
-    # Update the clicked message: buttons → status label
+    decision = "approve" if approved else "reject"
+    # Is this the click that completes the batch? Read the thread with this
+    # card as it would stand once marked — without marking it yet: a card
+    # about to leave the thread need not flash "Approved" first.
+    result = await client.conversations_replies(channel=channel_id, ts=thread_ts)
+    replies: list[dict] = result.get("messages", [])
+    thread_messages: list[dict] = [
+        {"ts": msg.get("ts"), **_decided_message(original_blocks, decision)}
+        if message_ts and msg.get("ts") == message_ts
+        else msg
+        for msg in replies
+    ]
+    command = _collect_batch_command(
+        thread_messages, interrupt, requests, allow_legacy=card_interrupt_id is None
+    )
+    # All decided — resume the agent via a new run.
+    resumed = command is not None and await _resume_agent(
+        client, payload, channel_id, thread_ts, command
+    )
+    if resumed and interrupt.id is not None:
+        # The answer that follows shows each call as a step: the cards go.
+        await _remove_answered_cards(
+            client, channel_id, thread_messages, interrupt.id, clicked_ts=message_ts
+        )
+        return
+    # Other cards of the batch are still waiting (or the resume did not
+    # start): the mark on this card is the record of its decision.
     if message_ts:
         await _update_approval_message(
-            client,
-            channel_id,
-            message_ts,
-            original_blocks,
-            "approve" if approved else "reject",
+            client, channel_id, message_ts, original_blocks, decision
         )
 
-    # Check whether the pending batch is fully decided
-    command = await _fetch_and_resolve_command(
-        client,
-        channel_id,
-        thread_ts,
-        interrupt,
-        requests,
-        allow_legacy=card_interrupt_id is None,
-    )
-    if command is None:
-        return
 
-    # All decided — resume the agent via a new run
-    await _resume_agent(client, payload, channel_id, thread_ts, command)
+async def _remove_answered_cards(
+    client: AsyncWebClient,
+    channel_id: str,
+    thread_messages: list[dict],
+    interrupt_id: str,
+    *,
+    clicked_ts: str | None,
+) -> None:
+    """Take the answered cards of a resumed batch out of the thread.
+
+    The answer that follows shows each call as a step of its own — done
+    when approved, failed with "Denied" when not — so a card above it says
+    the same thing twice. Only once the run is enqueued: until then the
+    cards *are* the record the decisions are read back from.
+    Best-effort: a card that cannot be deleted is merely redundant.
+    """
+    for msg in thread_messages:
+        ts = msg.get("ts")
+        answered = any(
+            (parsed := _parse_hitl_block_id(block.get("block_id"), decided=True))
+            and parsed[0] == interrupt_id
+            and parsed[2] in ("approve", "reject")
+            for block in card_blocks(msg)
+            if block.get("type") == "context"
+        )
+        if not ts or not answered:
+            continue
+        try:
+            await client.chat_delete(channel=channel_id, ts=ts)
+        except SlackApiError:
+            logger.info(
+                "Could not remove answered card %s%s",
+                ts,
+                " (the one clicked)" if ts == clicked_ts else "",
+                exc_info=True,
+            )
 
 
 def _extract_interaction_context(
@@ -659,47 +732,28 @@ def _extract_interaction_context(
     return channel_id, thread_ts, message_ts
 
 
-async def _fetch_and_resolve_command(
-    client: AsyncWebClient,
-    channel_id: str,
-    thread_ts: str,
-    interrupt: PendingInterrupt,
-    requests: list[dict],
-    *,
-    allow_legacy: bool,
-) -> dict | None:
-    """Fetch thread replies and build the resume command if the batch is complete."""
-    result = await client.conversations_replies(
-        channel=channel_id,
-        ts=thread_ts,
-    )
-    thread_messages = result.get("messages", [])
-    return _collect_batch_command(
-        thread_messages, interrupt, requests, allow_legacy=allow_legacy
-    )
-
-
 async def _resume_agent(
     client: AsyncWebClient,
     payload: SlackInteractionPayload,
     channel_id: str,
     thread_ts: str,
     command: dict,
-) -> None:
-    """Look up the thread and enqueue a HITL-resume run with *command*."""
+) -> bool:
+    """Look up the thread and enqueue a HITL-resume run with *command*.
+    True once the run is enqueued."""
     user = await resolve_user(payload.user.id)
     if not user:
-        return
+        return False
 
     async with AsyncSessionLocal() as db:
         thread = await db.get(ThreadDB, thread_ts)
         if not thread:
-            return
+            return False
         # Same gate as handle_message: an approval clicked after the user's
         # OAuth expired must prompt a reconnect, not enqueue a doomed run.
         if not await _is_agent_ready(str(thread.agent_id), str(user.id), db):
             await _post_connect_prompt(client, channel_id, thread_ts, thread.agent_id)
-            return
+            return False
 
     await client.assistant_threads_setStatus(
         channel_id=channel_id,
@@ -725,6 +779,7 @@ async def _resume_agent(
             thread_ts=thread_ts,
             text="This approval was already handled elsewhere.",
         )
+        return False
     except (ModelUnavailableError, SandboxUnavailableError) as exc:
         # The approval buttons stay in the thread and decisions are re-derived
         # from replies on every click, so re-approving after the model (or the
@@ -737,3 +792,5 @@ async def _resume_agent(
                 "approval button again to resume."
             ),
         )
+        return False
+    return True

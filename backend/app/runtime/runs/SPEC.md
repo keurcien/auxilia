@@ -244,12 +244,12 @@ to the channel.
 - Delivery is best-effort: a consumer crash is logged and never changes the run's
   terminal status.
 - The Slack consumer (`app/integrations/slack/consumer.py`) decodes the stored
-  protocol events (`SlackProtocolAdapter`: root-namespace AI text deltas and
-  `tool-started` labels), streams them through
+  protocol events (`SlackProtocolAdapter`: root-namespace AI text deltas, and
+  each tool call as a step of one collapsed plan block), streams them through
   `chat.startStream`/`appendStream`/`stopStream`, and once the log ends reads
   the terminal status off the durable record (the protocol terminal folds
   `cancelled` into `completed`; the record tells them apart) to post approval
-  blocks (interrupted) or the auxilia link (success).
+  cards (interrupted) or the auxilia link (success).
 
 ## Multitask strategy (per thread)
 

@@ -587,7 +587,7 @@ async def test_sandbox_agent_is_offered_the_full_harness_toolset(in_memory_runti
 
     await collect(agent, "hello")
 
-    names = {t.name for t in model.bound_tools}
+    names = model.bound_tool_names
     assert "add" in names
     assert not {"create_sandbox", "connect_sandbox"} & names
     assert {"write_todos", "ls", "read_file", "write_file", "execute"} <= names
@@ -748,7 +748,7 @@ async def test_plain_agent_is_offered_only_its_own_tools(in_memory_runtime):
 
     await collect(agent, "hello")
 
-    assert {t.name for t in model.bound_tools} == {"add"}
+    assert model.bound_tool_names == {"add"}
     system = system_text(model)
     assert system.startswith("You are a test agent")
     assert "write_todos" not in system
@@ -927,7 +927,7 @@ async def test_plain_agent_with_subagents_binds_task_and_keeps_caller_fragments(
 
     await graph.ainvoke({"messages": [{"role": "user", "content": "hi"}]})
 
-    assert "task" in {t.name for t in model.bound_tools}
+    assert "task" in model.bound_tool_names
     assert "Current date:" in system_text(model)
 
 

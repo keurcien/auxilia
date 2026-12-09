@@ -79,7 +79,7 @@ def build_agent_picker_blocks(
                     "action_id": SELECT_AGENT_ACTION_ID,
                     "placeholder": {
                         "type": "plain_text",
-                        "text": "Search agents by name or ID…",
+                        "text": "Search agent",
                     },
                     "min_query_length": 0,
                 }

@@ -28,6 +28,7 @@ If either value is missing, the Slack endpoints still mount but will reject all 
    - `assistant:write`
    - `channels:history`, `groups:history`, `im:history`, `mpim:history`
    - `chat:write`
+   - `emoji:read` (optional — shows an MCP server without a logo as the workspace emoji named after it on approval cards)
    - `users:read`
    - `users:read.email`
 4. Install the app to your workspace and copy the **Bot User OAuth Token** (`xoxb-...`) into `SLACK_BOT_TOKEN`
@@ -53,7 +54,7 @@ Under **Interactivity & Shortcuts**, enable interactivity and set the **Request 
 <BACKEND_URL>/integrations/slack/interactions
 ```
 
-This endpoint receives agent selections and **Approve / Reject** button clicks.
+This endpoint receives agent selections and **Approve / Deny** button clicks.
 
 Also set **Select Menus → Options Load URL** to the same URL:
 

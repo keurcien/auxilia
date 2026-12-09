@@ -27,10 +27,10 @@ Because the Slack thread is persistent, you can come back a day later, ask a fol
 
 ### Approving sensitive actions
 
-If the agent wants to run a tool that you've configured as **needs approval** — say, updating a HubSpot deal or creating a GitHub pull request — it won't just do it. Slack posts a message with **Approve** and **Reject** buttons:
+If the agent wants to run a tool that you've configured as **needs approval** — say, updating a HubSpot deal or creating a GitHub pull request — it won't just do it. Slack posts a card naming the tool and what the agent wants to do with it, with **Approve** and **Deny** buttons:
 
 - **Approve** → the agent runs the tool and continues
-- **Reject** → the agent is told no, and decides what to do next (often, explaining it needs a different approach)
+- **Deny** → the agent is told no, and decides what to do next (often, explaining it needs a different approach)
 
 This is the same approval flow as in the web UI, just surfaced where the team already lives.
 
