@@ -3,7 +3,7 @@ import pytest
 from app.integrations.slack.tool_names import split_tool_name
 
 
-SERVERS = ["github", "git", "BigQuery", "Google Drive"]
+SERVERS = ["github", "git", "git_hub", "BigQuery", "Google Drive"]
 
 
 @pytest.mark.parametrize(
@@ -13,8 +13,9 @@ SERVERS = ["github", "git", "BigQuery", "Google Drive"]
         # The server keeps its own name, not the sanitized prefix.
         ("BigQuery_execute_sql_readonly", ("BigQuery", "execute_sql_readonly")),
         ("Google_Drive_search", ("Google Drive", "search")),
-        # The longest matching server wins.
         ("git_log", ("git", "log")),
+        # The longest matching server wins: not `hub_search` on "git".
+        ("git_hub_search", ("git_hub", "search")),
         # Built-ins have underscores too, and no server.
         ("read_file", (None, "read_file")),
         ("write_todos", (None, "write_todos")),

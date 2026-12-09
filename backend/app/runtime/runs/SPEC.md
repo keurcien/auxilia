@@ -245,7 +245,9 @@ to the channel.
   terminal status.
 - The Slack consumer (`app/integrations/slack/consumer.py`) decodes the stored
   protocol events (`SlackProtocolAdapter`: root-namespace AI text deltas, and
-  each tool call as a step of one collapsed plan block), streams them through
+  each root tool call that runs as a step of one collapsed plan block — a
+  subagent is the one `task` step that runs it, and a call waiting on an
+  approval gets its step only once the resumed run executes it), streams them through
   `chat.startStream`/`appendStream`/`stopStream`, and once the log ends reads
   the terminal status off the durable record (the protocol terminal folds
   `cancelled` into `completed`; the record tells them apart) to post approval

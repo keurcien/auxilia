@@ -6,7 +6,10 @@ client reads it off the AI message's ``tool_calls`` and shows it on the step
 instead of raw arguments. The argument is stripped again before the tool
 runs, so tools (MCP or harness) never see it.
 
-Provider built-in tools (already dicts) are left untouched.
+Provider built-in tools (already dicts) are left untouched, and so is a tool
+that has a `summary` argument of its own (an issue tracker's "summary" is the
+issue's title): it is neither re-described nor stripped, and whatever the model
+puts there is what readers see.
 """
 
 from __future__ import annotations
@@ -60,7 +63,11 @@ class ToolSummaryMiddleware(AgentMiddleware):
     def _with_summary(
         self, tool: BaseTool | dict[str, Any]
     ) -> BaseTool | dict[str, Any]:
-        if not isinstance(tool, BaseTool) or tool.name in self.exclude:
+        if (
+            not isinstance(tool, BaseTool)
+            or tool.name in self.exclude
+            or self._owns_arg(tool)
+        ):
             return tool
         cached = self._cache.get(tool.name)
         if cached is not None and cached[0] is tool:
@@ -69,16 +76,20 @@ class ToolSummaryMiddleware(AgentMiddleware):
         spec = copy.deepcopy(convert_to_openai_tool(tool))
         params = spec["function"].setdefault("parameters", {"type": "object"})
         props = params.get("properties") or {}
-        props.pop(self.arg_name, None)
         params["properties"] = {
             self.arg_name: {"type": "string", "description": self.description},
             **props,
         }
-        required = [r for r in params.get("required", []) if r != self.arg_name]
-        params["required"] = [self.arg_name, *required]
+        params["required"] = [self.arg_name, *params.get("required", [])]
 
         self._cache[tool.name] = (tool, spec)
         return spec
+
+    def _owns_arg(self, tool: BaseTool | None) -> bool:
+        """Whether `tool` declares the argument itself. Read off the tool
+        rather than remembered from the model call: a run resumed after an
+        approval executes a tool this instance never advertised."""
+        return tool is not None and self.arg_name in tool.args
 
     def _patch(self, request: ModelRequest) -> ModelRequest:
         if not request.tools:
@@ -103,7 +114,11 @@ class ToolSummaryMiddleware(AgentMiddleware):
 
     def _strip(self, request: ToolCallRequest) -> ToolCallRequest:
         args = request.tool_call.get("args") or {}
-        if self.arg_name not in args or request.tool_call["name"] in self.exclude:
+        if (
+            self.arg_name not in args
+            or request.tool_call["name"] in self.exclude
+            or self._owns_arg(request.tool)
+        ):
             return request
         clean_args = {k: v for k, v in args.items() if k != self.arg_name}
         return request.override(tool_call={**request.tool_call, "args": clean_args})

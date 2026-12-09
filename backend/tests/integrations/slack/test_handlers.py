@@ -43,10 +43,13 @@ async def test_approval_card_is_a_title_the_summary_and_two_buttons():
         server_names=["BigQuery"],
     )
     assert [b["type"] for b in blocks] == ["section", "actions"]
-    assert blocks[0]["text"]["text"] == "*Approval needed*\nCounting &lt;all&gt; orders"
+    # The model's summary, then the tool it is about to call.
+    assert blocks[0]["text"]["text"] == (
+        "*Approval needed*\nCounting &lt;all&gt; orders\n`BigQuery › execute_sql`"
+    )
     assert [e["text"]["text"] for e in blocks[1]["elements"]] == ["Approve", "Deny"]
-    # Neither the tool's name nor its arguments.
-    assert "SELECT" not in str(blocks) and "BigQuery" not in str(blocks)
+    # Not its arguments.
+    assert "SELECT" not in str(blocks)
     # A pending card carries no decision.
     assert _extract_decision({"blocks": blocks}) is None
     # Posted as an attachment (the bar down its left edge), and read back
@@ -261,7 +264,7 @@ async def test_is_agent_ready_fails_open_on_infra_errors(monkeypatch):
     assert await handlers_mod._is_agent_ready(str(uuid4()), "u1", None) is True
 
 
-def _resume_fixture(monkeypatch, *, ready: bool):
+def _resume_fixture(monkeypatch, *, ready: bool, created: bool = True):
     thread = SimpleNamespace(agent_id="a1")
 
     class _Session:
@@ -288,6 +291,7 @@ def _resume_fixture(monkeypatch, *, ready: bool):
 
     async def _enqueue(**kwargs):
         enqueued.append(kwargs)
+        return created
 
     async def _noop_status(**kwargs):
         return None
@@ -325,12 +329,27 @@ async def test_resume_agent_enqueues_resume_when_ready(monkeypatch):
             "decisions": [{"tool_call_id": "call_1", "type": "approve"}],
         }
     }
-    await handlers_mod._resume_agent(client, payload, "C1", "111.1", command)
+    resumed = await handlers_mod._resume_agent(client, payload, "C1", "111.1", command)
 
+    assert resumed is True
     assert prompts == []
     assert len(enqueued) == 1
     assert enqueued[0]["command"] == command
     assert enqueued[0]["team_id"] == "T1"
+
+
+async def test_resume_agent_is_not_resumed_when_the_enqueue_was_skipped(monkeypatch):
+    """Another run holds the thread: nothing was enqueued, so the caller must
+    keep the cards rather than delete the only way to answer."""
+    client, _prompts, enqueued = _resume_fixture(monkeypatch, ready=True, created=False)
+    payload = SimpleNamespace(user=SimpleNamespace(id="U1"), team=None)
+
+    resumed = await handlers_mod._resume_agent(
+        client, payload, "C1", "111.1", {"resume": {"decisions": []}}
+    )
+
+    assert len(enqueued) == 1
+    assert resumed is False
 
 
 async def test_enqueue_swallows_active_run_conflict(monkeypatch):

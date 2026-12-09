@@ -8,7 +8,7 @@
 import logging
 
 from aiohttp import ClientError
-from slack_sdk.errors import SlackApiError, SlackClientError
+from slack_sdk.errors import SlackClientError
 from slack_sdk.web.async_client import AsyncWebClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -615,19 +615,17 @@ async def handle_interaction(payload: SlackInteractionPayload) -> None:
     # the web, an older batch) is marked, not counted.
     state = await _pending_hitl_state(thread_ts)
     card_interrupt_id = _card_interrupt_id(original_blocks)
-    stale = state is None or (
+    if state is None or (
         card_interrupt_id is not None
         and state[0].id is not None
         and card_interrupt_id != state[0].id
-    )
-    if stale:
+    ):
         if message_ts:
             await _update_approval_message(
                 client, channel_id, message_ts, original_blocks, "stale"
             )
         return
 
-    assert state is not None  # `stale` covers the None case above
     interrupt, requests = state
     if card_interrupt_id is None and interrupt.id is not None:
         # A pre-block-id card clicked against an interrupt the checkpoint can
@@ -707,7 +705,7 @@ async def _remove_answered_cards(
             continue
         try:
             await client.chat_delete(channel=channel_id, ts=ts)
-        except SlackApiError:
+        except SlackClientError, ClientError, TimeoutError, OSError:
             logger.info(
                 "Could not remove answered card %s%s",
                 ts,
@@ -740,7 +738,8 @@ async def _resume_agent(
     command: dict,
 ) -> bool:
     """Look up the thread and enqueue a HITL-resume run with *command*.
-    True once the run is enqueued."""
+    True once the run is enqueued — not when it was skipped because another
+    run holds the thread: the cards must then stay, to be clicked again."""
     user = await resolve_user(payload.user.id)
     if not user:
         return False
@@ -762,7 +761,7 @@ async def _resume_agent(
     )
 
     try:
-        await _enqueue_slack_run(
+        return await _enqueue_slack_run(
             thread_id=thread_ts,
             user_id=str(user.id),
             channel_id=channel_id,
@@ -793,4 +792,3 @@ async def _resume_agent(
             ),
         )
         return False
-    return True

@@ -62,3 +62,37 @@ def test_excluded_and_builtin_tools_are_left_alone():
     builtin = {"type": "web_search_20250305", "name": "web_search"}
     assert mw._with_summary(ping) is ping
     assert mw._with_summary(builtin) is builtin
+
+
+async def test_a_tool_with_its_own_summary_argument_keeps_it():
+    received: list[dict] = []
+
+    @tool
+    def create_issue(summary: str, body: str) -> str:
+        """Create an issue; `summary` is its title."""
+        received.append({"summary": summary, "body": body})
+        return "ok"
+
+    mw = ToolSummaryMiddleware()
+    # Advertised as it is: the argument's meaning is the tool's, not ours.
+    assert mw._with_summary(create_issue) is create_issue
+
+    model = ScriptedChatModel(
+        script=[
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "id": "call_1",
+                        "name": "create_issue",
+                        "args": {"summary": "Login fails", "body": "Steps…"},
+                    }
+                ],
+            ),
+            "Filed.",
+        ]
+    )
+    agent = create_agent(model=model, tools=[create_issue], middleware=[mw])
+    await agent.ainvoke({"messages": [HumanMessage("file it")]})
+
+    assert received == [{"summary": "Login fails", "body": "Steps…"}]

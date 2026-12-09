@@ -115,8 +115,9 @@ def build_tool_approval_blocks(
     """Build the blocks of a tool approval card: a bold "Approval needed",
     what is asked, and Approve / Deny.
 
-    What is asked is the summary the model wrote for the call; the
-    arguments are a click away in auxilia for whoever wants them. A call
+    What is asked is the summary the model wrote for the call, with the
+    tool's name under it; the arguments are a click away in auxilia for
+    whoever wants them. A call
     without a summary (a provider's built-in tool) reads "Approve the call
     to `tool`?" and shows its arguments, since the approver would otherwise
     have nothing to go on. `subagent` names the subagent that asked, when
@@ -154,12 +155,17 @@ def build_tool_approval_blocks(
     if interrupt_id is not None:
         actions_block["block_id"] = f"hitl:{interrupt_id}:{tool_call_id}"
     summary = tool_summary(tool_input)
+    label = None
+    if tool_name:
+        server, tool = split_tool_name(tool_name, server_names)
+        label = _escape_mrkdwn(f"{server} › {tool}" if server else tool)
     if summary:
         asked = _escape_mrkdwn(summary[:_MAX_CARD_TITLE_CHARS])
-    elif tool_name:
-        server, tool = split_tool_name(tool_name, server_names)
-        label = f"{server} › {tool}" if server else tool
-        asked = f"Approve the call to `{_escape_mrkdwn(label)}`?"
+        if label:
+            # The summary is the model's word for it; the tool is the fact.
+            asked += f"\n`{label}`"
+    elif label:
+        asked = f"Approve the call to `{label}`?"
     else:
         asked = "Approve this call?"
     if subagent:
