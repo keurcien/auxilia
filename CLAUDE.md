@@ -385,7 +385,8 @@ The service does **not** filter unauthorized agents out of `list`. Callers (e.g.
 - Events endpoint: `POST /integrations/slack/events`
 - Interactions endpoint: `POST /integrations/slack/interactions`
 - Agent selection uses Block Kit buttons
-- Tool approvals use approve/reject buttons in threads
+- An answer shows its tool calls as one collapsed block of steps (Slack's plan mode), each titled with the model's `summary` of the call (`ToolSummaryMiddleware`), or the tool's name when there is none (a provider's built-in tool)
+- Tool approvals are cards with Approve / Deny buttons in threads, removed once the batch is answered and the run resumes (legacy cards without an interrupt id are marked in place instead)
 - `resolve_user()` maps Slack users to internal users via email lookup
 
 ## Environment Setup

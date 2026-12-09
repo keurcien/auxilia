@@ -84,6 +84,8 @@ class SlackInteractionMessage(BaseModel):
     """The original message that contained the interactive component."""
 
     blocks: list[dict] = []
+    # An approval card's blocks live in an attachment (see `approval_card`).
+    attachments: list[dict] = []
     thread_ts: str | None = None
     ts: str | None = None
 

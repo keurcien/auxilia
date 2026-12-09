@@ -1,14 +1,21 @@
 """Tests for the thin Slack web tier — turns enqueue durable runs."""
 
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from slack_sdk.errors import SlackRequestError
 
 import app.integrations.slack.handlers as handlers_mod
 from app.exceptions import DomainValidationError
-from app.integrations.slack.blocks import build_tool_approval_blocks
+from app.integrations.slack.blocks import (
+    approval_card,
+    build_tool_approval_blocks,
+    build_tool_approval_card,
+    card_blocks,
+)
 from app.integrations.slack.handlers import _extract_decision
+from app.integrations.slack.models import SlackEvent
 
 
 class _RecordingClient:
@@ -28,12 +35,126 @@ def _context_text(blocks: list[dict]) -> str:
     )
 
 
-async def test_approval_card_has_no_tool_header():
-    # The streamed tool label already shows the tool name above the card, so the
-    # card must not repeat it — and a pending card carries no decision marker.
-    blocks = build_tool_approval_blocks("call_1", {"a": 1})
-    assert all(b.get("type") != "context" for b in blocks)
-    assert any(b.get("type") == "actions" for b in blocks)
+async def test_approval_card_is_a_title_the_summary_and_two_buttons():
+    blocks = build_tool_approval_blocks(
+        "call_1",
+        {"summary": "Counting <all> orders", "query": "SELECT 1"},
+        tool_name="BigQuery_execute_sql",
+        server_names=["BigQuery"],
+    )
+    assert [b["type"] for b in blocks] == ["section", "actions"]
+    # The model's summary, then the tool it is about to call.
+    assert blocks[0]["text"]["text"] == (
+        "*Approval needed*\nCounting &lt;all&gt; orders\n`BigQuery › execute_sql`"
+    )
+    assert [e["text"]["text"] for e in blocks[1]["elements"]] == ["Approve", "Deny"]
+    # Not its arguments.
+    assert "SELECT" not in str(blocks)
+    # A pending card carries no decision.
+    assert _extract_decision({"blocks": blocks}) is None
+    # Posted as an attachment (the bar down its left edge), and read back
+    # from there as from a card posted before the bar.
+    message = {"attachments": approval_card(blocks)}
+    assert card_blocks(message) == blocks
+    assert card_blocks({"blocks": blocks}) == blocks
+    assert card_blocks(SimpleNamespace(blocks=blocks)) == blocks
+
+
+async def test_approval_card_without_a_summary_names_the_tool_and_its_arguments():
+    # Otherwise the approver would have nothing to go on.
+    blocks = build_tool_approval_blocks(
+        "call_1", {"a": 1}, tool_name="github_create_issue", server_names=["github"]
+    )
+    assert blocks[0]["text"]["text"] == (
+        "*Approval needed*\nApprove the call to `github › create_issue`?"
+    )
+    assert "*a*" in blocks[1]["text"]["text"]
+    by_subagent = build_tool_approval_blocks(
+        "call_1", {"summary": "Sending it"}, subagent="mailer"
+    )
+    assert "Requested by subagent mailer" in by_subagent[0]["text"]["text"]
+
+
+async def test_native_card_is_read_and_settled_like_any_other_card():
+    card = build_tool_approval_card(
+        "call_1",
+        {"summary": "Counting orders"},
+        interrupt_id=IID,
+        subagent="mailer",
+        tool_name="Big_Query_execute_sql",
+        server_names=["Big Query"],
+        server_icons={"Big Query": "https://icons.example/bq.png"},
+    )
+    assert card["type"] == "card" and "body" not in card
+    # The server as the card's icon, the tool as its title, the summary under.
+    assert card["icon"] == {
+        "type": "image",
+        "image_url": "https://icons.example/bq.png",
+        "alt_text": "Big Query",
+    }
+    assert card["title"] == {"type": "mrkdwn", "text": "Execute sql", "verbatim": False}
+    assert card["subtitle"]["text"] == "Counting orders"
+    builtin = build_tool_approval_card(
+        "call_1", {"summary": "x"}, interrupt_id=IID, tool_name="write_file"
+    )
+    assert builtin["title"]["text"] == "Write file" and "icon" not in builtin
+
+    # A server without a logo: its emoji in front of the title, where the
+    # workspace has one; a generic icon otherwise.
+    def _no_logo(emoji):
+        return build_tool_approval_card(
+            "call_1",
+            {"summary": "x"},
+            interrupt_id=IID,
+            tool_name="Big_Query_execute_sql",
+            server_names=["Big Query"],
+            emoji=emoji,
+        )
+
+    with_emoji = _no_logo({"big_query"})
+    assert with_emoji["title"]["text"] == ":big_query: Execute sql"
+    assert "icon" not in with_emoji and "slack_icon" not in with_emoji
+    generic = _no_logo(set())
+    assert generic["title"]["text"] == "Execute sql"
+    assert generic["slack_icon"] == {"type": "icon", "name": "code"}
+    assert [b["text"]["text"] for b in card["actions"]] == ["Deny", "Approve"]
+    assert "mailer" in card["subtext"]["text"]
+    # No summary, or no interrupt id: the plain card takes over.
+    assert build_tool_approval_card("call_1", {"a": 1}, interrupt_id=IID) is None
+    assert build_tool_approval_card("call_1", {"summary": "x"}) is None
+
+    # Read as the pending actions block the approval logic knows.
+    message = {"blocks": [card], "ts": "1.1"}
+    assert handlers_mod._card_interrupt_id(card_blocks(message)) == IID
+    assert handlers_mod._addressed_cards([message], IID) == ({}, True)
+
+    # Answered: still a card, without buttons, and read back as decided.
+    client = _RecordingClient()
+    await handlers_mod._update_approval_message(
+        client, "C1", "1.1", card_blocks(message), "reject"
+    )
+    (settled,) = client.updated["blocks"]
+    # Deny / Approve gave way to one inert button reading the decision; the
+    # rest of the card is as it was.
+    assert settled["type"] == "card"
+    assert settled["subtitle"]["text"] == "Counting orders"
+    (button,) = settled["actions"]
+    assert button["text"]["text"] == "Denied" and "style" not in button
+    assert button["action_id"] == "tool_decided"
+    decided = {"blocks": [settled], "ts": "1.1"}
+    assert handlers_mod._addressed_cards([decided], IID) == (
+        {"call_1": "reject"},
+        False,
+    )
+    # No longer pending, and a click on the inert button is not an answer.
+    assert not handlers_mod._is_pending(decided)
+    assert handlers_mod._card_interrupt_id(card_blocks(decided)) is None
+
+    await handlers_mod._update_approval_message(
+        client, "C1", "1.1", card_blocks(message), "approve"
+    )
+    (approved,) = client.updated["blocks"][0]["actions"]
+    assert approved["text"]["text"] == "Approved" and approved["style"] == "primary"
 
 
 async def test_approval_decision_round_trips_through_context_block():
@@ -46,7 +167,7 @@ async def test_approval_decision_round_trips_through_context_block():
     await handlers_mod._update_approval_message(
         client, "C1", "111.1", blocks, "approve"
     )
-    updated = client.updated["blocks"]
+    updated = card_blocks(client.updated)
 
     # Decision lands in a context block; the buttons are gone.
     assert ":white_check_mark:" in _context_text(updated)
@@ -143,7 +264,7 @@ async def test_is_agent_ready_fails_open_on_infra_errors(monkeypatch):
     assert await handlers_mod._is_agent_ready(str(uuid4()), "u1", None) is True
 
 
-def _resume_fixture(monkeypatch, *, ready: bool):
+def _resume_fixture(monkeypatch, *, ready: bool, created: bool = True):
     thread = SimpleNamespace(agent_id="a1")
 
     class _Session:
@@ -170,6 +291,7 @@ def _resume_fixture(monkeypatch, *, ready: bool):
 
     async def _enqueue(**kwargs):
         enqueued.append(kwargs)
+        return created
 
     async def _noop_status(**kwargs):
         return None
@@ -207,12 +329,27 @@ async def test_resume_agent_enqueues_resume_when_ready(monkeypatch):
             "decisions": [{"tool_call_id": "call_1", "type": "approve"}],
         }
     }
-    await handlers_mod._resume_agent(client, payload, "C1", "111.1", command)
+    resumed = await handlers_mod._resume_agent(client, payload, "C1", "111.1", command)
 
+    assert resumed is True
     assert prompts == []
     assert len(enqueued) == 1
     assert enqueued[0]["command"] == command
     assert enqueued[0]["team_id"] == "T1"
+
+
+async def test_resume_agent_is_not_resumed_when_the_enqueue_was_skipped(monkeypatch):
+    """Another run holds the thread: nothing was enqueued, so the caller must
+    keep the cards rather than delete the only way to answer."""
+    client, _prompts, enqueued = _resume_fixture(monkeypatch, ready=True, created=False)
+    payload = SimpleNamespace(user=SimpleNamespace(id="U1"), team=None)
+
+    resumed = await handlers_mod._resume_agent(
+        client, payload, "C1", "111.1", {"resume": {"decisions": []}}
+    )
+
+    assert len(enqueued) == 1
+    assert resumed is False
 
 
 async def test_enqueue_swallows_active_run_conflict(monkeypatch):
@@ -239,14 +376,15 @@ OTHER_IID = "cd" * 16
 
 
 def _card(tool_call_id, iid=IID):
-    return {"blocks": build_tool_approval_blocks(tool_call_id, {}, interrupt_id=iid)}
+    blocks = build_tool_approval_blocks(tool_call_id, {}, interrupt_id=iid)
+    return {"attachments": approval_card(blocks)}
 
 
 async def _decided_card(tool_call_id, decision, iid=IID):
     client = _RecordingClient()
     blocks = build_tool_approval_blocks(tool_call_id, {}, interrupt_id=iid)
     await handlers_mod._update_approval_message(client, "C1", "1.1", blocks, decision)
-    return {"blocks": client.updated["blocks"]}
+    return {"attachments": client.updated["attachments"]}
 
 
 def test_block_id_round_trips_the_decision():
@@ -262,14 +400,18 @@ def test_block_id_round_trips_the_decision():
 
 async def test_decided_marker_carries_the_decision_in_its_block_id():
     msg = await _decided_card("call_1", "approve")
-    marker = next(b for b in msg["blocks"] if b["type"] == "context")
+    marker = next(
+        b
+        for b in card_blocks(msg)
+        if b["type"] == "context" and b["block_id"].startswith("hitl:")
+    )
     assert handlers_mod._parse_hitl_block_id(marker["block_id"], decided=True) == (
         IID,
         "call_1",
         "approve",
     )
     # The emoji is still there, but purely as presentation.
-    assert ":white_check_mark:" in _context_text(msg["blocks"])
+    assert ":white_check_mark:" in _context_text(card_blocks(msg))
 
 
 def test_parse_tolerates_colons_in_tool_call_ids():
@@ -427,9 +569,9 @@ async def test_legacy_click_on_identifiable_interrupt_points_to_the_web_ui(
     monkeypatch.setattr(handlers_mod, "_resume_agent", _resume)
     monkeypatch.setattr(handlers_mod, "_update_approval_message", _update)
     monkeypatch.setattr(
-        handlers_mod.AsyncWebClient,
-        "chat_postMessage",
-        lambda self, **kwargs: _post(**kwargs),
+        handlers_mod,
+        "AsyncWebClient",
+        lambda **_: SimpleNamespace(chat_postMessage=_post),
     )
 
     legacy_blocks = build_tool_approval_blocks("call_1", {})  # no interrupt_id
@@ -499,6 +641,95 @@ def _interaction_payload(blocks):
     )
 
 
+async def test_answered_cards_leave_the_thread_once_the_run_resumes():
+    # The answer that follows shows each call as a step, approved or denied.
+    approved = {**await _decided_card("call_1", "approve"), "ts": "1.1"}
+    rejected = {**await _decided_card("call_2", "reject"), "ts": "1.2"}
+    other = {**await _decided_card("call_3", "approve"), "ts": "1.3"}
+    for block in card_blocks(other):
+        if block.get("block_id", "").startswith("hitl:"):
+            block["block_id"] = block["block_id"].replace(IID, OTHER_IID)
+    deleted: list = []
+
+    class _Client:
+        async def chat_delete(self, *, channel, ts):
+            deleted.append((channel, ts))
+
+    await handlers_mod._remove_answered_cards(
+        _Client(),
+        "C1",
+        [approved, rejected, other, {"ts": "1.4"}],
+        IID,
+        clicked_ts="1.1",
+    )
+    assert deleted == [("C1", "1.1"), ("C1", "1.2")]
+
+
+def _click_client(messages, calls):
+    async def _replies(**_):
+        return {"messages": messages}
+
+    async def _update(**kwargs):
+        calls.append(("update", kwargs["ts"], kwargs))
+
+    async def _delete(*, channel, ts):
+        calls.append(("delete", ts))
+
+    return SimpleNamespace(
+        conversations_replies=_replies, chat_update=_update, chat_delete=_delete
+    )
+
+
+async def _click(monkeypatch, messages, requests, *, resumed=True):
+    calls: list = []
+
+    async def _state(thread_id):
+        return handlers_mod.PendingInterrupt(id=IID, value={}), requests
+
+    async def _resume(*args, **kwargs):
+        calls.append(("resume", args[-1]))
+        return resumed
+
+    monkeypatch.setattr(handlers_mod, "_pending_hitl_state", _state)
+    monkeypatch.setattr(handlers_mod, "_resume_agent", _resume)
+    monkeypatch.setattr(
+        handlers_mod, "AsyncWebClient", lambda **_: _click_client(messages, calls)
+    )
+    clicked = next(m for m in messages if m["ts"] == "222.2")
+    payload = _interaction_payload(clicked.get("blocks", []))
+    payload.message.attachments = clicked.get("attachments", [])
+    await handlers_mod.handle_interaction(payload)
+    return calls
+
+
+def _request(tool_call_id):
+    return {"tool_call_id": tool_call_id, "tool_name": "t", "input": {}}
+
+
+async def test_the_click_that_completes_the_batch_removes_the_card_unmarked(
+    monkeypatch,
+):
+    card = {**_card("call_1"), "ts": "222.2"}
+    calls = await _click(monkeypatch, [card], [_request("call_1")])
+    # Resumed with the decision, then gone — never updated to "Approved".
+    assert [c[0] for c in calls] == ["resume", "delete"]
+    assert calls[0][1]["resume"]["decisions"] == [
+        {"tool_call_id": "call_1", "type": "approve"}
+    ]
+
+
+async def test_a_click_with_cards_still_waiting_marks_the_card(monkeypatch):
+    cards = [{**_card("call_1"), "ts": "222.2"}, {**_card("call_2"), "ts": "333.3"}]
+    calls = await _click(monkeypatch, cards, [_request("call_1"), _request("call_2")])
+    assert [c[:2] for c in calls] == [("update", "222.2")]
+
+
+async def test_a_resume_that_did_not_start_leaves_the_card_marked(monkeypatch):
+    card = {**_card("call_1"), "ts": "222.2"}
+    calls = await _click(monkeypatch, [card], [_request("call_1")], resumed=False)
+    assert [c[0] for c in calls] == ["resume", "update"]
+
+
 async def test_stale_click_marks_the_card_and_never_resumes(monkeypatch):
     """A click on a card whose interrupt was already resolved elsewhere (web,
     another batch) must not resume whatever the thread pends on now."""
@@ -514,13 +745,13 @@ async def test_stale_click_marks_the_card_and_never_resumes(monkeypatch):
     monkeypatch.setattr(handlers_mod, "_resume_agent", _resume)
     updates: list = []
 
-    async def _update(client, channel_id, message_ts, blocks, decision):
+    async def _update(client, channel_id, message_ts, blocks, decision, **_):
         updates.append(decision)
 
     monkeypatch.setattr(handlers_mod, "_update_approval_message", _update)
 
     await handlers_mod.handle_interaction(
-        _interaction_payload(_card("call_1")["blocks"])
+        _interaction_payload(card_blocks(_card("call_1")))
     )
 
     assert updates == ["stale"]
@@ -544,7 +775,7 @@ async def test_click_on_an_older_batch_card_is_stale(monkeypatch):
 
     updates: list = []
 
-    async def _update(client, channel_id, message_ts, blocks, decision):
+    async def _update(client, channel_id, message_ts, blocks, decision, **_):
         updates.append(decision)
 
     monkeypatch.setattr(handlers_mod, "_pending_hitl_state", _state)
@@ -552,7 +783,7 @@ async def test_click_on_an_older_batch_card_is_stale(monkeypatch):
     monkeypatch.setattr(handlers_mod, "_update_approval_message", _update)
 
     await handlers_mod.handle_interaction(
-        _interaction_payload(_card("call_1")["blocks"])
+        _interaction_payload(card_blocks(_card("call_1")))
     )
 
     assert updates == ["stale"]
@@ -601,9 +832,6 @@ async def test_resume_agent_reports_a_lost_race_as_already_handled(monkeypatch):
 async def test_first_turn_imports_history_once_and_retries_failures(
     monkeypatch, failure
 ):
-    from unittest.mock import AsyncMock
-
-    from app.integrations.slack.models import SlackEvent
 
     thread = SimpleNamespace(agent_id="a1", first_message_content=None)
     db = AsyncMock()
@@ -673,9 +901,6 @@ async def test_first_turn_imports_history_once_and_retries_failures(
 async def test_channel_activation_requires_mention_and_selected_thread(
     monkeypatch, event_type, channel_type, thread_ts, selected, picker, runs
 ):
-    from unittest.mock import AsyncMock
-
-    from app.integrations.slack.models import SlackEvent
 
     db = AsyncMock()
     db.get.return_value = (
@@ -731,9 +956,6 @@ async def test_identity_resolution_releases_lookup_session_and_rechecks_thread(
     expect_run,
     expect_picker,
 ):
-    from unittest.mock import AsyncMock
-
-    from app.integrations.slack.models import SlackEvent
 
     thread = SimpleNamespace(agent_id="a1", first_message_content="existing")
     db = AsyncMock()
