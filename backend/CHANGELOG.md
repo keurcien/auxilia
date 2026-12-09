@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.33](https://github.com/keurcien/auxilia/compare/backend-v0.9.32...backend-v0.9.33) (2026-12-09)
+
+
+### Features
+
+* **slack:** tool calls as collapsed steps and approval cards in answers ([#485](https://github.com/keurcien/auxilia/issues/485)) ([2a09e3a](https://github.com/keurcien/auxilia/commit/2a09e3ae968aed5b7265d2d94289aa5d4645408c))
+
 ## [0.9.32](https://github.com/keurcien/auxilia/compare/backend-v0.9.31...backend-v0.9.32) (2026-12-07)
 
 

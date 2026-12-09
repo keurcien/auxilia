@@ -4,4 +4,4 @@ The image never installs the project into its venv (`--no-install-project`) and
 ships without `pyproject.toml`, so `importlib.metadata` has nothing to read.
 """
 
-__version__ = "0.9.32"  # x-release-please-version
+__version__ = "0.9.33"  # x-release-please-version
