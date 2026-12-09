@@ -5,7 +5,11 @@ import { cn } from "@/lib/utils";
 export interface UnderlineTab<K extends string> {
 	key: K;
 	label: string;
-	count?: number;
+	/**
+	 * A number after the label. `null` while it loads: the slot keeps its
+	 * width, so the tabs do not resize when the number arrives.
+	 */
+	count?: number | null;
 	/** Shows a warning dot after the label, with this text as its tooltip. */
 	alert?: string;
 }
@@ -64,11 +68,11 @@ export function UnderlineTabs<K extends string>({
 						{tab.count !== undefined && (
 							<span
 								className={cn(
-									"ml-1.5 tabular-nums text-[12.5px]",
+									"ml-1.5 inline-block min-w-[2ch] text-left tabular-nums text-[12.5px]",
 									active ? "text-foreground" : "text-muted-foreground",
 								)}
 							>
-								{tab.count}
+								{tab.count ?? "\u00A0"}
 							</span>
 						)}
 					</button>

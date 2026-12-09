@@ -67,8 +67,8 @@ export default function SkillsPage() {
 			headerRight={
 				<UnderlineTabs<View>
 					tabs={[
-						{ key: "library", label: "Library", count: isInitialized ? skills.length : undefined },
-						{ key: "sources", label: "Sources", count: sourcesInitialized ? sources.length : undefined },
+						{ key: "library", label: "Library", count: isInitialized ? skills.length : null },
+						{ key: "sources", label: "Sources", count: sourcesInitialized ? sources.length : null },
 					]}
 					value={view}
 					onChange={(key) => {
