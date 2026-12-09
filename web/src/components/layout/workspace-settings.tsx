@@ -51,7 +51,7 @@ export function WorkspaceSettingsPage({
 				{sections.length > 1 && (
 					<nav
 						aria-label="Workspace settings"
-						className="flex gap-0.5 overflow-x-auto [scrollbar-width:none] md:sticky md:top-0 md:flex-col md:self-start [&::-webkit-scrollbar]:hidden"
+						className="-m-1.5 flex gap-0.5 overflow-x-auto p-1.5 [scrollbar-width:none] md:sticky md:overflow-visible md:top-0 md:flex-col md:self-start [&::-webkit-scrollbar]:hidden"
 					>
 						{sections.map((item) => {
 							const active = item.key === section;
