@@ -11,7 +11,7 @@ import {
 	Pencil,
 	Search,
 	Trash2,
-	UserRound,
+	Users,
 } from "lucide-react";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import InviteDialog from "./invite-dialog";
@@ -459,7 +459,7 @@ export default function UsersPage() {
 			}
 			return (
 				<ListEmptyState
-					icon={<UserRound className="size-[22px] text-[#4CA882]" />}
+					icon={<Users className="size-[22px] text-[#4CA882]" />}
 					title="No members yet"
 					subtitle="Invite people by email: they join with the role you pick."
 					action={{

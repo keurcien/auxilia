@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
-import { ListFilter, Plus, Search, Zap } from "lucide-react";
+import { ListFilter, Plus, Search } from "lucide-react";
+import { AgentGlyph } from "@/components/ui/agent-glyph";
 import { Agent, AgentPermission } from "@/types/agents";
 import AgentTable, {
 	AgentTableHeader,
@@ -202,7 +203,7 @@ export default function AgentList({
 		if (workspaceEmpty) {
 			return (
 				<ListEmptyState
-					icon={<Zap className="size-[22px] text-[#4CA882]" />}
+					icon={<AgentGlyph />}
 					title="Create your first agent"
 					subtitle="Agents help your team automate tasks and access your data tools."
 					action={

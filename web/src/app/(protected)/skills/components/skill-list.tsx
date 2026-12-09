@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { BookOpen, Pencil, PencilLine, Plus, Search, Trash2, Unplug } from "lucide-react";
+import { Pencil, PencilLine, Plus, ScrollText, Search, Trash2, Unplug } from "lucide-react";
 import { ListEmptyState, ListToolbar } from "@/components/layout/list-toolbar";
 import {
 	AgentStack,
@@ -113,7 +113,7 @@ export default function SkillList({
 		if (workspaceEmpty) {
 			return (
 				<ListEmptyState
-					icon={<BookOpen className="size-[22px] text-[#4CA882]" />}
+					icon={<ScrollText className="size-[22px] text-[#4CA882]" />}
 					title={onWrite ? "Write your first skill" : "Your library is empty"}
 					subtitle={
 						onWrite

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Plug, Plus, Search } from "lucide-react";
+import { Check, Plus, Search, Server } from "lucide-react";
 import { toast } from "sonner";
 import ForbiddenErrorDialog from "@/components/forbidden-error-dialog";
 import { ListEmptyState, ListToolbar } from "@/components/layout/list-toolbar";
@@ -177,7 +177,7 @@ export default function AddMCPServerPage() {
 		if (officialServers.length === 0) {
 			return (
 				<ListEmptyState
-					icon={<Plug className="size-[22px] text-[#4CA882]" />}
+					icon={<Server className="size-[22px] text-[#4CA882]" />}
 					title="The catalog is unavailable"
 					subtitle="The official catalog can't be reached right now. You can still connect a server yourself."
 					action={{

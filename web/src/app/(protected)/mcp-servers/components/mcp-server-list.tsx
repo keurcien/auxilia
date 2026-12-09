@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Plug, Plus, Search, X } from "lucide-react";
+import { Check, Plus, Search, Server, X } from "lucide-react";
 import { DropdownMenu } from "@/components/ui/dropdown-menu";
 import { ListEmptyState, ListToolbar } from "@/components/layout/list-toolbar";
 import {
@@ -186,7 +186,7 @@ export default function MCPServerList({
 		if (workspaceEmpty) {
 			return (
 				<ListEmptyState
-					icon={<Plug className="size-[22px] text-[#4CA882]" />}
+					icon={<Server className="size-[22px] text-[#4CA882]" />}
 					title="Add your first MCP server"
 					subtitle="MCP servers give your agents tools: your data, your apps, the web."
 					action={

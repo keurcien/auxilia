@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Cpu, RefreshCw, Star } from "lucide-react";
+import { RefreshCw, Sparkles, Star } from "lucide-react";
 import { ModelSelectorLogo } from "@/components/ai-elements/model-selector";
 import { ListEmptyState } from "@/components/layout/list-toolbar";
 import {
@@ -279,7 +279,7 @@ export default function WorkspaceModels({
 		if (loadFailed) {
 			return (
 				<ListEmptyState
-					icon={<Cpu className="size-[22px] text-[#4CA882]" />}
+					icon={<Sparkles className="size-[22px] text-[#4CA882]" />}
 					title="Could not load the models"
 					subtitle="The workspace models didn't load. Try again in a moment."
 					action={{
@@ -295,7 +295,7 @@ export default function WorkspaceModels({
 		if (providerGroups.length === 0) {
 			return (
 				<ListEmptyState
-					icon={<Cpu className="size-[22px] text-[#4CA882]" />}
+					icon={<Sparkles className="size-[22px] text-[#4CA882]" />}
 					title="No providers configured"
 					subtitle="Set provider API keys in the backend environment to offer models."
 				/>
