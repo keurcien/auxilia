@@ -111,7 +111,8 @@ export function AgentsMenu({
 						aria-label="Agents"
 						className={cn(
 							menuSurfaceClass,
-							"fixed z-50 flex w-[232px] flex-col",
+							// The main panel's radius, as History and the account menu.
+							"fixed z-50 flex w-[232px] flex-col rounded-3xl",
 							RAIL_MENU_LEFT,
 							"transition-[opacity,transform] duration-150 ease-out",
 							open ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-1 opacity-0",

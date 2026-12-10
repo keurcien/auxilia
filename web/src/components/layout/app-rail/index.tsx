@@ -181,12 +181,17 @@ export function AppRail() {
 				))}
 			</nav>
 
-			<div className="fixed bottom-5 left-5 z-50" data-app-rail>
+			{/* On the rail's axis (16px inset + half its 58px = 45px, less half
+			    the 36px avatar). Its menu opens on the main panel's own edges:
+			    88px from the left, 12px from the bottom. */}
+			<div className="fixed bottom-5 left-[27px] z-50" data-app-rail>
 				<DropdownMenu
 					side="right"
 					align="end"
-					sideOffset={12}
-					className="min-w-56"
+					sideOffset={25}
+					alignOffset={-8}
+					// The main panel's radius (as History): it opens on its corner.
+					className="min-w-56 rounded-3xl"
 					trigger={
 						<button
 							type="button"

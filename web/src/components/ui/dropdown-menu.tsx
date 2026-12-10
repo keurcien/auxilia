@@ -39,6 +39,8 @@ interface DropdownMenuProps {
 	align?: "start" | "end";
 	side?: "bottom" | "right" | "left" | "top";
 	sideOffset?: number;
+	/** Shifts the menu along its aligned edge (Radix `alignOffset`). */
+	alignOffset?: number;
 	/** A small menu sized to its words, for a row's few actions. */
 	compact?: boolean;
 	className?: string;
@@ -50,6 +52,7 @@ export function DropdownMenu({
 	align = "end",
 	side = "bottom",
 	sideOffset = 6,
+	alignOffset,
 	compact = false,
 	className,
 }: DropdownMenuProps) {
@@ -71,6 +74,7 @@ export function DropdownMenu({
 					side={side}
 					align={align}
 					sideOffset={sideOffset}
+					alignOffset={alignOffset}
 					className={cn(
 						"z-50",
 						menuSurfaceClass,

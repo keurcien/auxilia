@@ -141,7 +141,7 @@ export function HistoryPanel() {
 				aria-hidden={!open}
 				inert={!open}
 				className={cn(
-					"glass-panel fixed top-3 bottom-3 z-40 flex w-[320px] flex-col rounded-[20px] p-3",
+					"glass-panel fixed top-3 bottom-3 z-40 flex w-[320px] flex-col rounded-3xl p-3",
 					RAIL_MENU_LEFT,
 					"transition-[opacity,transform] duration-150 ease-out",
 					open ? "translate-x-0 opacity-100" : "pointer-events-none -translate-x-2 opacity-0",
