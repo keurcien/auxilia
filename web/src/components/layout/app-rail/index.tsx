@@ -53,6 +53,8 @@ const railItemClass = (active: boolean) =>
 			? "bg-raised text-foreground shadow-thumb dark:bg-white/12"
 			: "text-subtle hover:bg-white/60 hover:text-foreground dark:hover:bg-white/8",
 		"disabled:cursor-not-allowed disabled:opacity-50",
+		// Unavailable but still hoverable and focusable, so its tooltip can say why.
+		"aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:hover:text-subtle",
 	);
 
 function RailTip({ label, children }: { label: string; children: React.ReactNode }) {
@@ -75,7 +77,7 @@ function RailTip({ label, children }: { label: string; children: React.ReactNode
 export function AppRail() {
 	const router = useRouter();
 	const pathname = usePathname();
-	const { agents, fetchAgents } = useAgentsStore();
+	const { agents, fetchAgents, isInitialized: agentsLoaded } = useAgentsStore();
 	const threads = useThreadsStore((state) => state.threads);
 	const fetchThreads = useThreadsStore((state) => state.fetchThreads);
 	const { user, fetchUser, logout } = useUserStore();
@@ -116,6 +118,15 @@ export function AppRail() {
 
 	const onStarter = STARTER_ROUTE.test(pathname);
 
+	// A chat needs an agent. With none, the button stays put and says why —
+	// in the words of what this user can do about it.
+	const noAgent = agentsLoaded && usableAgents.length === 0;
+	const newChatLabel = !noAgent
+		? "New chat"
+		: user?.role === "member"
+			? "New chat: no agent is shared with you yet"
+			: "New chat: create an agent first";
+
 	return (
 		<>
 			<nav
@@ -123,11 +134,13 @@ export function AppRail() {
 				data-app-rail
 				className="glass-panel fixed top-1/2 left-4 z-50 flex -translate-y-1/2 flex-col gap-1 rounded-[20px] p-1.5"
 			>
-				<RailTip label="New chat">
+				<RailTip label={newChatLabel}>
 					<button
 						type="button"
-						aria-label="New chat"
-						disabled={usableAgents.length === 0}
+						aria-label={newChatLabel}
+						// Not `disabled`: a disabled button gets no hover or focus,
+						// so its tooltip would never show.
+						aria-disabled={noAgent || !agentsLoaded}
 						onClick={startNewChat}
 						className={itemClass(false, onStarter)}
 					>
