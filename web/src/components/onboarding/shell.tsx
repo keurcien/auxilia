@@ -1,13 +1,7 @@
 "use client";
 
-import {
-	createContext,
-	useContext,
-	useEffect,
-	useMemo,
-	useState,
-	type ReactNode,
-} from "react";
+import { cn } from "@/lib/utils";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
 	animate,
 	AnimatePresence,
@@ -19,56 +13,42 @@ import {
 } from "motion/react";
 import { AgentAvatar } from "@/components/ui/agent-avatar";
 
-/* The first-run onboarding's stage, paced like setting up a new device: one
- * frosted panel on the glass backdrop, a companion, and steps that are
- * spoken before they are shown — the companion comes to the middle of the
- * panel and the headline is written out under it word by word; then both
- * rise to the top and the rest of the step is revealed from top to bottom. */
-
-/** Lets the step on stage say whether its headline is still being spoken
- * (companion and headline in the middle) or has been (both at the top). */
-const SpeakingContext = createContext<(speaking: boolean) => void>(() => {});
-
-/** How long the companion and the headline take to travel between the middle
- * and the top, and how far down "the middle" is: the share of the free height
- * left above them (the step takes 1 below). */
-const RISE_SECONDS = 0.9;
-const MIDDLE = 0.72;
-const GLIDE = [0.32, 0.72, 0, 1] as const;
+/* The first-run onboarding's stage, paced like setting up a new device:
+ * no panel, just the glass backdrop, a companion, and steps that are spoken
+ * before they are shown — the headline is written out word by word, then the
+ * rest of the step is revealed from top to bottom. */
 
 /**
- * The panel, with the companion that stays through every step: it watches
- * the pointer, hops each time the step changes (its own hop: the head leaves
- * the ground, the shadow stays), and stands in the middle of the panel while
- * a headline is spoken.
+ * The page, with the companion that stays through every step: it watches
+ * the pointer, and hops each time the step changes (its own hop: the head
+ * leaves the ground, the shadow stays). Everything sits straight on the
+ * backdrop, in one column.
  */
 export function OnboardingShell({
 	step,
+	companion = true,
 	children,
 }: {
 	/** The current step's key — a change makes the companion hop. */
 	step: string | null;
+	/** The avatar above the step. The close does without: its own avatars
+	 * arrive instead. Its place is kept, so nothing jumps when it leaves. */
+	companion?: boolean;
 	children: ReactNode;
 }) {
-	const reduced = Boolean(useReducedMotion());
-	// Starts in the middle: the first headline is spoken there too.
-	const [speaking, setSpeaking] = useState(!reduced);
-
 	return (
-		<div className="app-backdrop fixed inset-0 flex justify-center px-4 py-6 sm:py-10">
-			<main className="glass-panel flex h-full w-full max-w-[720px] flex-col overflow-hidden rounded-[24px]">
-				{/* The air above the companion: all of it while it speaks, none after. */}
-				<motion.div
-					aria-hidden="true"
-					initial={false}
-					animate={{ flexGrow: speaking && !reduced ? MIDDLE : 0 }}
-					transition={{ duration: RISE_SECONDS, ease: GLIDE }}
-					className="min-h-0 basis-0"
-				/>
-				<div className="px-7 pt-8 sm:px-10">
-					<AgentAvatar color="#00B894" size={64} motion hopOn={step} />
+		<div className="app-backdrop fixed inset-0 flex justify-center px-6">
+			<main className="flex h-full w-full max-w-[680px] flex-col pt-[clamp(20px,5vh,72px)] pb-3">
+				<div
+					aria-hidden={!companion}
+					className={cn(
+						"transition-opacity duration-500",
+						companion ? "opacity-100" : "opacity-0",
+					)}
+				>
+					<AgentAvatar color="#00B894" size={112} motion hopOn={step} />
 				</div>
-				<SpeakingContext value={setSpeaking}>{children}</SpeakingContext>
+				{children}
 			</main>
 		</div>
 	);
@@ -97,13 +77,13 @@ export function StepSwap({ step, children }: { step: string; children: ReactNode
 
 /* ── Pace ────────────────────────────────────────────────────────────── */
 
-/** A breath before the first word (the companion is on its way down), the beat between two words, the longer
+/** A breath before the first word, the beat between two words, the longer
  * one after a comma or a full stop, and the pause before the step shows. */
-const LEAD_IN = 0.8;
+const LEAD_IN = 0.45;
 const WORD_BEAT = 0.11;
 const PAUSE_BEAT = 0.55;
 const WORD_FADE = 0.6;
-const AFTER_SPEECH = 0.7;
+const AFTER_SPEECH = 0.5;
 
 /**
  * A headline said word by word: each word fades in once, where it stays,
@@ -168,10 +148,9 @@ const EDGE = 0.3;
 
 /**
  * Reveals its content from the top line to the last: a soft edge travels
- * down at a steady pace and each line appears once. Nothing moves. `delay`
- * holds it back while the headline is still on its way up.
+ * down at a steady pace and each line appears once. Nothing moves.
  */
-function Sweep({ delay, children }: { delay: number; children: ReactNode }) {
+function Sweep({ children }: { children: ReactNode }) {
 	const progress = useMotionValue(0);
 	// Solid above the edge, clear below it; the edge starts above the content
 	// and ends under it, so the first and last lines get the same fade.
@@ -183,7 +162,6 @@ function Sweep({ delay, children }: { delay: number; children: ReactNode }) {
 
 	useEffect(() => {
 		const controls = animate(progress, 1, {
-			delay,
 			duration: SWEEP_SECONDS,
 			ease: [0.3, 0.15, 0.35, 1],
 			onComplete: () => {
@@ -193,7 +171,7 @@ function Sweep({ delay, children }: { delay: number; children: ReactNode }) {
 		return () => {
 			controls.stop();
 		};
-	}, [progress, delay]);
+	}, [progress]);
 
 	return (
 		<motion.div
@@ -208,51 +186,35 @@ function Sweep({ delay, children }: { delay: number; children: ReactNode }) {
 	);
 }
 
-/**
- * A step: the headline is said first, in the middle of the panel; then it
- * rises and what it means, the choices (scrolling) and the step's actions
- * are revealed under it. `paced` is for
- * the first time the step is met — coming back to it shows it at once.
- */
-export function OnboardingStep({
-	title,
+/** What a step shows under what was said: what it means, the choices
+ * (scrolling, fading out at the foot instead of meeting a rule) and the
+ * step's actions. */
+function StepBody({
 	description,
 	position,
 	error,
 	actions,
-	paced,
 	children,
 }: {
-	title: string;
 	description?: ReactNode;
 	/** "1 of 3" */
 	position?: string;
 	error?: string | null;
 	actions?: ReactNode;
-	paced: boolean;
 	children: ReactNode;
 }) {
-	const reduced = Boolean(useReducedMotion());
-	const speak = paced && !reduced;
-	const [spoken, setSpoken] = useState(!speak);
-	// While it is spoken, the headline stands in the middle with the companion.
-	const setSpeaking = useContext(SpeakingContext);
-	useEffect(() => {
-		setSpeaking(!spoken);
-	}, [spoken, setSpeaking]);
-
-	const rest = (
+	return (
 		<>
 			{description && (
-				<p className="max-w-[540px] px-7 pb-6 text-[15px] leading-6 text-pretty text-muted-foreground sm:px-10">
+				<p className="pb-5 text-[17px] leading-[1.5] text-pretty text-muted-foreground">
 					{description}
 				</p>
 			)}
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-7 pb-6 [scrollbar-width:none] sm:px-10 [&::-webkit-scrollbar]:hidden">
+			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-8 [mask-image:linear-gradient(to_bottom,#000_calc(100%-40px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 				{children}
 			</div>
 			{(actions || error) && (
-				<footer className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-hover px-7 py-4 sm:px-10 dark:border-white/5">
+				<footer className="flex flex-wrap items-center gap-x-6 gap-y-1 py-3">
 					{error ? (
 						<p role="alert" className="text-[13.5px] font-medium text-destructive">
 							{error}
@@ -267,11 +229,35 @@ export function OnboardingStep({
 			)}
 		</>
 	);
+}
+
+type StepBodyProps = Parameters<typeof StepBody>[0];
+
+/**
+ * A step: the headline is said first; then the rest is revealed under it.
+ * `paced` is for the first time the step is met — coming back to it shows it
+ * at once. A `staged` step only owns its headline and description: what goes
+ * under them is a series of OnboardingStages, each with its own body and actions.
+ */
+export function OnboardingStep({
+	title,
+	paced,
+	staged = false,
+	children,
+	...body
+}: {
+	title: string;
+	paced: boolean;
+	staged?: boolean;
+} & StepBodyProps) {
+	const reduced = Boolean(useReducedMotion());
+	const speak = paced && !reduced;
+	const [spoken, setSpoken] = useState(!speak);
 
 	return (
 		<>
-			<header className="px-7 pt-5 pb-4 sm:px-10">
-				<h1 className="max-w-[600px] text-[30px] leading-[1.15] font-semibold tracking-[-0.03em] text-balance text-foreground">
+			<header className="pt-7 pb-5">
+				<h1 className="text-[36px] leading-[1.08] font-semibold tracking-[-0.035em] text-balance text-foreground sm:text-[48px]">
 					<Spoken
 						text={title}
 						paced={speak}
@@ -282,11 +268,92 @@ export function OnboardingStep({
 				</h1>
 			</header>
 			{spoken &&
-				(speak ? (
-					<Sweep delay={RISE_SECONDS * 0.7}>{rest}</Sweep>
+				(staged ? (
+					<div className="flex min-h-0 flex-1 flex-col">
+						{body.description && (
+							<motion.p
+								initial={speak ? { opacity: 0, filter: "blur(4px)" } : false}
+								animate={{ opacity: 1, filter: "blur(0px)" }}
+								transition={{ duration: 0.6, ease: "easeOut" }}
+								className="pb-6 text-[17px] leading-[1.5] text-pretty text-muted-foreground"
+							>
+								{body.description}
+							</motion.p>
+						)}
+						{children}
+					</div>
+				) : speak ? (
+					<Sweep>
+						<StepBody {...body}>{children}</StepBody>
+					</Sweep>
 				) : (
-					<div className="flex min-h-0 flex-1 flex-col">{rest}</div>
+					<div className="flex min-h-0 flex-1 flex-col">
+						<StepBody {...body}>{children}</StepBody>
+					</div>
 				))}
+		</>
+	);
+}
+
+/**
+ * One stage of a staged step (a provider of the models step), under the
+ * step's headline, which stays: a line is said, a `prelude` may play (it
+ * calls `done` when the stage may show), then the stage's body is revealed.
+ * Put the stages in a StepSwap, keyed, so one leaves before the next speaks.
+ */
+export function OnboardingStage({
+	line,
+	paced,
+	prelude,
+	children,
+	...body
+}: {
+	line: string;
+	paced: boolean;
+	prelude?: (done: () => void) => ReactNode;
+} & StepBodyProps) {
+	const reduced = Boolean(useReducedMotion());
+	const speak = paced && !reduced;
+	const [said, setSaid] = useState(!speak);
+	const [preluded, setPreluded] = useState(!speak || !prelude);
+
+	return (
+		<>
+			<p className="pb-4 text-[24px] leading-[1.25] font-medium tracking-[-0.02em] text-foreground">
+				<Spoken
+					text={line}
+					paced={speak}
+					onDone={() => {
+						setSaid(true);
+					}}
+				/>
+			</p>
+			<AnimatePresence mode="wait" initial={false}>
+				{said && !preluded && prelude && (
+					<motion.div
+						key="prelude"
+						initial={{ opacity: 0 }}
+						animate={{ opacity: 1, transition: { duration: 0.3 } }}
+						exit={{ opacity: 0, transition: { duration: 0.35, ease: "easeIn" } }}
+						className="flex min-h-0 flex-1 flex-col"
+					>
+						{prelude(() => {
+							setPreluded(true);
+						})}
+					</motion.div>
+				)}
+				{said &&
+					preluded &&
+					(speak ? (
+						<Sweep key="body">
+							<StepBody {...body}>{children}</StepBody>
+						</Sweep>
+					) : (
+						<div key="body" className="flex min-h-0 flex-1 flex-col">
+							<StepBody {...body}>{children}</StepBody>
+						</div>
+					))}
+			</AnimatePresence>
 		</>
 	);
 }

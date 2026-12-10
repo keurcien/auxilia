@@ -40,3 +40,19 @@ export interface WhitelistSyncResult {
 	modelCount: number;
 	fetchedAt: string;
 }
+
+// POST /model-providers/{provider}/check-key: whether the provider accepts
+// the API key configured for it. `unconfigured` = no key in the backend
+// environment; `unchecked` = credentials exist but there is no probe for them.
+export type ProviderKeyStatus =
+	| "valid"
+	| "invalid"
+	| "unreachable"
+	| "unconfigured"
+	| "unchecked";
+
+export interface ProviderKeyCheck {
+	provider: string;
+	status: ProviderKeyStatus;
+	detail: string | null;
+}

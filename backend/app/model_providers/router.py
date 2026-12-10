@@ -3,12 +3,14 @@ from fastapi import APIRouter, Depends
 from app.auth.dependencies import require_admin
 from app.model_providers.catalog import provider_api_keys
 from app.model_providers.models import ModelProviderType
+from app.model_providers.probe import check_provider_key
 from app.model_providers.schemas import (
     ManagedModelResponse,
     ModelDefaultUpdate,
     ModelEnabledUpdate,
     ModelProviderResponse,
     ModelResponse,
+    ProviderKeyCheckResponse,
     WhitelistSyncResponse,
 )
 from app.model_providers.service import ModelService, get_model_service
@@ -25,6 +27,20 @@ async def get_model_providers() -> list[ModelProviderResponse]:
         ModelProviderResponse(name=ModelProviderType(name))
         for name in provider_api_keys()
     ]
+
+
+@router.post("/{provider}/check-key", response_model=ProviderKeyCheckResponse)
+async def check_model_provider_key(
+    provider: ModelProviderType,
+    _: UserDB = Depends(require_admin),  # side-effect auth check
+) -> ProviderKeyCheckResponse:
+    """Ask the provider whether it accepts the configured API key: one cheap
+    authenticated read, no generation. Always a 200 — a rejected or missing
+    key is an answer, carried in `status`."""
+    check = await check_provider_key(provider.value)
+    return ProviderKeyCheckResponse(
+        provider=provider, status=check.status, detail=check.detail
+    )
 
 
 @router.get("/models", response_model=list[ModelResponse])

@@ -7,7 +7,12 @@
  * with `ApiError`. Cache updates belong to the store that calls these.
  */
 import { api } from "@/lib/api/client";
-import type { ManagedModel, Model, WhitelistSyncResult } from "@/types/models";
+import type {
+	ManagedModel,
+	Model,
+	ProviderKeyCheck,
+	WhitelistSyncResult,
+} from "@/types/models";
 
 /** Models enabled for the workspace — what pickers offer. */
 export async function listModels(): Promise<Model[]> {
@@ -52,6 +57,15 @@ export async function clearDefaultModel(): Promise<void> {
 export async function syncWhitelist(): Promise<WhitelistSyncResult> {
 	const response = await api.post<WhitelistSyncResult>(
 		"/model-providers/whitelist/sync",
+	);
+	return response.data;
+}
+
+/** Ask a provider whether it accepts the configured API key (admin only).
+ * A rejected or missing key is an answer (`status`), not a failure. */
+export async function checkProviderKey(provider: string): Promise<ProviderKeyCheck> {
+	const response = await api.post<ProviderKeyCheck>(
+		`/model-providers/${encodeURIComponent(provider)}/check-key`,
 	);
 	return response.data;
 }

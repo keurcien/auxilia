@@ -162,3 +162,35 @@ def test_model_unavailable_error_shape(client, model_service, current_user):
     body = response.json()
     assert body["error"] == "model_unavailable"
     assert body["model_id"] == "claude-opus-4-8"
+
+
+def test_check_key_reports_the_probes_verdict(client, admin_user, monkeypatch):
+    from app.model_providers import router as model_router
+    from app.model_providers.probe import ProviderKeyCheck, ProviderKeyStatus
+
+    async def rejected(provider: str) -> ProviderKeyCheck:
+        assert provider == "anthropic"
+        return ProviderKeyCheck(ProviderKeyStatus.invalid, "The provider rejected it.")
+
+    monkeypatch.setattr(model_router, "check_provider_key", rejected)
+
+    response = client.post("/model-providers/anthropic/check-key")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "provider": "anthropic",
+        "status": "invalid",
+        "detail": "The provider rejected it.",
+    }
+
+
+def test_check_key_is_admin_only(client, current_user):
+    response = client.post("/model-providers/openai/check-key")
+
+    assert response.status_code == 403
+
+
+def test_check_key_rejects_an_unknown_provider(client, admin_user):
+    response = client.post("/model-providers/nope/check-key")
+
+    assert response.status_code == 422

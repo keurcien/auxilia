@@ -84,8 +84,8 @@ export function ServersStep({
 						title="Need your own credentials"
 					/>
 					<p className="-mt-1 mb-4 max-w-[520px] text-[14px] leading-6 text-pretty text-muted-foreground">
-						These ask for an API key or an OAuth client you create with the
-						provider. Add them later from MCP servers.
+						These ask for an API key or an OAuth client. Add them later from
+						the MCP servers settings page.
 					</p>
 					<ListRows>
 						{needsCredentials.map((server) => (

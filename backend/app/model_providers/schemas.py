@@ -5,10 +5,19 @@ from sqlmodel import SQLModel
 
 from app.model_providers.models import ModelProviderType
 from app.model_providers.pricing import TokenPrices
+from app.model_providers.probe import ProviderKeyStatus
 
 
 class ModelProviderResponse(SQLModel):
     name: ModelProviderType
+
+
+class ProviderKeyCheckResponse(BaseModel):
+    """Whether a provider accepts the API key configured for it (see probe.py)."""
+
+    provider: ModelProviderType
+    status: ProviderKeyStatus
+    detail: str | None = None
 
 
 class ModelResponse(BaseModel):

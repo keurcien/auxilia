@@ -11,17 +11,53 @@ import { useMcpServersStore } from "@/stores/mcp-servers-store";
 import { useModelsStore } from "@/stores/models-store";
 import { useUserStore } from "@/stores/user-store";
 import type { OfficialMCPServer } from "@/types/mcp-servers";
-import type { ManagedModel } from "@/types/models";
+import { providerLabel } from "@/lib/model-providers";
+import type { ManagedModel, ProviderKeyCheck } from "@/types/models";
 import * as authApi from "@/lib/api/resources/auth";
 import { requiresStaticOAuthCredentials } from "@/app/(protected)/mcp-servers/lib/mcp-server-create-form";
 import { ACCOUNT_FORM_ID, AccountStep, type AccountValues } from "./account-step";
 import { DoneStep } from "./done-step";
 import { nextDefaultKey, planModelChanges } from "./model-plan";
-import { ModelsStep } from "./models-step";
+import { ModelsStep, providerDescription } from "./models-step";
 import { ServersStep } from "./servers-step";
-import { OnboardingShell, OnboardingStep, StepSwap } from "./shell";
+import { ProviderCheck } from "./provider-check";
+import {
+	OnboardingShell,
+	OnboardingStage,
+	OnboardingStep,
+	StepSwap,
+} from "./shell";
 
 type Step = "account" | "models" | "servers" | "done";
+
+/** The order the models step takes the providers in; any other configured
+ * provider follows. */
+const PROVIDER_ORDER = [
+	"openai",
+	"anthropic",
+	"deepseek",
+	"google",
+	"openrouter",
+];
+
+/** The providers that have models to offer (so, a key), in step order. */
+function providersOf(models: ManagedModel[]): string[] {
+	const rank = (provider: string) => {
+		const at = PROVIDER_ORDER.indexOf(provider);
+		return at === -1 ? PROVIDER_ORDER.length : at;
+	};
+	return [...new Set(models.map((m) => m.provider))].sort(
+		(a, b) => rank(a) - rank(b),
+	);
+}
+
+/** The line that opens a provider's stage, under the models headline: the
+ * first always starts, the last (of several) closes, the others take turns. */
+function providerLine(label: string, index: number, total: number): string {
+	if (index === 0) return `Let's start with ${label}.`;
+	if (index === total - 1) return `Finally, ${label}.`;
+	return `${["Now", "Next", "Then"][(index - 1) % 3]}, ${label}.`;
+}
 
 /** One-click entries only: the others need a key or an OAuth client first. */
 function needsCredentials(server: OfficialMCPServer): boolean {
@@ -30,10 +66,6 @@ function needsCredentials(server: OfficialMCPServer): boolean {
 
 function byName(a: OfficialMCPServer, b: OfficialMCPServer): number {
 	return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-}
-
-function plural(count: number, word: string): string {
-	return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
 /** What to call the admin: the first word of their name. */
@@ -63,13 +95,10 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 	const createMcpServer = useMcpServersStore((state) => state.createMcpServer);
 
 	const [step, setStep] = useState<Step>(start);
-	// Steps already met are shown at once when you come back to them.
-	const [seen, setSeen] = useState<ReadonlySet<Step>>(new Set());
-	const goTo = (next: Step) => {
-		setError(null);
-		setSeen((prev) => new Set(prev).add(step));
-		setStep(next);
-	};
+	// The models step is taken one provider at a time: which one is on stage.
+	const [providerAt, setProviderAt] = useState(0);
+	// Stages already met are shown at once when you come back to them.
+	const [seen, setSeen] = useState<ReadonlySet<string>>(new Set());
 	const [account, setAccount] = useState<AccountValues>({
 		name: "",
 		email: "",
@@ -83,6 +112,15 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 	const [models, setModels] = useState<ManagedModel[]>([]);
 	const [selectedModels, setSelectedModels] = useState<ReadonlySet<string>>(new Set());
 	const [defaultKey, setDefaultKey] = useState<string | null>(null);
+	// Each provider's key check, in flight from the moment the workspace loads
+	// (so the answers are usually there before they are shown), and the
+	// answers as they come.
+	const [keyCheckRuns, setKeyCheckRuns] = useState<
+		Record<string, Promise<ProviderKeyCheck>>
+	>({});
+	const [keyChecks, setKeyChecks] = useState<Record<string, ProviderKeyCheck>>(
+		{},
+	);
 	const [catalog, setCatalog] = useState<OfficialMCPServer[]>([]);
 	const [selectedServers, setSelectedServers] = useState<ReadonlySet<string>>(new Set());
 
@@ -100,6 +138,24 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 			setSelectedModels(new Set(offered.filter((m) => m.isEnabled).map(modelKey)));
 			const flagged = offered.find((m) => m.isDefault);
 			setDefaultKey(flagged ? modelKey(flagged) : null);
+			// Ask every provider about its key now: the answers are usually in
+			// before their step comes up.
+			const runs: Record<string, Promise<ProviderKeyCheck>> = {};
+			for (const provider of providersOf(offered)) {
+				// A check that could not even be asked says nothing about the key.
+				const run = modelsApi
+					.checkProviderKey(provider)
+					.catch((): ProviderKeyCheck => ({
+						provider,
+						status: "unreachable",
+						detail: null,
+					}));
+				runs[provider] = run;
+				void run.then((check) => {
+					setKeyChecks((prev) => ({ ...prev, [provider]: check }));
+				});
+			}
+			setKeyCheckRuns(runs);
 		}
 		if (official.status === "fulfilled") setCatalog(official.value);
 	};
@@ -135,7 +191,7 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 			// would bounce a signed-in user away).
 			window.history.replaceState(null, "", "/welcome");
 			await Promise.all([fetchUser(), loadWorkspace()]);
-			goTo("models");
+			goTo("models", 0);
 		} catch (err: unknown) {
 			setError(getApiErrorMessage(err, "Could not create the account. Please retry."));
 		} finally {
@@ -151,6 +207,22 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 		() => catalog.filter(needsCredentials).sort(byName),
 		[catalog],
 	);
+
+	const providers = useMemo(() => providersOf(models), [models]);
+	const provider: string | undefined = providers[providerAt];
+	// What is on stage: a step, or one provider of the models step.
+	const stage = step === "models" ? `models:${provider ?? "none"}` : step;
+	const goTo = (next: Step, at = providerAt) => {
+		setError(null);
+		setSeen((prev) => new Set(prev).add(stage).add(step));
+		setProviderAt(at);
+		setStep(next);
+	};
+	/** Past the provider on stage: the next one, or the tools. */
+	const leaveProvider = () => {
+		if (providerAt < providers.length - 1) goTo("models", providerAt + 1);
+		else goTo("servers");
+	};
 
 	const toggleModel = (model: ManagedModel, on: boolean) => {
 		const next = new Set(selectedModels);
@@ -185,7 +257,7 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 					isDefault: modelKey(m) === defaultKey,
 				})),
 			);
-			goTo("servers");
+			leaveProvider();
 		} catch (err: unknown) {
 			setError(getApiErrorMessage(err, "Could not save the models. Please retry."));
 			// Some writes may have landed: re-read, so a retry sends only the rest.
@@ -218,12 +290,11 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 			}
 			goTo("done");
 		} catch (err: unknown) {
-			setError(getApiErrorMessage(err, "Could not add the servers. Please retry."));
+			setError(getApiErrorMessage(err, "Could not add the connectors. Please retry."));
 		} finally {
 			setIsSaving(false);
 		}
 	};
-
 
 	if (resuming && (!isAdmin || isLoading)) {
 		return <OnboardingShell step={null}>{null}</OnboardingShell>;
@@ -231,7 +302,7 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 
 	// The panel and its companion stay; only the step inside changes.
 	const frame = (content: ReactNode) => (
-		<OnboardingShell step={step}>
+		<OnboardingShell step={stage} companion={step !== "done"}>
 			<StepSwap step={step}>{content}</StepSwap>
 		</OnboardingShell>
 	);
@@ -252,7 +323,7 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 						form={ACCOUNT_FORM_ID}
 						variant="primary"
 						disabled={isSaving}
-						className="text-[15px]"
+						className="text-[17px]"
 					>
 						{isSaving ? "Creating your account…" : "Continue"}
 					</ModalAction>
@@ -271,50 +342,116 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 	}
 
 	if (step === "models") {
-		const count = selectedModels.size;
-		return frame(
-			<OnboardingStep
-					title={`${who ? `Hi ${who},` : "Hi,"} let's choose the models your team can use.`}
-					description="Switch on the ones you want, and star the default: the model a new chat starts on. You can change all of this later in Workspace settings."
+		const title = `${who ? `Hi ${who},` : "Hi,"} let's choose the models your team can use.`;
+		if (!provider) {
+			return frame(
+				<OnboardingStep
+					title={title}
 					position="2 of 3"
 					paced={paced}
 					error={error}
 					actions={
-						<>
-							<ModalAction
-								variant="cancel"
-								disabled={isSaving}
-								onClick={() => {
-									goTo("servers");
-								}}
-							>
-								Skip
-							</ModalAction>
-							<ModalAction
-								variant="primary"
-								disabled={isSaving || count === 0}
-								onClick={() => {
-									void saveModels();
-								}}
-								className="text-[15px]"
-							>
-								{isSaving ? "Saving…" : "Continue"}
-							</ModalAction>
-						</>
+						<ModalAction
+							variant="primary"
+							onClick={() => {
+								goTo("servers");
+							}}
+							className="text-[17px]"
+						>
+							Continue
+						</ModalAction>
 					}
 				>
 					<ModelsStep
-						models={models}
+						label={null}
+						models={[]}
+						check={undefined}
 						selected={selectedModels}
 						defaultKey={defaultKey}
-						disabled={isSaving}
+						disabled
 						onToggle={toggleModel}
-						onDefault={(model) => {
-							// Starring a model that is off also switches it on.
-							setSelectedModels((prev) => new Set(prev).add(modelKey(model)));
-							setDefaultKey(modelKey(model));
-						}}
+						onDefault={() => {}}
 					/>
+				</OnboardingStep>,
+			);
+		}
+
+		const label = providerLabel(provider);
+		const providerModels = models.filter((m) => m.provider === provider);
+		const check = keyChecks[provider];
+		const run = keyCheckRuns[provider];
+		// The headline stays for every provider; only the stage under it changes.
+		return frame(
+			<OnboardingStep
+				title={title}
+				description="Switch on the models you want and star the default, the one a new chat starts on."
+				paced={paced}
+				staged
+			>
+				<StepSwap step={stage}>
+					<OnboardingStage
+						line={providerLine(label, providerAt, providers.length)}
+						description={providerDescription(label, check)}
+						position="2 of 3"
+						paced={!seen.has(stage)}
+						prelude={
+							run
+								? (done) => (
+										<ProviderCheck
+											provider={provider}
+											label={label}
+											modelCount={providerModels.length}
+											check={run}
+											onDone={done}
+										/>
+									)
+								: undefined
+						}
+						error={error}
+						actions={
+							<>
+								{providerAt > 0 && (
+									<ModalAction
+										variant="cancel"
+										disabled={isSaving}
+										onClick={() => {
+											goTo("models", providerAt - 1);
+										}}
+									>
+										Back
+									</ModalAction>
+								)}
+								<ModalAction
+									variant="primary"
+									disabled={isSaving}
+									onClick={() => {
+										// A provider that refused its key has nothing to save.
+										if (check?.status === "invalid") leaveProvider();
+										else void saveModels();
+									}}
+									className="text-[17px]"
+								>
+									{isSaving ? "Saving…" : "Continue"}
+								</ModalAction>
+							</>
+						}
+					>
+						<ModelsStep
+							label={label}
+							models={providerModels}
+							check={check}
+							selected={selectedModels}
+							defaultKey={defaultKey}
+							disabled={isSaving}
+							onToggle={toggleModel}
+							onDefault={(model) => {
+								// Starring a model that is off also switches it on.
+								setSelectedModels((prev) => new Set(prev).add(modelKey(model)));
+								setDefaultKey(modelKey(model));
+							}}
+						/>
+					</OnboardingStage>
+				</StepSwap>
 			</OnboardingStep>,
 		);
 	}
@@ -325,69 +462,63 @@ export function Onboarding({ start }: { start: "account" | "models" }) {
 		).length;
 		return frame(
 			<OnboardingStep
-					title="Now, let's connect a few tools."
-					description="MCP servers give agents their tools: search, tickets, documents. Add a few from the official catalog; each member signs in with their own account the first time they use one."
-					position="3 of 3"
-					paced={paced}
-					error={error}
-					actions={
-						<>
-							<ModalAction
-								variant="cancel"
-								disabled={isSaving}
-								onClick={() => {
-									goTo("models");
-								}}
-							>
-								Back
-							</ModalAction>
-							<ModalAction
-								variant="primary"
-								disabled={isSaving}
-								onClick={() => {
-									if (count === 0) goTo("done");
-									else void saveServers();
-								}}
-								className="text-[15px]"
-							>
-								{isSaving ? "Adding…" : "Continue"}
-							</ModalAction>
-						</>
-					}
-				>
-					<ServersStep
-						ready={readyServers}
-						needsCredentials={credentialServers}
-						selected={selectedServers}
-						disabled={isSaving}
-						onToggle={(server, on) => {
-							setSelectedServers((prev) => {
-								const next = new Set(prev);
-								if (on) next.add(server.url);
-								else next.delete(server.url);
-								return next;
-							});
-						}}
-					/>
+				title="Now, let's add a few connectors."
+				position="3 of 3"
+				paced={paced}
+				error={error}
+				actions={
+					<>
+						<ModalAction
+							variant="cancel"
+							disabled={isSaving}
+							onClick={() => {
+								goTo("models", Math.max(0, providers.length - 1));
+							}}
+						>
+							Back
+						</ModalAction>
+						<ModalAction
+							variant="primary"
+							disabled={isSaving}
+							onClick={() => {
+								if (count === 0) goTo("done");
+								else void saveServers();
+							}}
+							className="text-[17px]"
+						>
+							{isSaving ? "Adding…" : "Continue"}
+						</ModalAction>
+					</>
+				}
+			>
+				<ServersStep
+					ready={readyServers}
+					needsCredentials={credentialServers}
+					selected={selectedServers}
+					disabled={isSaving}
+					onToggle={(server, on) => {
+						setSelectedServers((prev) => {
+							const next = new Set(prev);
+							if (on) next.add(server.url);
+							else next.delete(server.url);
+							return next;
+						});
+					}}
+				/>
 			</OnboardingStep>,
 		);
 	}
 
-	const enabled = models.filter((m) => m.isEnabled);
-	const defaultModel = enabled.find((m) => m.isDefault);
-	const installed = catalog.filter((s) => s.isInstalled).length;
-	const summary = [
-		enabled.length > 0 && plural(enabled.length, "model"),
-		defaultModel && `${defaultModel.displayName} by default`,
-		installed > 0 && plural(installed, "MCP server"),
-	].filter((part): part is string => Boolean(part));
-
 	return frame(
-		<OnboardingStep
-			title={who ? `You're all set, ${who}.` : "You're all set."}
-			paced={paced}
-		>
-			<DoneStep summary={summary} />
-		</OnboardingStep>,
+		<>
+			{/* No companion above the close: its words sit nearer the middle. */}
+			<div className="h-[clamp(0px,7vh,90px)] shrink-0" />
+			<OnboardingStep
+				title={who ? `You're all set, ${who}.` : "You're all set."}
+				paced={paced}
+			>
+				<DoneStep />
+			</OnboardingStep>
+		</>,
 	);
 }
