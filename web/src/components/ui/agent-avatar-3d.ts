@@ -281,6 +281,9 @@ export function renderStill(look: Look3D, width: number, height: number): Promis
 /* ---------- live ---------- */
 
 const HOP_MS = 650;
+/** Dispatched on a live avatar's host to make it hop (`hopOn` on AgentAvatar,
+ * which names the event itself so as not to pull this module in early). */
+const HOP_EVENT = "avatar:hop";
 const HOP_HEIGHT = 0.36;
 
 /** The hop at progress `p` (0→1): how high the head is, and how squashed
@@ -335,8 +338,9 @@ export function mountLive(
 	};
 	window.addEventListener("pointermove", onMove, { passive: true });
 
-	// A hop when the pointer lands on (or focus reaches) `hopTrigger`. Only the
-	// head leaves the ground: the shadow stays put, shrinking and fading.
+	// A hop when the pointer lands on (or focus reaches) `hopTrigger`, or when
+	// `host` is sent a HOP_EVENT. Only the head leaves the ground: the shadow
+	// stays put, shrinking and fading.
 	let hopStart = -1e9;
 	const onHop = () => {
 		if (still.matches) return;
@@ -345,6 +349,7 @@ export function mountLive(
 	};
 	hopTrigger?.addEventListener("pointerenter", onHop);
 	hopTrigger?.addEventListener("focusin", onHop);
+	host.addEventListener(HOP_EVENT, onHop);
 
 	// Only animate while on screen and the tab is visible.
 	let visible = true;
@@ -402,6 +407,7 @@ export function mountLive(
 		window.removeEventListener("pointermove", onMove);
 		hopTrigger?.removeEventListener("pointerenter", onHop);
 		hopTrigger?.removeEventListener("focusin", onHop);
+		host.removeEventListener(HOP_EVENT, onHop);
 		dispose(avatar.root);
 		renderer.dispose();
 		renderer.forceContextLoss();

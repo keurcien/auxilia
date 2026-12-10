@@ -1,42 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, Sparkles, Star } from "lucide-react";
-import { ModelSelectorLogo } from "@/components/ai-elements/model-selector";
+import { RefreshCw, Sparkles } from "lucide-react";
+import { groupByProvider, modelKey, ModelRow } from "@/components/models/model-row";
 import { ListEmptyState } from "@/components/layout/list-toolbar";
-import {
-	ListRow,
-	ListRowActions,
-	ListRowLead,
-	ListRows,
-} from "@/components/layout/list-rows";
-import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { ListRows } from "@/components/layout/list-rows";
 import * as modelsApi from "@/lib/api/resources/models";
 import { isApiError } from "@/lib/api/errors";
+import { providerLabel } from "@/lib/model-providers";
 import { useModelsStore } from "@/stores/models-store";
 import type { ManagedModel, WhitelistSyncResult } from "@/types/models";
 import {
-	RoundFigure,
 	SettingsAction,
 	SettingsGroupHeading,
 	SettingsIntro,
 	SettingsStatus,
 } from "@/components/layout/settings-ui";
-
-const PROVIDER_LABELS = new Map<string, string>([
-	["openai", "OpenAI"],
-	["anthropic", "Anthropic"],
-	["google", "Google"],
-	["deepseek", "DeepSeek"],
-	["xiaomi", "Xiaomi"],
-	["openrouter", "OpenRouter"],
-	["meta", "Meta"],
-]);
-
-function providerLabel(provider: string): string {
-	return PROVIDER_LABELS.get(provider) ?? provider;
-}
 
 function apiErrorDetail(error: unknown): string | null {
 	return isApiError(error) ? error.detail : null;
@@ -50,20 +29,6 @@ function syncSummary(result: WhitelistSyncResult): string {
 		.filter(Boolean)
 		.join(", ");
 	return `Catalog synced — ${changes || "no changes"} (${result.modelCount} models).`;
-}
-
-// The model, then the star and the switch.
-const MODEL_GRID = "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6";
-
-/** What the model can do, in words under its id. */
-function capabilities(model: ManagedModel): string {
-	return [
-		model.modelId,
-		model.multimodal && "Multimodal",
-		model.supportsStructuredOutput && "Structured output",
-	]
-		.filter(Boolean)
-		.join(" · ");
 }
 
 interface WorkspaceModelsProps {
@@ -133,16 +98,8 @@ export default function WorkspaceModels({
 		void loadManaged();
 	}, [loadManaged]);
 
-	// Group rows by provider, preserving whitelist order.
-	const providerGroups = useMemo(() => {
-		const groups = new Map<string, ManagedModel[]>();
-		for (const model of models) {
-			const existing = groups.get(model.provider);
-			if (existing) existing.push(model);
-			else groups.set(model.provider, [model]);
-		}
-		return [...groups.entries()];
-	}, [models]);
+	// Rows by provider, preserving whitelist order.
+	const providerGroups = useMemo(() => groupByProvider(models), [models]);
 
 	const handleToggle = async (model: ManagedModel, isEnabled: boolean) => {
 		const key = `${model.provider}/${model.modelId}`;
@@ -310,90 +267,39 @@ export default function WorkspaceModels({
 				/>
 				<ListRows>
 					{providerModels.map((model) => {
-						const key = `${model.provider}/${model.modelId}`;
+						const key = modelKey(model);
 						return (
 							<li key={key}>
-								<ListRow grid={MODEL_GRID} label={model.displayName}>
-									<ListRowLead
-										muted={!model.isEnabled}
-										figure={
-											<RoundFigure muted={!model.isEnabled}>
-												<ModelSelectorLogo
-													provider={model.chefSlug}
-													className="size-[18px]"
-												/>
-											</RoundFigure>
-										}
-										title={model.displayName}
-										meta={
-											model.deprecated ? (
-												<span className="text-destructive">No longer supported</span>
-											) : model.isDefault ? (
-												<span className="font-medium text-petrol dark:text-panel-terminal">
-													Default
-												</span>
-											) : undefined
-										}
-										subtitle={capabilities(model)}
-									/>
-									<ListRowActions>
-										<Tooltip>
-											<TooltipTrigger asChild>
-												<button
-													type="button"
-													aria-label={
-														model.isDefault
-															? `Unset ${model.displayName} as the workspace default`
-															: `Set ${model.displayName} as the workspace default`
-													}
-													// Only an enabled, supported model can be the default;
-													// default changes are serialized (they rewrite every
-													// row's flag), so all stars lock while one is in flight.
-													disabled={
-														pendingKeys.has(key) ||
-														isSyncing ||
-														isDefaultUpdating ||
-														!model.isEnabled ||
-														model.deprecated
-													}
-													onClick={() => {
-														void handleSetDefault(model);
-													}}
-													className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-petrol/40 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent dark:hover:bg-white/5"
-												>
-													<Star
-														className={
-															model.isDefault
-																? "size-4 fill-current text-petrol dark:text-panel-terminal"
-																: "size-4"
-														}
-													/>
-												</button>
-											</TooltipTrigger>
-											<TooltipContent side="top" sideOffset={6}>
-												{model.isDefault
-													? "Unset as default (back to automatic)"
-													: "Set as workspace default"}
-											</TooltipContent>
-										</Tooltip>
-										<Switch
-											checked={model.isEnabled}
-											aria-label={`Enable ${model.displayName} (${model.modelId})`}
-											// Deprecated rows can only be turned off; a sync in
-											// flight would overwrite concurrent toggles, so rows
-											// lock while it runs.
-											disabled={
-												pendingKeys.has(key) ||
-												isSyncing ||
-												(model.deprecated && !model.isEnabled)
-											}
-											onCheckedChange={(checked) => {
-												void handleToggle(model, checked);
-											}}
-											className="ml-2"
-										/>
-									</ListRowActions>
-								</ListRow>
+								<ModelRow
+									model={model}
+									isEnabled={model.isEnabled}
+									isDefault={model.isDefault}
+									// Only an enabled, supported model can be the default;
+									// default changes are serialized (they rewrite every
+									// row's flag), so all stars lock while one is in flight.
+									starDisabled={
+										pendingKeys.has(key) ||
+										isSyncing ||
+										isDefaultUpdating ||
+										!model.isEnabled ||
+										model.deprecated
+									}
+									starUnsets
+									// Deprecated rows can only be turned off; a sync in
+									// flight would overwrite concurrent toggles, so rows
+									// lock while it runs.
+									switchDisabled={
+										pendingKeys.has(key) ||
+										isSyncing ||
+										(model.deprecated && !model.isEnabled)
+									}
+									onStar={() => {
+										void handleSetDefault(model);
+									}}
+									onToggle={(checked) => {
+										void handleToggle(model, checked);
+									}}
+								/>
 							</li>
 						);
 					})}

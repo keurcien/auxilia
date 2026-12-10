@@ -168,6 +168,8 @@ interface AgentAvatarProps {
 	/** With `motion`, hop when the pointer enters (or focus reaches) the link
 	 * or button around the avatar. */
 	hop?: boolean;
+	/** With `motion`, hop each time this value changes (a step, a count). */
+	hopOn?: unknown;
 	className?: string;
 }
 
@@ -330,7 +332,7 @@ const stillKey = (look: { tint: string; shape: Shape }, width: number) =>
  * WebGL the flat SVG avatar is shown instead.
  */
 export function AgentAvatar(props: AgentAvatarProps) {
-	const { color, emoji, size = "md", motion = false, hop = false, className } = props;
+	const { color, emoji, size = "md", motion = false, hop = false, hopOn, className } = props;
 	const width = typeof size === "number" ? size : SIZE_PX[size];
 	const height = Math.round(width * 1.1);
 	const tint = agentTint(color);
@@ -383,6 +385,15 @@ export function AgentAvatar(props: AgentAvatarProps) {
 			cleanup?.();
 		};
 	}, [motion, hop, look, width, height]);
+
+	// The scene does the hop (see HOP_EVENT in agent-avatar-3d): the head
+	// leaves the ground and its shadow stays. Nothing to hop before it mounts.
+	const lastHopOn = useRef(hopOn);
+	useEffect(() => {
+		if (lastHopOn.current === hopOn) return;
+		lastHopOn.current = hopOn;
+		liveRef.current?.dispatchEvent(new Event("avatar:hop"));
+	}, [hopOn]);
 
 	if (failed) return <AgentAvatar2D {...props} />;
 
