@@ -219,6 +219,17 @@ servers:
       run flows, inspect runs and artifacts, and manage workspace automation
       through each user's existing permissions.
 
+  - name: Revenue Scout
+    url: "https://revenuescout.ai/api/mcp"
+    auth_type: oauth2
+    icon_url: "https://revenuescout.ai/brand/revenue-scout-icon-512.png"
+    supports_dcr: true
+    description: >-
+      Revenue Scout helps sales teams find relevant public conversations.
+      Its MCP server lets AI assistants review saved leads and source evidence,
+      inspect reply drafts, and work with explicitly approved workflows using
+      each user's granted permissions.
+
   - name: Sentry
     url: "https://mcp.sentry.dev/mcp"
     auth_type: oauth2
