@@ -127,7 +127,14 @@ async def _handle_post_request_isolated(
                 message=f"MCP request failed before receiving a response: {exc}",
             ),
         )
-        await ctx.read_stream_writer.send(SessionMessage(reply))
+        try:
+            await ctx.read_stream_writer.send(SessionMessage(reply))
+        except Exception as send_exc:  # noqa: BLE001 - delivery is best effort
+            logger.warning(
+                "Unable to deliver MCP transport error for request %r: %s",
+                message.id,
+                send_exc,
+            )
 
 
 _ORIGINAL_HANDLE_POST_REQUEST = StreamableHTTPTransport._handle_post_request

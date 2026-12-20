@@ -13,6 +13,7 @@ from mcp.types import (
 )
 
 import app.mcp.client.connection as connection
+from app.mcp.client.exceptions import OAuthAuthorizationRequired
 
 
 class _Sink:
@@ -89,6 +90,47 @@ async def test_a_successful_post_is_untouched(monkeypatch):
     await transport._handle_post_request(ctx)
 
     assert calls == [(transport, ctx)]
+    assert sink.sent == []
+
+
+async def test_a_failed_error_delivery_is_logged_not_raised(monkeypatch, caplog):
+    class _BrokenSink:
+        async def send(self, item: SessionMessage) -> None:
+            raise OSError("read stream closed")
+
+    request = JSONRPCRequest(jsonrpc="2.0", id=3, method="tools/list")
+    ctx = _ctx(request, _BrokenSink())
+
+    async def fail(_transport, _ctx):
+        raise OSError("connection reset by peer")
+
+    monkeypatch.setattr(connection, "_ORIGINAL_HANDLE_POST_REQUEST", fail)
+
+    await StreamableHTTPTransport("http://example.test/mcp")._handle_post_request(ctx)
+
+    assert "Unable to deliver MCP transport error for request 3" in caplog.text
+
+
+async def test_oauth_requirement_escapes_the_transport_unchanged(monkeypatch):
+    sink = _Sink()
+    request = JSONRPCRequest(jsonrpc="2.0", id=5, method="tools/list")
+    ctx = _ctx(request, sink)
+    required = OAuthAuthorizationRequired(
+        "https://auth.example/authorize?client_id=abc"
+    )
+
+    async def needs_auth(_transport, _ctx):
+        raise required
+
+    monkeypatch.setattr(connection, "_ORIGINAL_HANDLE_POST_REQUEST", needs_auth)
+
+    with pytest.raises(OAuthAuthorizationRequired) as exc_info:
+        await StreamableHTTPTransport("http://example.test/mcp")._handle_post_request(
+            ctx
+        )
+
+    assert exc_info.value is required
+    assert exc_info.value.url == "https://auth.example/authorize?client_id=abc"
     assert sink.sent == []
 
 
