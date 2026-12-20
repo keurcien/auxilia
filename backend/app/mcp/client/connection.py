@@ -27,6 +27,12 @@ auxilia needs on top of the framework defaults are decided once:
   HTML to the MCP session, so terminating it kills the token before the
   browser uses it. The SDK transport takes ``terminate_on_close``; FastMCP's
   ``StreamableHttpTransport`` does not forward it, hence the small subclass.
+* **POST request isolation.** The SDK streamable-HTTP transport starts each
+  request POST as a bare task in its shared task group. A dropped connection or
+  read error from that task therefore aborts the whole session with an
+  unhandled ``ExceptionGroup``. We catch it on the transport method and answer
+  the waiting request with a JSON-RPC error, so the model gets a tool error and
+  can keep going.
 
 The FastMCP client is reentrant and hosts its session in a background task, so
 its context manager may be entered and exited from different tasks — the
@@ -36,7 +42,7 @@ reason the runtime used to host every session in a dedicated task is gone.
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any, Unpack
@@ -47,9 +53,17 @@ from fastmcp.client.transports import StreamableHttpTransport
 from fastmcp.client.transports.base import SessionKwargs, TransportOptions
 from mcp import ClientSession
 from mcp.client import advertise
-from mcp.client.streamable_http import streamable_http_client
+from mcp.client.streamable_http import StreamableHTTPTransport, streamable_http_client
 from mcp.shared._httpx_utils import create_mcp_http_client
-from mcp.types import CallToolResult, Implementation
+from mcp.shared.message import SessionMessage
+from mcp.types import (
+    INTERNAL_ERROR,
+    CallToolResult,
+    ErrorData,
+    Implementation,
+    JSONRPCError,
+    JSONRPCRequest,
+)
 
 from app.mcp.client.exceptions import as_oauth_required
 from app.version import __version__
@@ -71,6 +85,61 @@ UI_EXTENSION = "io.modelcontextprotocol/ui"
 UI_CAPABILITY = {"mimeTypes": ["text/html;profile=mcp-app"]}
 
 CLIENT_INFO = Implementation(name="auxilia", version=__version__)
+
+
+async def _handle_post_request_isolated(
+    original: Callable[[StreamableHTTPTransport, Any], Awaitable[None]],
+    transport: StreamableHTTPTransport,
+    ctx: Any,
+) -> None:
+    """Run one SDK POST task without letting a transport error poison the group.
+
+    ``mcp.client.streamable_http.post_writer`` launches ``_handle_post_request``
+    in the session's shared anyio task group with no error handling. A dropped
+    connection or read error therefore escapes as a task-group
+    ``ExceptionGroup`` during teardown, outside every tool-call safety net. For
+    a request we send back a correlated JSON-RPC error so the model sees a
+    failed tool call and can continue; notifications have no waiter and are
+    logged rather than raised.
+    """
+    try:
+        await original(transport, ctx)
+    except (
+        Exception
+    ) as exc:  # keep the session task group alive; auth is re-raised below
+        if as_oauth_required(exc) is not None:
+            # Authentication is a control-flow signal, not a tool failure.
+            raise
+        message = ctx.session_message.message
+        if not isinstance(message, JSONRPCRequest):
+            logger.warning(
+                "Ignoring MCP transport error for %s: %s",
+                type(message).__name__,
+                exc,
+            )
+            return
+        logger.warning("MCP transport error for request %r: %s", message.id, exc)
+        reply = JSONRPCError(
+            jsonrpc="2.0",
+            id=message.id,
+            error=ErrorData(
+                code=INTERNAL_ERROR,
+                message=f"MCP request failed before receiving a response: {exc}",
+            ),
+        )
+        await ctx.read_stream_writer.send(SessionMessage(reply))
+
+
+_ORIGINAL_HANDLE_POST_REQUEST = StreamableHTTPTransport._handle_post_request
+
+
+async def _isolated_handle_post_request(
+    self: StreamableHTTPTransport, ctx: Any
+) -> None:
+    await _handle_post_request_isolated(_ORIGINAL_HANDLE_POST_REQUEST, self, ctx)
+
+
+StreamableHTTPTransport._handle_post_request = _isolated_handle_post_request  # type: ignore[method-assign]
 
 
 @dataclass(frozen=True)
