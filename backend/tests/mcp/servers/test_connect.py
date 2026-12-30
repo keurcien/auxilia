@@ -177,7 +177,7 @@ def _callback(client, issuer="abc123", query="code=xyz&state=st"):
 
 
 def _finished(service, data=None, name="Notion"):
-    result = SimpleNamespace(data=data or {}, account=str(uuid4()))
+    result = SimpleNamespace(data=data or {}, account=str(uuid4()), repeated=False)
     service.finish_connect.return_value = (result, SimpleNamespace(name=name))
 
 
@@ -249,6 +249,8 @@ def test_a_link_from_slack_reports_back_to_its_thread(
 
     assert _callback(client).status_code == 200
 
+    service.finish_connect.return_value[0].repeated = True
+    assert _callback(client).status_code == 200
     notify.assert_awaited_once_with(target, "Notion")
 
 

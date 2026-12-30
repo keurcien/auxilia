@@ -13,6 +13,7 @@ import pytest
 from fakeredis import FakeServer, aioredis
 from mcp.client.oauth import AuthorizationRequiredError, OAuthUnavailableError
 
+from app.exceptions import MCPAuthorizationUnavailableError, status_for
 from app.mcp.client import connectivity
 from app.mcp.servers.models import MCPAuthType
 
@@ -49,14 +50,25 @@ async def test_is_authorized_oauth_refresh_asks_for_a_usable_access_token():
     get_access_token.assert_awaited_once()
 
 
-@pytest.mark.parametrize("error", [AuthorizationRequiredError, OAuthUnavailableError])
-async def test_is_authorized_oauth_is_false_when_no_token_can_be_had(error):
-    """Not connected, a refresh the provider refused, a provider that is down:
-    all read as not authorized, and none of them raises."""
-    with _auth(get_access_token=AsyncMock(side_effect=error())):
-        assert (
-            await connectivity.is_authorized(_server(MCPAuthType.oauth2), "u1") is False
-        )
+async def test_authorization_required_reads_as_disconnected():
+    with _auth(get_access_token=AsyncMock(side_effect=AuthorizationRequiredError())):
+        assert not await connectivity.is_authorized(_server(MCPAuthType.oauth2), "u1")
+
+
+async def test_outage_is_not_a_reconnect_prompt_or_a_cached_positive():
+    server = _server(MCPAuthType.oauth2, uuid4())
+    unavailable = AsyncMock(side_effect=OAuthUnavailableError())
+    with _auth(get_access_token=unavailable):
+        with pytest.raises(MCPAuthorizationUnavailableError) as exc:
+            await connectivity.is_authorized(server, "u1")
+        assert status_for(exc.value) == 503
+        assert await connectivity.probe_authorization([server], "u1") == {
+            server.id: True
+        }
+    with _auth(get_access_token=AsyncMock(side_effect=AuthorizationRequiredError())):
+        assert await connectivity.probe_authorization([server], "u1") == {
+            server.id: False
+        }
 
 
 @pytest.mark.parametrize(

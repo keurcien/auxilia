@@ -13,7 +13,7 @@ For servers that accept a static API key or token:
 1. Select **API Key** as the auth type
 2. Paste the key
 
-**auxilia** encrypts the key with **AES-GCM** before writing it to the database (the encryption key is derived from the `SALT` environment variable — see `app/mcp/servers/encryption.py`). On every request the key is sent as:
+**auxilia** encrypts the key before writing it to the database. The encryption key is derived from `SALT` in `app/utils/encryption.py`. On every request the key is sent as:
 
 ```
 Authorization: Bearer <your-api-key>
@@ -62,19 +62,29 @@ The redirect URI to configure in the provider is specific to each provider's sig
 
 You don't work out `<issuer_hash>` yourself. In the server's form, fill in the server address, then click **Show** next to **Redirect URI** and copy the value. Two servers that share a sign-in service (two Google servers, say) share a redirect URI.
 
-**Upgrading:** earlier versions used `<FRONTEND_URL>/api/backend/mcp-servers/oauth/callback` for every provider. After upgrading, add the new URI to each OAuth app you created by hand — existing connections keep working, but new sign-ins fail with a redirect URI mismatch until you do. Servers using Dynamic Client Registration need no change.
+**Upgrading:** earlier versions used `<FRONTEND_URL>/api/backend/mcp-servers/oauth/callback` for every provider. Register the new URI for every manually configured OAuth app before users sign in again. Dynamic Client Registration handles this automatically.
+
+Run the database migration to add the issuer column before starting the updated backend. Update the API and workers together because the Redis key format changes. Restart any sign-in that was in progress during the upgrade.
+
+On first use, auxilia imports existing tokens when the stored issuer matches the current one. Users must reconnect if the old issuer is missing or different. Check the connections of scheduled trigger owners after upgrading.
 
 Signing in happens in the browser that started it: the callback is accepted only from the same auxilia account and browser session that clicked **Connect**. A connect link opened where you aren't signed in to auxilia sends you to sign in first.
+
+### OAuth requirements
+
+The authorization server must advertise S256 PKCE. The SDK also requires HTTPS outside loopback by default.
+
+To allow HTTP on a trusted network, set `MCP_OAUTH_ALLOW_HTTP_URLS` to a JSON array of exact MCP server URLs, such as `["http://internal-mcp:8080/mcp"]`, and restart the API and workers. The list defaults to empty. These servers must still advertise S256.
 
 ## Token storage
 
 OAuth tokens live in Redis under keys of the form:
 
 ```
-mcp:{user_id}:{mcp_server_id}:oauth_tokens
+mcp:{user_id}:{mcp_server_id}:oauth_tokens:{sdk_key}
 ```
 
-Each user has their own token set for every MCP server they've connected. Tokens are refreshed automatically when they expire. OAuth client secrets (for static-credential servers) are encrypted with AES-GCM in Postgres.
+The SDK key includes the exact server URL. Auxilia encrypts tokens and pending authorizations in Redis and static client secrets in Postgres. The SDK refreshes tokens automatically when possible. A provider requesting additional permissions requires a new sign-in.
 
 ## Reconnecting and resetting
 

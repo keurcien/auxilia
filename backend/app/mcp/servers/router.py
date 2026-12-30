@@ -10,6 +10,7 @@ from mcp.client.oauth import (
     OAuthError,
     PreRegistrationRequiredError,
 )
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.mcp_servers.service import (
@@ -203,7 +204,7 @@ async def revoke_mcp_server_connection(
     return await service.delete_connection(server_id, user_id)
 
 
-def _oauth_error_page(exc: OAuthError) -> HTMLResponse:
+def _oauth_error_page(exc: OAuthError | RedisError) -> HTMLResponse:
     """The page for a flow the SDK refused. Its messages are written for
     developers, so only the cases a user can act on are spelled out."""
     if isinstance(exc, PreRegistrationRequiredError):
@@ -287,8 +288,12 @@ async def connect_mcp_server(
         provider_url = await service.start_connect(
             server, current_user, session_id, read_connect_context(ctx)
         )
-    except OAuthError as exc:
-        logger.warning("Could not start OAuth for MCP server %s: %s", server_id, exc)
+    except (OAuthError, RedisError) as exc:
+        logger.warning(
+            "Could not start OAuth for MCP server %s (%s)",
+            server_id,
+            type(exc).__name__,
+        )
         return _oauth_error_page(exc)
     except DomainError as exc:
         return result_page("Cannot connect", str(exc), status_code=status_for(exc))
@@ -316,12 +321,15 @@ async def oauth_callback(
         result, server = await service.finish_connect(
             callback_url(issuer_hash, request.url.query), current_user.id, session_id
         )
-    except OAuthError as exc:
-        logger.warning("OAuth callback failed (%s): %s", exc.reason, exc)
+    except (OAuthError, RedisError) as exc:
+        logger.warning(
+            "OAuth callback failed (%s)",
+            exc.reason if isinstance(exc, OAuthError) else type(exc).__name__,
+        )
         return _oauth_error_page(exc)
 
-    server_name = server.name if server else "the server"
-    if slack := result.data.get("slack"):
+    server_name = server.name
+    if not result.repeated and (slack := result.data.get("slack")):
         await notify_connected(slack, server_name)
     return result_page(
         "Connected",

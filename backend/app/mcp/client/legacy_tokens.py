@@ -4,8 +4,8 @@ TEMPORARY. Until that move, a connection was three Redis keys per user and
 server — ``tokens`` (encrypted), ``client_info`` and ``oauth_metadata`` — in
 shapes the SDK's old ``TokenStorage`` defined. The first time such a
 connection is used, it is handed to the SDK (``UserAuth.set_tokens``) and the
-old keys are deleted, so nobody has to reconnect and scheduled triggers keep
-running across the upgrade.
+old keys are deleted only after a safe import or a definitive rejection.
+Connections with no verifiable original issuer must reconnect.
 
 Delete this module, and its one call in ``connectivity.oauth_auth``, once
 deployments have run long enough for active connections to have been imported.
@@ -15,13 +15,17 @@ A connection that is never imported simply asks its user to connect again.
 import json
 import logging
 from datetime import datetime
+from urllib.parse import urlsplit
 
+from cryptography.fernet import InvalidToken
 from mcp.client.oauth import (
-    OAuthUnavailableError,
+    AuthorizationServerMetadata,
+    OAuthError,
     RegisteredClient,
     Tokens,
     UserAuth,
 )
+from redis.exceptions import RedisError, WatchError
 
 from app.redis_client import get_redis
 from app.utils.encryption import decrypt_value
@@ -32,9 +36,18 @@ logger = logging.getLogger(__name__)
 _LEGACY_KEYS = ("tokens", "client_info", "oauth_metadata")
 
 
-def _build_tokens(stored: dict, client_info: dict | None, discovery) -> Tokens:
+def _issuer(issuer: str) -> str:
+    """Match the SDK's tolerance for a slash on an origin, never on a path."""
+    parts = urlsplit(issuer)
+    if parts.path == "/" and not parts.query and not parts.fragment:
+        return issuer.removesuffix("/")
+    return issuer
+
+
+def _build_tokens(
+    stored: dict, client_info: dict | None, server: AuthorizationServerMetadata
+) -> Tokens:
     payload = stored["token_payload"]
-    server = discovery.authorization_server
     client = None
     if client_info and client_info.get("client_id"):
         client = RegisteredClient(
@@ -53,7 +66,6 @@ def _build_tokens(stored: dict, client_info: dict | None, discovery) -> Tokens:
         expires_at=expires_at,
         scopes=tuple((payload.get("scope") or "").split()),
         authorization_server=server,
-        resource=discovery.resource,
         client=client,
     )
 
@@ -68,32 +80,66 @@ async def import_legacy_tokens(auth: UserAuth) -> None:
     """
     redis = get_redis()
     base = f"mcp:{auth.user_id}:{auth.account}"
-    raw = await redis.get(f"{base}:tokens")
-    if not raw:
-        return
-
+    keys = [f"{base}:{name}" for name in _LEGACY_KEYS]
     try:
-        stored = json.loads(decrypt_value(raw))
-        raw_client = await redis.get(f"{base}:client_info")
-        client_info = json.loads(raw_client) if raw_client else None
-        discovery = await auth.discover()
-        tokens = _build_tokens(stored, client_info, discovery)
-        await auth.set_tokens(tokens, overwrite=False)
-    except OAuthUnavailableError:
-        logger.warning(
-            "Could not import stored tokens for MCP server %s yet; will retry",
-            auth.account,
-        )
+        # A single snapshot avoids combining credentials from different writes.
+        raw, raw_client, raw_metadata = snapshot = await redis.mget(keys)
+        if not raw:
+            return
+
+        try:
+            stored = json.loads(decrypt_value(raw))
+            client_info = json.loads(raw_client) if raw_client else None
+            # Use the ORIGINAL issuer. set_tokens discovers the current issuer,
+            # compares the two, and replaces the old endpoints with fresh ones.
+            metadata = json.loads(raw_metadata or "{}")
+            server = AuthorizationServerMetadata(
+                issuer=metadata["issuer"], token_endpoint=metadata["token_endpoint"]
+            )
+            original_issuer = _issuer(server.issuer)
+            tokens = _build_tokens(stored, client_info, server)
+        except (
+            InvalidToken,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OverflowError,
+        ):
+            logger.warning(
+                "Invalid legacy OAuth data for server %s; reconnect required",
+                auth.account,
+            )
+        else:
+            discovery = await auth.discover()
+            if original_issuer != _issuer(discovery.authorization_server.issuer):
+                logger.warning(
+                    "Legacy OAuth issuer changed for server %s; reconnect required",
+                    auth.account,
+                )
+            else:
+                # The SDK independently verifies the issuer again. Discovery or
+                # storage errors (including inconsistent metadata) are retryable.
+                await auth.set_tokens(
+                    tokens.model_copy(update={"resource": discovery.resource}),
+                    overwrite=False,
+                )
+
+        # A concurrent importer or old worker may have changed the connection
+        # while discovery ran. Only remove the snapshot we actually processed.
+        async with redis.pipeline(transaction=True) as pipe:
+            await pipe.watch(*keys)
+            if await pipe.mget(keys) != snapshot:
+                return
+            pipe.multi()
+            pipe.delete(*keys)
+            await pipe.execute()
+    except WatchError:
         return
-    except Exception as exc:  # noqa: BLE001 — unreadable, mismatched or refused alike
-        # Not `exc_info`: a traceback here can carry token material.
+    except (RedisError, OAuthError) as exc:
+        # Never log the exception text: provider responses can contain secrets.
         logger.warning(
-            "Dropping stored tokens for MCP server %s that cannot be imported (%s); "
-            "the user will be asked to reconnect",
+            "Could not import OAuth data for server %s (%s); will retry",
             auth.account,
             type(exc).__name__,
         )
-    else:
-        logger.info("Imported stored tokens for MCP server %s", auth.account)
-
-    await redis.delete(*(f"{base}:{name}" for name in _LEGACY_KEYS))

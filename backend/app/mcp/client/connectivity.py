@@ -25,12 +25,14 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from fastmcp.client import Client
-from mcp.client.oauth import OAuthError, UserAuth
+from mcp.client.oauth import AuthorizationRequiredError, OAuthError, UserAuth
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.exceptions import DomainValidationError
+from app.exceptions import DomainValidationError, MCPAuthorizationUnavailableError
 from app.mcp.client.connection import ConnectionSpec, open_client
 from app.mcp.client.exceptions import OAuthAuthorizationRequired
+from app.mcp.client.flows import challenge_key
 from app.mcp.client.legacy_tokens import import_legacy_tokens
 from app.mcp.client.oauth import user_auth
 from app.mcp.client.urls import connect_url
@@ -183,24 +185,23 @@ async def is_authorized(
     if server.auth_type in (MCPAuthType.none, MCPAuthType.api_key):
         return True
 
-    auth = await oauth_auth(server, user_id)
-    if not refresh:
-        return (await auth.status()).state == "authorized"
     try:
-        # Refreshes a token that is about to expire, and returns without any
-        # network work when the stored one is still good.
+        # A rejected token can still be unexpired. Polling must wait for the
+        # callback instead of closing the popup on that old credential.
+        if await get_redis().exists(challenge_key(user_id, str(server.id), server.url)):
+            return False
+        auth = await oauth_auth(server, user_id)
+        if not refresh:
+            return (await auth.status()).state == "authorized"
         await auth.get_access_token()
-    except OAuthError as exc:
-        # `AuthorizationRequiredError` is the plain "not connected". Anything
-        # else — the provider is down, the refresh is backing off — keeps the
-        # stored tokens and reads as not connected for now.
-        logger.debug(
-            "MCP server %s is not authorized for user %s: %s",
-            server.id,
-            user_id,
-            exc.reason,
-        )
+    except AuthorizationRequiredError:
         return False
+    except (OAuthError, RedisError) as exc:
+        # Only a confirmed authorization requirement should start a new flow.
+        # Readiness fails open on this error. Interactive checks return 503.
+        raise MCPAuthorizationUnavailableError(
+            "Could not check the MCP connection. Try again shortly."
+        ) from exc
     return True
 
 
@@ -276,7 +277,7 @@ async def probe_authorization(
         else:
             to_probe.append(server)
 
-    async def _probe(server: MCPServerDB) -> bool:
+    async def _probe(server: MCPServerDB) -> bool | None:
         try:
             return await is_authorized(server, user_id)
         except Exception:  # noqa: BLE001 — fail-open, see the docstring
@@ -285,12 +286,12 @@ async def probe_authorization(
                 server.id,
                 exc_info=True,
             )
-            return True
+            return None
 
     probed = await asyncio.gather(*(_probe(server) for server in to_probe))
     authorized_ids: list[UUID] = []
     for server, ok in zip(to_probe, probed, strict=True):
-        results[server.id] = ok
+        results[server.id] = ok is not False
         if ok:
             authorized_ids.append(server.id)
 
@@ -333,14 +334,13 @@ async def test_connection(
     reported as ``oauth_required`` with the connect link so the caller can drive
     the popup flow, rather than a 401. Any other failure is captured in ``error``.
     """
-    if server.auth_type == MCPAuthType.oauth2 and not await is_authorized(
-        server, user_id
-    ):
-        return ConnectionTestResult(
-            reachable=False, oauth_required=True, auth_url=connect_url(server.id)
-        )
-
     try:
+        if server.auth_type == MCPAuthType.oauth2 and not await is_authorized(
+            server, user_id
+        ):
+            return ConnectionTestResult(
+                reachable=False, oauth_required=True, auth_url=connect_url(server.id)
+            )
         async with connect_to_server(server, user_id, db) as client:
             tools = await client.list_tools()
             return ConnectionTestResult(

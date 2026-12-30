@@ -372,7 +372,11 @@ async def test_delete_connection_clears_only_that_users_keys(
 
 
 def _starting_auth(monkeypatch):
-    start = AsyncMock(return_value=SimpleNamespace(url="https://idp.example/authorize"))
+    start = AsyncMock(
+        return_value=SimpleNamespace(
+            url="https://idp.example/authorize", state="sdk-state"
+        )
+    )
     monkeypatch.setattr(
         service_module,
         "user_auth",
@@ -393,7 +397,7 @@ async def test_start_connect_binds_the_flow_to_the_user_and_browser_session(
 
     assert url == "https://idp.example/authorize"
     service_module.user_auth.assert_called_once_with(server, user.id)
-    start.assert_awaited_once_with(session_id="session-1", data=None)
+    start.assert_awaited_once_with(challenge=None, session_id="session-1", data=None)
 
 
 async def test_start_connect_carries_the_links_context_to_the_callback(

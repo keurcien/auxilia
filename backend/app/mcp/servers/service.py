@@ -4,7 +4,7 @@ import logging
 from uuid import UUID
 
 from fastapi import Depends
-from mcp.client.oauth import AuthorizationResult
+from mcp.client.oauth import AuthorizationFailedError, AuthorizationResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,9 +14,10 @@ from app.exceptions import (
     DomainValidationError,
     PermissionDeniedError,
 )
+from app.mcp.client import flows
 from app.mcp.client.connectivity import connect_to_server, is_authorized
 from app.mcp.client.exceptions import OAuthAuthorizationRequired
-from app.mcp.client.oauth import forget_server_settings, get_oauth_app, user_auth
+from app.mcp.client.oauth import forget_server_settings, user_auth
 from app.mcp.client.storage import OAuthConnections
 from app.mcp.client.urls import connect_url
 from app.mcp.servers import catalog as mcp_catalog
@@ -181,9 +182,8 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
           already has to gate `oauth_client_id` on the current auth type
           precisely because it could linger.
 
-        Redis purging is best-effort: a cache that is down must not fail the
-        edit. The cost of a miss is a stale token, which the next authorization
-        overwrites anyway.
+        Redis purging is best-effort. The SDK token key also includes the
+        URL, so a failed purge cannot shadow a new connection to another URL.
         """
         auth_type_changed = updated.auth_type != previous_auth_type
         if not auth_type_changed and updated.url == previous_url:
@@ -262,7 +262,9 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
         server = await self.get(server_id)
         connections_store = OAuthConnections()
 
-        current = await connections_store.list_connected_user_ids(str(server_id))
+        current = await connections_store.list_connected_user_ids(
+            str(server_id), server_url=server.url
+        )
         # Tokens from before the move to `mcp.client.oauth` are imported on
         # first use; until then they have no status to read and count as active.
         legacy = [
@@ -339,25 +341,34 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
             raise PermissionDeniedError(
                 "This link was issued to a different auxilia account"
             )
+        # A registration could have been added on another worker.
+        forget_server_settings(server.id)
+        uid, sid = str(user.id), str(server.id)
+        challenge, marker = await flows.read_challenge(uid, sid, server.url)
         request = await user_auth(server, user.id).start_authorization(
-            session_id=session_id, data=context.data if context else None
+            challenge=challenge,
+            session_id=session_id,
+            data=context.data if context else None,
         )
+        await flows.remember_flow(uid, sid, request.state, marker)
         return request.url
 
     async def finish_connect(
         self, callback_url: str, user_id: UUID, session_id: str
-    ) -> tuple[AuthorizationResult, MCPServerDB | None]:
-        """Finish a flow from the provider's redirect: validate the response
-        against the user and browser session that started it, exchange the
-        code and store the tokens.
-
-        Returns the SDK's result — its ``data`` is what `start_connect` was
-        given as the link's context — and the server that is now connected
-        (None if it was deleted while the user was signing in)."""
-        result = await get_oauth_app().finish_authorization(
-            callback_url, user_id=str(user_id), session_id=session_id
+    ) -> tuple[AuthorizationResult, MCPServerDB]:
+        """Resolve the current server before exchanging the code. UserAuth
+        verifies its exact URL, account, user and session against SDK state."""
+        uid = str(user_id)
+        server_id, marker = await flows.lookup_flow(callback_url, uid)
+        server = await self.repository.get(server_id)
+        if server is None or server.auth_type != MCPAuthType.oauth2:
+            raise AuthorizationFailedError("Server changed", reason="settings_changed")
+        # A different worker may have changed a static registration.
+        forget_server_settings(server_id)
+        result = await user_auth(server, uid).finish_authorization(
+            callback_url, session_id=session_id
         )
-        server = await self.repository.get(result.account) if result.account else None
+        await flows.clear_challenge(uid, str(server_id), server.url, marker)
         return result, server
 
     async def list_tools(

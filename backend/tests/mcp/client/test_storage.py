@@ -1,9 +1,10 @@
 """`RedisOAuthStore` — the store the SDK's OAuth app reads and writes — and the
 admin operations that depend on its key layout."""
 
-from mcp.client.oauth import AuthContext, StoreKey
+from mcp.client.oauth import AuthContext, StoredTokens, StoreKey
 
 from app.mcp.client.storage import OAuthConnections, RedisOAuthStore
+from app.utils.encryption import encrypt_value
 
 
 def _tokens_key(user_id="u1", server_id="s1") -> StoreKey:
@@ -62,14 +63,19 @@ async def test_a_ttl_expires_the_value(fake_shared_redis):
 
     [pending_key] = await fake_shared_redis.keys("mcp:oauth:*")
     assert 0 < await fake_shared_redis.ttl(pending_key) <= 600
-    assert await fake_shared_redis.ttl("mcp:u1:s1:oauth_tokens") == -1
+    assert (
+        await fake_shared_redis.ttl(f"mcp:u1:s1:oauth_tokens:{_tokens_key('u1', 's1')}")
+        == -1
+    )
 
 
 async def test_values_are_encrypted_at_rest(fake_shared_redis):
     store = RedisOAuthStore()
     await store.compare_and_set(_tokens_key(), None, '{"access_token": "secret"}', None)
 
-    raw = await fake_shared_redis.get("mcp:u1:s1:oauth_tokens")
+    raw = await fake_shared_redis.get(
+        f"mcp:u1:s1:oauth_tokens:{_tokens_key('u1', 's1')}"
+    )
     assert raw is not None
     assert "secret" not in raw
 
@@ -94,7 +100,7 @@ async def test_every_per_user_record_sits_under_the_user_and_server(fake_shared_
     assert len(keys) == 3
     assert keys[0].startswith("mcp:oauth:pending_authorization/")
     assert keys[1].startswith("mcp:u1:s1:oauth:")
-    assert keys[2] == "mcp:u1:s1:oauth_tokens"
+    assert keys[2] == f"mcp:u1:s1:oauth_tokens:{_tokens_key('u1', 's1')}"
 
 
 async def _seed(redis) -> None:
@@ -121,7 +127,7 @@ async def test_clear_server_drops_every_users_state_for_that_server(fake_shared_
     remaining = await fake_shared_redis.keys("*")
     assert not [key for key in remaining if ":s1:" in key]
     # Another server's connections and flows in progress are untouched.
-    assert "mcp:u1:s2:oauth_tokens" in remaining
+    assert f"mcp:u1:s2:oauth_tokens:{_tokens_key('u1', 's2')}" in remaining
     assert any(key.startswith("mcp:oauth:") for key in remaining)
 
 
@@ -132,9 +138,9 @@ async def test_clear_user_server_drops_only_that_users_connection(fake_shared_re
 
     assert deleted == 2
     remaining = await fake_shared_redis.keys("*")
-    assert "mcp:u1:s1:oauth_tokens" not in remaining
-    assert "mcp:u2:s1:oauth_tokens" in remaining
-    assert "mcp:u1:s2:oauth_tokens" in remaining
+    assert f"mcp:u1:s1:oauth_tokens:{_tokens_key('u1', 's1')}" not in remaining
+    assert f"mcp:u2:s1:oauth_tokens:{_tokens_key('u2', 's1')}" in remaining
+    assert f"mcp:u1:s2:oauth_tokens:{_tokens_key('u1', 's2')}" in remaining
 
 
 async def test_connected_users_are_listed_per_format(fake_shared_redis):
@@ -144,3 +150,30 @@ async def test_connected_users_are_listed_per_format(fake_shared_redis):
     assert sorted(await connections.list_connected_user_ids("s1")) == ["u1", "u2"]
     assert await connections.list_connected_user_ids("s1", legacy=True) == ["u3"]
     assert await connections.list_connected_user_ids("unknown") == []
+
+
+async def test_old_sdk_key_moves_only_for_its_original_context(fake_shared_redis):
+    key = _tokens_key()
+    raw = StoredTokens(context=key.context).model_dump_json()
+    old = "mcp:u1:s1:oauth_tokens"
+    await fake_shared_redis.set(old, encrypt_value(raw))
+    other = StoreKey(
+        kind="tokens",
+        context=AuthContext(
+            user_id="u1", account="s1", server_url="https://other.example"
+        ),
+    )
+    store = RedisOAuthStore()
+    assert await store.get(other) is None
+    assert await fake_shared_redis.exists(old)
+    assert await store.get(key) == raw
+    assert not await fake_shared_redis.exists(old)
+    assert await store.compare_and_set(other, None, "new", None)
+    assert await store.get(key) == raw
+    assert await store.get(other) == "new"
+    assert (
+        await OAuthConnections().list_connected_user_ids(
+            "s1", server_url="https://absent.example"
+        )
+        == []
+    )

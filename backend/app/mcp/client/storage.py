@@ -5,7 +5,7 @@ writes. Everything auxilia needs beyond that — purging a server's or a user's
 connections, listing who is connected — works on the key layout below, which
 is why the layout is ours rather than the SDK's hashed default.
 
-    mcp:{user_id}:{server_id}:oauth_tokens      one user's tokens for a server
+    mcp:{user_id}:{server_id}:oauth_tokens:{…} tokens for one exact server URL
     mcp:{user_id}:{server_id}:oauth:{…}         the SDK's other per-user records
     mcp:oauth:{…}                               pending authorizations (by state)
 
@@ -13,17 +13,15 @@ is why the layout is ours rather than the SDK's hashed default.
 The first two shapes match ``mcp:*:{server_id}:*``, the pattern the purges scan.
 """
 
-import logging
+from contextlib import suppress
 
-from mcp.client.oauth import StoreKey
+from mcp.client.oauth import AuthContext, StoredTokens, StoreKey
 from redis.asyncio import Redis
 from redis.exceptions import WatchError
 
 from app.redis_client import get_redis
 from app.utils.encryption import decrypt_value, encrypt_value
 
-
-logger = logging.getLogger(__name__)
 
 _TOKENS = "oauth_tokens"
 # Tokens written before the move to `mcp.client.oauth`; see `legacy_tokens.py`.
@@ -35,7 +33,10 @@ def _redis_key(key: StoreKey) -> str:
     if context is None:
         return f"mcp:oauth:{key}"
     base = f"mcp:{context.user_id}:{context.account}"
-    return f"{base}:{_TOKENS}" if key.kind == "tokens" else f"{base}:oauth:{key}"
+    # str(key) includes the exact URL. A late write for a previous URL must
+    # never collide with or replace a new connection to the same server row.
+    kind = _TOKENS if key.kind == "tokens" else "oauth"
+    return f"{base}:{kind}:{key}"
 
 
 class RedisOAuthStore:
@@ -54,8 +55,34 @@ class RedisOAuthStore:
         return self._redis if self._redis is not None else get_redis()
 
     async def get(self, key: StoreKey, /) -> str | None:
-        raw = await self.redis.get(_redis_key(key))
+        name = _redis_key(key)
+        if key.kind == "tokens" and key.context:
+            old = f"mcp:{key.context.user_id}:{key.context.account}:{_TOKENS}"
+            raw, previous = await self.redis.mget([name, old])
+            if raw is None and previous:
+                raw = await self._move_unscoped_tokens(old, name, key.context)
+        else:
+            raw = await self.redis.get(name)
         return decrypt_value(raw) if raw else None
+
+    async def _move_unscoped_tokens(
+        self, old: str, name: str, context: AuthContext
+    ) -> str | None:
+        """Keep SDK connections created before the URL was part of the key.
+        Move the complete record (including any lock) only for the same URL."""
+        async with self.redis.pipeline(transaction=True) as pipe:
+            await pipe.watch(old)
+            raw = await pipe.get(old)
+            if (
+                raw is not None
+                and StoredTokens.model_validate_json(decrypt_value(raw)).context
+                == context
+            ):
+                pipe.multi()
+                pipe.renamenx(old, name)
+                with suppress(WatchError):
+                    await pipe.execute()
+        return await self.redis.get(name)
 
     async def compare_and_set(
         self, key: StoreKey, expected: str | None, value: str | None, ttl: int | None, /
@@ -113,14 +140,33 @@ class OAuthConnections:
         return await self._delete_matching(f"mcp:{user_id}:{mcp_server_id}:*")
 
     async def list_connected_user_ids(
-        self, mcp_server_id: str, *, legacy: bool = False
+        self, mcp_server_id: str, *, server_url: str | None = None, legacy: bool = False
     ) -> list[str]:
-        """User ids holding stored tokens for an MCP server. ``legacy`` lists
-        the holders of tokens not yet moved to the current format instead."""
+        """List holders of current or pre-SDK tokens, excluding stale URLs."""
         suffix = _LEGACY_TOKENS if legacy else _TOKENS
-        user_ids: list[str] = []
-        async for key in self.redis.scan_iter(match=f"mcp:*:{mcp_server_id}:{suffix}"):
+        user_ids: set[str] = set()
+        pattern = f"mcp:*:{mcp_server_id}:{suffix}"
+        async for key in self.redis.scan_iter(
+            match=pattern if legacy else pattern + "*"
+        ):
             parts = key.split(":")
-            if len(parts) == 4:
-                user_ids.append(parts[1])
-        return user_ids
+            if len(parts) not in (4, 5) or parts[3] != suffix:
+                continue
+            user_id = parts[1]
+            if server_url and not legacy:
+                context = AuthContext(
+                    user_id=user_id, account=mcp_server_id, server_url=server_url
+                )
+                if len(parts) == 5:
+                    if key != _redis_key(StoreKey(kind="tokens", context=context)):
+                        continue
+                else:
+                    raw = await self.redis.get(key)
+                    if (
+                        not raw
+                        or StoredTokens.model_validate_json(decrypt_value(raw)).context
+                        != context
+                    ):
+                        continue
+            user_ids.add(user_id)
+        return sorted(user_ids)

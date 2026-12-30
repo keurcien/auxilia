@@ -3,7 +3,7 @@ there.
 
 The flow is the SDK's (`mcp.client.oauth`); what these tests pin is auxilia's
 use of it — who a token belongs to, which browser may finish a flow, the
-per-provider quirks, and the cases the old hand-written provider existed for.
+provider defaults, and the cases the old hand-written provider existed for.
 A local HTTP server plays the MCP server and its authorization server, so
 discovery, registration, the code exchange and the authenticated MCP call all
 run for real.
@@ -22,15 +22,19 @@ from unittest.mock import AsyncMock, MagicMock
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
+import httpx2
 import pytest
 import uvicorn
 from mcp.client.oauth import (
     AuthContext,
     AuthorizationFailedError,
+    AuthorizationRequiredError,
+    OAuthError,
     RegisteredClient,
     StoreKey,
     issuer_hash,
 )
+from redis.exceptions import TimeoutError as RedisTimeoutError
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -41,14 +45,13 @@ from app.mcp.client.connectivity import is_authorized, oauth_auth, resolve_conne
 from app.mcp.client.exceptions import OAuthAuthorizationRequired
 from app.mcp.client.oauth import (
     get_oauth_app,
-    quirk_authorization_params,
-    resolve_quirks,
     server_settings,
     user_auth,
 )
-from app.mcp.client.storage import RedisOAuthStore
+from app.mcp.client.storage import OAuthConnections, RedisOAuthStore
 from app.mcp.client.urls import callback_url, connect_url, redirect_uri
 from app.mcp.servers.models import MCPAuthType, MCPServerDB
+from app.mcp.servers.service import MCPServerService
 from app.utils.encryption import encrypt_value
 
 
@@ -61,6 +64,7 @@ class Provider:
     #   trailing-slash issuer mismatch Google has.
     # "under_path": nothing but a 401 and metadata under the MCP path (TikTok).
     shape: str = "standard"
+    advertise_pkce: bool = True
     auth_methods: list[str] = field(default_factory=lambda: ["none"])
     registrations: list[dict] = field(default_factory=list)
     token_requests: list[dict] = field(default_factory=list)
@@ -78,16 +82,18 @@ class Provider:
 def _app(provider: Provider) -> Starlette:
     def metadata(prefix: str = "") -> dict:
         base = provider.base
-        return {
+        result = {
             # No trailing slash here, one in the PRM below: Google's shape.
             "issuer": base + prefix,
             "authorization_endpoint": f"{base}{prefix}/authorize",
             "token_endpoint": f"{base}{prefix}/token",
             "registration_endpoint": f"{base}{prefix}/register",
             "response_types_supported": ["code"],
-            "code_challenge_methods_supported": ["S256"],
             "token_endpoint_auth_methods_supported": provider.auth_methods,
         }
+        if provider.advertise_pkce:
+            result["code_challenge_methods_supported"] = ["S256"]
+        return result
 
     async def mcp_endpoint(request: Request) -> Response:
         if request.method != "POST":
@@ -240,6 +246,15 @@ async def test_the_flow_uses_auxilias_redirect_uri_and_registers_as_itself(provi
     assert registration["token_endpoint_auth_method"] == "none"
 
 
+async def test_missing_pkce_metadata_prevents_authorization(provider):
+    provider.advertise_pkce = False
+
+    with pytest.raises(OAuthError) as exc_info:
+        await _authorize(provider.server(), "user-1")
+
+    assert exc_info.value.reason == "pkce_not_advertised"
+
+
 async def test_an_issuer_differing_by_a_trailing_slash_is_accepted(provider):
     """Google lists `https://accounts.google.com/` in its resource metadata and
     declares `https://accounts.google.com` — which used to need a monkeypatch
@@ -323,71 +338,57 @@ async def test_an_unconnected_server_surfaces_as_its_connect_link(provider):
 
 
 # ---------------------------------------------------------------------------
-# Quirks and per-server settings
+# Provider defaults and per-server settings
 # ---------------------------------------------------------------------------
 
 
-def test_quirks_match_by_server_url_or_by_issuer():
-    assert [q.name for q in resolve_quirks(server_url="https://mcp.supabase.com/mcp")]
-    assert resolve_quirks(server_url="https://mcp.example.com") == []
-    # An issuer matches with or without its trailing slash.
-    for issuer in ("https://accounts.google.com", "https://accounts.google.com/"):
-        assert [q.name for q in resolve_quirks(issuer=issuer)] == ["google"]
+async def test_google_requests_offline_consent(provider, monkeypatch):
+    google = oauth._AUTHORIZATION_PARAMS_BY_ISSUER["https://accounts.google.com"]
+    monkeypatch.setitem(oauth._AUTHORIZATION_PARAMS_BY_ISSUER, provider.base, google)
+
+    query = await _authorize(provider.server(), "user-1")
+
+    assert query["access_type"] == "offline"
+    assert query["prompt"] == "consent"
 
 
-def test_google_gets_the_params_that_make_it_issue_a_refresh_token():
-    assert quirk_authorization_params(issuer="https://accounts.google.com") == {
-        "access_type": "offline",
-        "prompt": "consent",
+async def test_gmail_scopes_replace_the_advertised_list(provider, monkeypatch):
+    gmail = oauth._SCOPES_BY_SERVER["https://gmailmcp.googleapis.com/mcp/v1"]
+    monkeypatch.setitem(oauth._SCOPES_BY_SERVER, provider.mcp_url, gmail)
+
+    query = await _authorize(provider.server(), "user-1")
+
+    assert set(query["scope"].split()) == {
+        "openid",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
     }
 
 
-async def test_issuer_keyed_params_reach_the_authorize_url(provider, monkeypatch):
-    """The settings lookup runs before discovery, so a quirk keyed on the
-    authorization server is applied by the step that builds the URL."""
-    quirk = oauth.OAuthQuirk(
-        name="fake", issuer=provider.base, authorization_params={"access_type": "x"}
-    )
-    monkeypatch.setattr(oauth, "OAUTH_QUIRKS", (quirk,))
-
-    query = await _authorize(provider.server(), "user-1")
-
-    assert query["access_type"] == "x"
-
-
-async def test_a_fixed_scope_replaces_the_scopes_the_server_suggests(
-    provider, monkeypatch
-):
-    quirk = oauth.OAuthQuirk(name="fake", server_url=provider.mcp_url, scope="a b")
-    monkeypatch.setattr(oauth, "OAUTH_QUIRKS", (quirk,))
-
-    query = await _authorize(provider.server(), "user-1")
-
-    assert query["scope"] == "a b"
-
-
-async def test_a_quirk_can_pin_the_registered_auth_method(provider, monkeypatch):
-    """Supabase advertises client_secret_basic and then rejects it."""
+async def test_sdk_prefers_post_for_the_methods_advertised_by_supabase(provider):
     provider.auth_methods = ["client_secret_basic", "client_secret_post"]
-    quirk = oauth.OAuthQuirk(
-        name="fake",
-        server_url=provider.mcp_url,
-        token_endpoint_auth_method="client_secret_post",
-    )
-    monkeypatch.setattr(oauth, "OAUTH_QUIRKS", (quirk,))
 
-    await _authorize(provider.server(), "user-1")
+    query = await _authorize(provider.server(), "user-1")
 
     [registration] = provider.registrations
     assert registration["token_endpoint_auth_method"] == "client_secret_post"
+    assert query["scope"] == "read"
+    assert "access_type" not in query
+    assert "prompt" not in query
 
 
+@pytest.mark.parametrize("shape", ["standard", "under_path"])
 async def test_an_admin_entered_client_is_used_instead_of_registering(
-    provider, monkeypatch
+    provider, monkeypatch, shape
 ):
-    provider.auth_methods = ["client_secret_post"]
+    provider.shape = shape
+    provider.auth_methods = ["client_secret_basic", "client_secret_post"]
     client = RegisteredClient(
-        issuer=provider.base, client_id="static-id", client_secret="static-secret"
+        issuer=await oauth._discover_issuer(provider.mcp_url),
+        client_id="static-id",
+        client_secret="static-secret",
     )
     monkeypatch.setattr(oauth, "_static_client", AsyncMock(return_value=client))
     server = provider.server()
@@ -416,8 +417,7 @@ async def test_settings_are_kept_briefly_and_forgotten_on_an_edit(monkeypatch):
     first = await server_settings(context)
     assert await server_settings(context) is first
     assert load.await_count == 1
-    # What auxilia accepted before the move to the SDK's flow, kept.
-    assert first.assume_pkce_support and first.allow_insecure_http
+    assert not first.assume_pkce_support and not first.allow_insecure_http
 
     oauth.forget_server_settings(server_id)
     await server_settings(context)
@@ -486,7 +486,18 @@ async def _store_legacy(redis, server, user_id="user-1", *, tokens=None) -> list
         tokens if tokens is not None else encrypt_value(json.dumps(stored)),
     )
     await redis.set(f"{base}:client_info", json.dumps({"client_id": "client-0"}))
-    await redis.set(f"{base}:oauth_metadata", "{}")
+    issuer = server.url.removesuffix("/mcp")
+    await redis.set(
+        f"{base}:oauth_metadata",
+        json.dumps(
+            {
+                "issuer": issuer + "/",
+                "token_endpoint": issuer + "/token",
+                "scopes_supported": None,
+                "registration_endpoint": None,
+            }
+        ),
+    )
     return [f"{base}:{name}" for name in ("tokens", "client_info", "oauth_metadata")]
 
 
@@ -506,6 +517,10 @@ async def test_a_connection_from_before_the_upgrade_keeps_working(
     # Moved, not copied: the old keys are gone and no flow was started.
     assert await fake_shared_redis.exists(*legacy_keys) == 0
     assert provider.registrations == []
+    await user_auth(server, "user-1").refresh()
+    [refresh] = provider.token_requests
+    assert refresh["refresh_token"] == "refresh-0"
+    assert refresh["resource"] == provider.mcp_url
 
 
 async def test_importing_never_replaces_a_newer_connection(provider, fake_shared_redis):
@@ -514,7 +529,7 @@ async def test_importing_never_replaces_a_newer_connection(provider, fake_shared
     await get_oauth_app().finish_authorization(
         query["callback"], user_id="user-1", session_id="s1"
     )
-    before = await fake_shared_redis.get(f"mcp:user-1:{server.id}:oauth_tokens")
+    before = await user_auth(server, "user-1").get_tokens()
     legacy_keys = await _store_legacy(fake_shared_redis, server)
 
     await oauth_auth(server, "user-1")
@@ -550,3 +565,151 @@ async def test_tokens_that_cannot_be_read_are_dropped(provider, fake_shared_redi
 
     assert await fake_shared_redis.exists(*legacy_keys) == 0
     assert await is_authorized(server, "user-1") is False
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        None,
+        "{}",
+        '{"issuer":"https://other.example","token_endpoint":"https://other.example/token"}',
+    ],
+)
+async def test_unknown_or_changed_legacy_issuer_requires_reconnection(
+    provider, fake_shared_redis, metadata
+):
+    server = provider.server()
+    keys = await _store_legacy(fake_shared_redis, server)
+    if metadata is None:
+        await fake_shared_redis.delete(keys[2])
+    else:
+        await fake_shared_redis.set(keys[2], metadata)
+    assert not await is_authorized(server, "user-1")
+    assert await user_auth(server, "user-1").get_tokens() is None
+    assert not provider.token_requests
+
+
+async def test_redis_timeout_preserves_legacy_snapshot_for_retry(
+    provider, fake_shared_redis, monkeypatch
+):
+    server = provider.server()
+    keys = await _store_legacy(fake_shared_redis, server)
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            fake_shared_redis, "mget", AsyncMock(side_effect=RedisTimeoutError())
+        )
+        await oauth_auth(server, "user-1")
+    assert await fake_shared_redis.exists(*keys) == 3
+    assert await is_authorized(server, "user-1")
+    assert await fake_shared_redis.exists(*keys) == 0
+
+
+def _service(server):
+    service = MCPServerService(MagicMock())
+    service.repository.get = AsyncMock(return_value=server)
+    return service
+
+
+def _callback_for(url):
+    query = parse_qs(urlsplit(url).query)
+    issuer = urlsplit(query["redirect_uri"][0]).path.split("/")[-2]
+    return callback_url(issuer, "code=abc&state=" + query["state"][0])
+
+
+@pytest.mark.parametrize("change", ["url", "purge", "revoke", "delete", "auth_type"])
+async def test_callback_rechecks_connection_before_exchange(provider, change):
+    server = provider.server()
+    user = SimpleNamespace(id=uuid4())
+    service = _service(server)
+    url = await service.start_connect(server, user, "s1")
+    if change == "url":
+        # Even if the purge failed, the SDK checks the current URL.
+        server.url += "/new"
+    elif change == "purge":
+        await OAuthConnections().clear_server(str(server.id))
+    elif change == "revoke":
+        await OAuthConnections().clear_user_server(str(user.id), str(server.id))
+    elif change == "delete":
+        service.repository.get.return_value = None
+    else:
+        server.auth_type = MCPAuthType.none
+    with pytest.raises(AuthorizationFailedError):
+        await service.finish_connect(_callback_for(url), user.id, "s1")
+    assert not provider.token_requests
+
+
+async def _reject(auth, scope):
+    def challenge(_):
+        return httpx2.Response(
+            403,
+            headers={
+                "WWW-Authenticate": f'Bearer error="insufficient_scope", scope="{scope}"'
+            },
+        )
+
+    async with httpx2.AsyncClient(
+        transport=httpx2.MockTransport(challenge), auth=auth
+    ) as client:
+        with pytest.raises(AuthorizationRequiredError) as error:
+            await client.post(auth.server_url)
+        assert error.value.reason == "insufficient_scope"
+
+
+async def test_reconnect_keeps_challenge_and_waits_for_callback(
+    provider, fake_shared_redis
+):
+    server = provider.server()
+    user = SimpleNamespace(id=uuid4())
+    uid = str(user.id)
+    service = _service(server)
+    url = await service.start_connect(server, user, "s1")
+    await service.finish_connect(_callback_for(url), user.id, "s1")
+    assert await is_authorized(server, uid)
+    cache = f"mcp:{uid}:{server.id}:authprobe"
+    await fake_shared_redis.set(cache, "1")
+    auth = user_auth(server, uid)
+    await _reject(auth, "write")
+    assert not await fake_shared_redis.exists(cache)
+    assert not await is_authorized(server, uid)
+    assert not await is_authorized(server, uid, refresh=False)
+    other_url = await service.start_connect(server, SimpleNamespace(id=uuid4()), "s2")
+    assert parse_qs(urlsplit(other_url).query)["scope"] == ["read"]
+    url = await service.start_connect(server, user, "s1")
+    assert parse_qs(urlsplit(url).query)["scope"] == ["read write"]
+    assert not await is_authorized(server, uid)
+    await _reject(auth, "admin")
+    await service.finish_connect(_callback_for(url), user.id, "s1")
+    assert not await is_authorized(server, uid)
+    retry = await service.start_connect(server, user, "s1")
+    assert "admin" in parse_qs(urlsplit(retry).query)["scope"][0].split()
+    # A second request with the identical challenge should not force a third popup.
+    await _reject(auth, "admin")
+    result, _ = await service.finish_connect(_callback_for(retry), user.id, "s1")
+    assert not result.repeated
+    assert await is_authorized(server, uid)
+    result, _ = await service.finish_connect(_callback_for(retry), user.id, "s1")
+    assert result.repeated
+
+
+async def test_static_client_secrets_are_not_cached_across_requests(monkeypatch):
+    context = AuthContext(
+        server_url="https://mcp.example", user_id="u1", account=str(uuid4())
+    )
+    clients = [
+        RegisteredClient(issuer=context.server_url, client_id="id", client_secret=s)
+        for s in ("first", "second")
+    ]
+    monkeypatch.setattr(oauth, "_static_client", AsyncMock(side_effect=clients))
+    for client in clients:
+        assert (await server_settings(context)).client == client
+    assert (context.account, context.server_url) not in oauth._settings_cache
+
+
+def test_http_exception_is_exact_and_still_requires_pkce(monkeypatch):
+    local = "http://internal/mcp"
+    monkeypatch.setattr(
+        oauth.mcp_server_settings, "mcp_oauth_allow_http_urls", frozenset([local])
+    )
+    assert oauth._base_settings(local).allow_insecure_http
+    assert not oauth._base_settings(local).assume_pkce_support
+    assert not oauth._base_settings(local + "/other").allow_insecure_http

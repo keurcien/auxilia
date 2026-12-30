@@ -9,8 +9,8 @@ of it:
   server *id* (the SDK's ``account``), not only by URL, so the stored state of
   one server row can be listed and purged (see ``storage.py``).
 * **Per-server settings** (:func:`server_settings`): an admin-entered client
-  registration, and the per-provider deviations in ``OAUTH_QUIRKS``.
-* **Two steps the SDK cannot guess** (:class:`AuxiliaOAuthSteps`): quirks keyed
+  registration and the scopes to request for the server.
+* **Two steps the SDK cannot guess** (:class:`AuxiliaOAuthSteps`): parameters keyed
   on the authorization server, which is only known after discovery, and a
   discovery fallback for servers that publish their metadata under the MCP path.
 
@@ -24,8 +24,8 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Sequence
+from dataclasses import replace
 from functools import cache
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -45,115 +45,41 @@ from mcp.client.oauth import (
 )
 
 from app.database import AsyncSessionLocal
+from app.mcp.client.flows import defer_authorization
 from app.mcp.client.storage import RedisOAuthStore
 from app.mcp.client.urls import redirect_uri
 from app.mcp.servers.models import MCPServerDB
 from app.mcp.servers.repository import MCPServerRepository
+from app.mcp.servers.settings import mcp_server_settings
 from app.utils.encryption import decrypt_value
 
 
 logger = logging.getLogger(__name__)
 
-# RFC 7591 token-endpoint authentication *method names* — identifiers from the
-# spec, not credentials. Bound to a constant because bandit reads a
-# `token_endpoint_auth_method="..."` keyword argument as a hardcoded password
-# (B106/CWE-259) and that finding fails the Codacy gate.
-AUTH_METHOD_POST = "client_secret_post"
+# Google uses access_type for refresh tokens. Ask returning users for consent
+# so reconnecting can issue a fresh refresh token.
+_AUTHORIZATION_PARAMS_BY_ISSUER = {
+    "https://accounts.google.com": {"access_type": "offline", "prompt": "consent"},
+}
 
-
-@dataclass(frozen=True)
-class OAuthQuirk:
-    """One provider's deviation from what the specs alone would give us.
-
-    Matched on the **server URL**, or on the **issuer** when the provider is
-    only known after metadata discovery. A quirk may set both.
-
-    * ``token_endpoint_auth_method`` — the method to register with and use,
-      when the server's own advertisement cannot be trusted. Server URL only:
-      registration settings are fixed before discovery.
-    * ``authorization_params`` — extra query params on the authorize URL.
-    * ``scope`` — a fixed scope string, used when the server advertises none
-      usable. Server URL only, for the same reason.
-    """
-
-    name: str
-    issuer: str | None = None
-    server_url: str | None = None
-    token_endpoint_auth_method: str | None = None
-    authorization_params: Mapping[str, str] = field(default_factory=dict)
-    scope: str | None = None
-
-
-OAUTH_QUIRKS: tuple[OAuthQuirk, ...] = (
-    OAuthQuirk(
-        name="supabase",
-        server_url="https://mcp.supabase.com/mcp",
-        # Rejects client_secret_basic on the token endpoint.
-        token_endpoint_auth_method=AUTH_METHOD_POST,
+# Gmail advertises a wider set of scopes, including full mailbox access.
+# Keep the initial grant limited to the permissions auxilia requests.
+_SCOPES_BY_SERVER = {
+    "https://gmailmcp.googleapis.com/mcp/v1": (
+        "openid",
+        "https://www.googleapis.com/auth/userinfo.email",
+        "https://www.googleapis.com/auth/gmail.readonly",
+        "https://www.googleapis.com/auth/gmail.compose",
+        "https://www.googleapis.com/auth/gmail.modify",
     ),
-    OAuthQuirk(
-        name="google",
-        issuer="https://accounts.google.com/",
-        # Google returns a refresh token only when both are present, and only
-        # on a consent screen the user actually sees — drop `prompt` and a
-        # returning user silently gets an access token that cannot be renewed.
-        authorization_params={"access_type": "offline", "prompt": "consent"},
-    ),
-    OAuthQuirk(
-        name="gmail",
-        server_url="https://gmailmcp.googleapis.com/mcp/v1",
-        # Google's MCP endpoint advertises no usable scopes, so they are named
-        # here. TODO: discover these instead of hardcoding them.
-        scope=(
-            "openid "
-            "https://www.googleapis.com/auth/userinfo.email "
-            "https://www.googleapis.com/auth/gmail.readonly "
-            "https://www.googleapis.com/auth/gmail.compose "
-            "https://www.googleapis.com/auth/gmail.modify"
-        ),
-    ),
-)
+}
 
 
-def _issuer_key(issuer: str | None) -> str | None:
-    """Issuers compare with a normalised trailing slash: the quirk table is
-    written with one, and a server may declare itself without one."""
-    if issuer is None:
-        return None
-    return issuer if issuer.endswith("/") else f"{issuer}/"
-
-
-def resolve_quirks(
-    *, server_url: str | None = None, issuer: str | None = None
-) -> list[OAuthQuirk]:
-    """Every quirk matching this server — by URL, by issuer, or either.
-
-    A caller passes whichever keys it holds at that point in the flow; a quirk
-    matches when any key it declares matches one that was passed.
-    """
-    issuer_url = _issuer_key(issuer)
-    return [
-        quirk
-        for quirk in OAUTH_QUIRKS
-        if (quirk.server_url is not None and quirk.server_url == server_url)
-        or (quirk.issuer is not None and _issuer_key(quirk.issuer) == issuer_url)
-    ]
-
-
-def quirk_authorization_params(
-    *, server_url: str | None = None, issuer: str | None = None
-) -> dict[str, str]:
-    """Extra authorize-URL params for this server (empty for most)."""
-    params: dict[str, str] = {}
-    for quirk in resolve_quirks(server_url=server_url, issuer=issuer):
-        params.update(quirk.authorization_params)
-    return params
-
-
-# What auxilia accepted before the move to `mcp.client.oauth`, kept so that no
-# server that connected then stops connecting now: servers that do S256 PKCE
-# without advertising it, and MCP servers on plain HTTP (a compose network).
-_BASE_SETTINGS = ServerSettings(assume_pkce_support=True, allow_insecure_http=True)
+def _base_settings(server_url: str) -> ServerSettings:
+    """Keep the SDK defaults unless the deployment trusts this exact server."""
+    return ServerSettings(
+        allow_insecure_http=server_url in mcp_server_settings.mcp_oauth_allow_http_urls,
+    )
 
 
 class AuxiliaOAuthSteps(OAuthSteps):
@@ -206,11 +132,9 @@ class AuxiliaOAuthSteps(OAuthSteps):
         /,
         **params: str | None,
     ) -> PendingAuthorization:
-        """Add the authorize-URL params of quirks keyed on the issuer — the
-        settings lookup runs before discovery and cannot know it."""
-        by_issuer = quirk_authorization_params(
-            issuer=discovery.authorization_server.issuer
-        )
+        """The authorization server is known only after discovery."""
+        issuer = discovery.authorization_server.issuer.removesuffix("/")
+        by_issuer = _AUTHORIZATION_PARAMS_BY_ISSUER.get(issuer, {})
         return await super().start_authorization(
             ctx, discovery, client, scopes, **{**by_issuer, **params}
         )
@@ -233,9 +157,8 @@ def _is_legacy_guess(ctx: StepContext, discovery: Discovery) -> bool:
 
 # --- Per-server settings ----------------------------------------------------
 
-# The SDK asks for a server's settings on every MCP request. They change only
-# when an admin edits the server, so they are kept for a short while instead of
-# costing a query and a decrypt per tool call.
+# Only cache settings without static credentials. A rotation must take effect
+# on the next request, and the process cache should never hold a client secret.
 _SETTINGS_TTL_SECONDS = 30
 _settings_cache: dict[tuple[str, str], tuple[float, ServerSettings]] = {}
 
@@ -247,7 +170,7 @@ def forget_server_settings(server_id: UUID | str) -> None:
 
 
 async def _discover_issuer(server_url: str) -> str:
-    ctx = StepContext(server_url=server_url, settings=_BASE_SETTINGS)
+    ctx = StepContext(server_url=server_url, settings=_base_settings(server_url))
     discovery = await AuxiliaOAuthSteps().discover(ctx)
     return discovery.authorization_server.issuer
 
@@ -289,32 +212,34 @@ async def _static_client(server_id: UUID, server_url: str) -> RegisteredClient |
 async def server_settings(context: AuthContext) -> ServerSettings:
     """The ``ServerSettings`` of one MCP server: the SDK's settings lookup."""
     if context.account is None:
-        return _BASE_SETTINGS
+        return _base_settings(context.server_url)
     cache_key = (context.account, context.server_url)
     hit = _settings_cache.get(cache_key)
     if hit and hit[0] > time.monotonic():
         return hit[1]
 
-    quirks = resolve_quirks(server_url=context.server_url)
-    auth_method = next(
-        (q.token_endpoint_auth_method for q in quirks if q.token_endpoint_auth_method),
-        None,
-    )
-    scope = next((q.scope for q in quirks if q.scope), None)
     client = await _static_client(UUID(context.account), context.server_url)
-    if client and auth_method:
-        client = client.model_copy(update={"token_endpoint_auth_method": auth_method})
 
-    settings = replace(
-        _BASE_SETTINGS,
-        client=client,
-        scopes=scope.split() if scope else None,
-        authorization_params=quirk_authorization_params(server_url=context.server_url),
-        registration_params=(
-            {"token_endpoint_auth_method": auth_method} if auth_method else {}
-        ),
+    # A path-only issuer has no Protected Resource Metadata listing it.
+    # Pin only this exact, previously discovered issuer. Other static clients
+    # must still match an issuer advertised by the resource server.
+    path_issuer = context.server_url.split("?")[0].rstrip("/")
+    pinned = (
+        client is not None
+        and client.issuer == path_issuer
+        and bool(urlsplit(path_issuer).path)
     )
-    _settings_cache[cache_key] = (time.monotonic() + _SETTINGS_TTL_SECONDS, settings)
+    settings = replace(
+        _base_settings(context.server_url),
+        client=client,
+        issuer=path_issuer if pinned else None,
+        scopes=_SCOPES_BY_SERVER.get(context.server_url),
+    )
+    if client is None:
+        _settings_cache[cache_key] = (
+            time.monotonic() + _SETTINGS_TTL_SECONDS,
+            settings,
+        )
     return settings
 
 
@@ -329,6 +254,7 @@ def get_oauth_app() -> OAuthApp:
         redirect_uri=redirect_uri(),
         server_settings=server_settings,
         steps=AuxiliaOAuthSteps(),
+        authorization_handler=defer_authorization,
     )
 
 
