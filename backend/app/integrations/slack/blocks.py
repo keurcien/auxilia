@@ -21,7 +21,10 @@ def _quote_lines(lines: list[str]) -> str:
     return "\n".join(f"> {physical}" for line in lines for physical in line.split("\n"))
 
 
-def _escape_mrkdwn(text: str) -> str:
+_MAX_CONNECT_NAMES_CHARS = 1500
+
+
+def escape_mrkdwn(text: str) -> str:
     """Slack mrkdwn control characters, so a name renders as typed."""
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -104,29 +107,34 @@ def build_connect_prompt_blocks(
             },
         ]
 
+    # Names are admin-entered: escaped so one cannot render as a mention or a
+    # link, and cut well under the 3,000 characters a section's text may hold.
     names = ", ".join(name for name, _ in servers)
+    if len(names) > _MAX_CONNECT_NAMES_CHARS:
+        names = names[:_MAX_CONNECT_NAMES_CHARS].rstrip(", ") + "…"
+    buttons = [
+        {
+            "type": "button",
+            "text": {"type": "plain_text", "text": f"Connect {name}"[:75]},
+            "url": url,
+            **({"style": "primary"} if index == 0 else {}),
+        }
+        for index, (name, url) in enumerate(servers)
+    ]
     return [
         {
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": f"This agent needs access to {names} on your behalf. Connect, then send your message again.",
+                "text": f"This agent needs access to {escape_mrkdwn(names)} on your behalf. Connect, then send your message again.",
             },
         },
-        {
-            "type": "actions",
-            # Slack allows 25 elements in an actions block and 75 characters
-            # in a button label.
-            "elements": [
-                {
-                    "type": "button",
-                    "text": {"type": "plain_text", "text": f"Connect {name}"[:75]},
-                    "url": url,
-                    **({"style": "primary"} if index == 0 else {}),
-                }
-                for index, (name, url) in enumerate(servers[:25])
-            ],
-        },
+        # Slack allows 25 elements in an actions block and 75 characters in a
+        # button label, so the buttons go in rows of 25.
+        *(
+            {"type": "actions", "elements": buttons[start : start + 25]}
+            for start in range(0, len(buttons), 25)
+        ),
     ]
 
 
@@ -190,9 +198,9 @@ def build_tool_approval_blocks(
     label = None
     if tool_name:
         server, tool = split_tool_name(tool_name, server_names)
-        label = _escape_mrkdwn(f"{server} › {tool}" if server else tool)
+        label = escape_mrkdwn(f"{server} › {tool}" if server else tool)
     if summary:
-        asked = _escape_mrkdwn(summary[:_MAX_CARD_TITLE_CHARS])
+        asked = escape_mrkdwn(summary[:_MAX_CARD_TITLE_CHARS])
         if label:
             # The summary is the model's word for it; the tool is the fact.
             asked += f"\n`{label}`"
@@ -201,7 +209,7 @@ def build_tool_approval_blocks(
     else:
         asked = "Approve this call?"
     if subagent:
-        asked += f"\n_Requested by subagent {_escape_mrkdwn(subagent)}_"
+        asked += f"\n_Requested by subagent {escape_mrkdwn(subagent)}_"
     blocks: list[dict] = [
         {
             "type": "section",
@@ -268,12 +276,12 @@ def build_tool_approval_card(
         "block_id": f"hitl:{interrupt_id}:{tool_call_id}",
         "title": {
             "type": "mrkdwn",
-            "text": _escape_mrkdwn(title[:_MAX_CARD_TITLE_CHARS_NATIVE]),
+            "text": escape_mrkdwn(title[:_MAX_CARD_TITLE_CHARS_NATIVE]),
             "verbatim": False,
         },
         "subtitle": {
             "type": "mrkdwn",
-            "text": _escape_mrkdwn(summary),
+            "text": escape_mrkdwn(summary),
             "verbatim": False,
         },
         # Slack right-aligns them, the primary one furthest right.

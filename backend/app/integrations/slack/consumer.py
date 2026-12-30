@@ -634,7 +634,7 @@ class SlackRunConsumer(DeliveryConsumer):
                 if thread is None:
                     return False
                 blocks = await connect_prompt_blocks(
-                    db, thread.agent_id, thread.user_id, channel_id, thread_ts
+                    db, thread.agent_id, self.record.user_id, channel_id, thread_ts
                 )
             await self.client.chat_postMessage(
                 channel=channel_id,

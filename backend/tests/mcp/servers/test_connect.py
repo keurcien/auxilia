@@ -17,6 +17,7 @@ from mcp.client.oauth import (
     AuthorizationFailedError,
     OAuthUnavailableError,
     PreRegistrationRequiredError,
+    issuer_hash,
 )
 
 from app.auth.dependencies import get_current_user_optional
@@ -80,6 +81,7 @@ def test_connect_sends_the_browser_to_the_provider(client, service, signed_in):
 
     assert response.status_code == 302
     assert response.headers["location"] == PROVIDER_URL
+    service.get.assert_awaited_once_with(server_id)
     server, user, session_id, context = service.start_connect.await_args.args
     assert server is service.get.return_value
     assert user is signed_in
@@ -335,10 +337,10 @@ def test_an_admin_can_look_up_the_redirect_uri_to_register(
     )
 
     assert response.status_code == 200
-    uri = response.json()["redirect_uri"]
-    prefix, suffix = redirect_uri().split("{issuer_hash}")
-    assert uri.startswith(prefix) and uri.endswith(suffix)
-    assert "{" not in uri
+    # Names the discovered authorization server, not just any hash.
+    assert response.json()["redirect_uri"] == redirect_uri().replace(
+        "{issuer_hash}", issuer_hash("https://idp.example")
+    )
 
 
 def test_the_redirect_uri_lookup_is_admin_only(client, current_user):

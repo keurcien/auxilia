@@ -34,11 +34,17 @@ export function RedirectUriRow({ url }: { url: string }) {
 	};
 
 	const copy = async () => {
-		// navigator.clipboard is absent on insecure origins (self-hosted over http).
+		if (!redirectUri) return;
+		// navigator.clipboard is absent on insecure origins (self-hosted over
+		// http), and writeText rejects when the browser denies the permission.
 		const clipboard = navigator.clipboard as Clipboard | undefined;
-		if (!clipboard || !redirectUri) return;
-		await clipboard.writeText(redirectUri);
-		toast.success("Redirect URI copied");
+		try {
+			if (!clipboard) throw new Error("Clipboard unavailable");
+			await clipboard.writeText(redirectUri);
+			toast.success("Redirect URI copied");
+		} catch {
+			toast.error("Could not copy the redirect URI. Select it to copy it by hand.");
+		}
 	};
 
 	return (

@@ -433,9 +433,13 @@ async def handle_assistant_thread_started(event: SlackEvent) -> None:
     )
 
 
-async def _is_agent_ready(agent_id: str, user_id: str, db: AsyncSession) -> bool:
-    """Mirror the /is-ready endpoint (including subagents' servers): True only
-    when every bound MCP server is configured and connected for this user.
+async def _readiness_gap(
+    agent_id: str, user_id: str, db: AsyncSession
+) -> list[str] | None:
+    """Mirror the /is-ready endpoint (including subagents' servers): None when
+    every bound MCP server is configured and connected for this user. Otherwise
+    the ids of the servers this user has to connect — empty when the agent is
+    not ready for another reason — for the connect prompt to use as they are.
 
     Fail-open: these handlers run as fire-and-forget tasks (Slack is already
     acked), so an infra error here (Redis blip, DB hiccup) must not kill the
@@ -448,8 +452,8 @@ async def _is_agent_ready(agent_id: str, user_id: str, db: AsyncSession) -> bool
             agent_id,
             exc_info=True,
         )
-        return True
-    return readiness["ready"]
+        return None
+    return None if readiness["ready"] else list(readiness["disconnected_servers"])
 
 
 async def _post_connect_prompt(
@@ -459,6 +463,7 @@ async def _post_connect_prompt(
     agent_id: UUID,
     user_id: UUID,
     db: AsyncSession,
+    disconnected: list[str],
 ) -> None:
     """Ask the Slack user to (re)connect the agent's MCP servers: one button
     per server they still have to connect, each starting that provider's
@@ -466,7 +471,9 @@ async def _post_connect_prompt(
     await client.chat_postMessage(
         channel=channel,
         thread_ts=thread_ts,
-        blocks=await connect_prompt_blocks(db, agent_id, user_id, channel, thread_ts),
+        blocks=await connect_prompt_blocks(
+            db, agent_id, user_id, channel, thread_ts, disconnected=disconnected
+        ),
         text="Please connect this agent's MCP servers to continue.",
     )
 
@@ -522,9 +529,10 @@ async def handle_message(event: SlackEvent, *, team_id: str | None = None) -> No
             )
             return
 
-        if not await _is_agent_ready(str(thread.agent_id), str(user.id), db):
+        gap = await _readiness_gap(str(thread.agent_id), str(user.id), db)
+        if gap is not None:
             await _post_connect_prompt(
-                client, event.channel, thread_ts, thread.agent_id, user.id, db
+                client, event.channel, thread_ts, thread.agent_id, user.id, db, gap
             )
             return
 
@@ -755,9 +763,10 @@ async def _resume_agent(
             return False
         # Same gate as handle_message: an approval clicked after the user's
         # OAuth expired must prompt a reconnect, not enqueue a doomed run.
-        if not await _is_agent_ready(str(thread.agent_id), str(user.id), db):
+        gap = await _readiness_gap(str(thread.agent_id), str(user.id), db)
+        if gap is not None:
             await _post_connect_prompt(
-                client, channel_id, thread_ts, thread.agent_id, user.id, db
+                client, channel_id, thread_ts, thread.agent_id, user.id, db, gap
             )
             return False
 

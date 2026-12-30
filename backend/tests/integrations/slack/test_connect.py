@@ -13,8 +13,12 @@ from app.mcp.servers.connect import read_connect_context
 
 
 def _buttons(blocks):
-    [actions] = [block for block in blocks if block["type"] == "actions"]
-    return [(el["text"]["text"], el["url"]) for el in actions["elements"]]
+    return [
+        (el["text"]["text"], el["url"])
+        for block in blocks
+        if block["type"] == "actions"
+        for el in block["elements"]
+    ]
 
 
 async def _prompt(readiness, rows=(), user_id=None):
@@ -70,6 +74,27 @@ async def test_each_link_is_for_this_user_and_reports_back_to_this_thread():
     assert context.data == {"slack": {"channel": "C1", "thread_ts": "111.1"}}
 
 
+async def test_a_readiness_the_caller_already_has_is_not_probed_again():
+    server = SimpleNamespace(id=uuid4(), name="Notion")
+    readiness = AsyncMock()
+    repository = MagicMock(list_by_ids=AsyncMock(return_value=[server]))
+    with (
+        patch(
+            "app.agents.core.service.AgentService",
+            return_value=MagicMock(describe_readiness=readiness),
+        ),
+        patch(
+            "app.mcp.servers.repository.MCPServerRepository", return_value=repository
+        ),
+    ):
+        blocks = await connect_prompt_blocks(
+            MagicMock(), uuid4(), uuid4(), "C1", "1.1", disconnected=[str(server.id)]
+        )
+
+    readiness.assert_not_awaited()
+    assert [label for label, _ in _buttons(blocks)] == ["Connect Notion"]
+
+
 async def test_nothing_to_connect_falls_back_to_the_agent_on_auxilia():
     """Not ready for another reason — e.g. the agent is not configured."""
     blocks, _ = await _prompt(AsyncMock(return_value={"disconnected_servers": []}))
@@ -88,14 +113,30 @@ async def test_a_failed_lookup_still_posts_a_prompt():
 
 def test_slack_caps_a_row_of_buttons():
     """An actions block takes at most 25 elements; Slack rejects the whole
-    message past that."""
+    message past that. Further servers get a row of their own."""
     servers = [(f"Server {i}", f"https://x.example/{i}") for i in range(40)]
 
     blocks = build_connect_prompt_blocks("https://x.example/agent", servers)
 
-    for block in blocks:
-        if block["type"] == "actions":
-            assert len(block["elements"]) <= 25
+    rows = [block["elements"] for block in blocks if block["type"] == "actions"]
+    assert [len(row) for row in rows] == [25, 15]
+    assert [url for _, url in _buttons(blocks)] == [url for _, url in servers]
+    # One primary button in the whole prompt.
+    assert sum("style" in el for row in rows for el in row) == 1
+
+
+def test_server_names_render_as_typed_and_fit_a_section():
+    """A name is admin-entered text, not markup; and a section's text may hold
+    3,000 characters."""
+    servers = [("<!channel> & co", "https://x.example/0")]
+    servers += [("n" * 200, f"https://x.example/{i}") for i in range(1, 30)]
+
+    [section, *_] = build_connect_prompt_blocks("https://x.example/agent", servers)
+
+    text = section["text"]["text"]
+    assert "&lt;!channel&gt; &amp; co" in text
+    assert "<!channel>" not in text
+    assert len(text) < 3000
 
 
 async def test_the_thread_is_told_once_the_server_is_connected(monkeypatch):
@@ -107,6 +148,16 @@ async def test_the_thread_is_told_once_the_server_is_connected(monkeypatch):
     kwargs = client.chat_postMessage.await_args.kwargs
     assert (kwargs["channel"], kwargs["thread_ts"]) == ("C1", "111.1")
     assert "Notion" in kwargs["text"]
+
+
+async def test_the_connected_notice_shows_the_server_name_as_typed(monkeypatch):
+    client = MagicMock(chat_postMessage=AsyncMock())
+    monkeypatch.setattr(connect_mod, "AsyncWebClient", lambda token: client)
+
+    await notify_connected({"channel": "C1", "thread_ts": "111.1"}, "<!here>")
+
+    text = client.chat_postMessage.await_args.kwargs["text"]
+    assert "&lt;!here&gt;" in text and "<!here>" not in text
 
 
 async def test_a_notice_that_cannot_be_posted_does_not_fail_the_connection(

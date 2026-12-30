@@ -10,6 +10,7 @@ import { Alert } from "@/components/ui/alert";
 import * as mcpServersApi from "@/lib/api/resources/mcp-servers";
 import { getApiErrorMessage } from "@/lib/api/errors";
 import { useMcpServersStore } from "@/stores/mcp-servers-store";
+import { useUserStore } from "@/stores/user-store";
 import { MCPAuthType, OfficialMCPServer } from "@/types/mcp-servers";
 import { ConnectionTestBanner } from "../../components/connection-test-banner";
 import { RedirectUriRow } from "../../components/redirect-uri-row";
@@ -127,6 +128,7 @@ function AuthMethodCards({
 
 export default function CustomMCPServerPage() {
 	const router = useRouter();
+	const isAdmin = useUserStore((state) => state.user?.role === "admin");
 	const searchParams = useSearchParams();
 	// The catalog has no ids — the `official` param carries the entry's url.
 	const officialUrl = searchParams.get("official");
@@ -509,7 +511,8 @@ export default function CustomMCPServerPage() {
 										</span>
 									)}
 								</div>
-								<RedirectUriRow url={form.url} />
+								{/* The lookup is admin-only on the backend. */}
+								{isAdmin && <RedirectUriRow url={form.url} />}
 							</div>
 						)}
 

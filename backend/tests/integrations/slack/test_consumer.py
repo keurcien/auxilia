@@ -648,15 +648,17 @@ async def test_consumer_posts_connect_prompt_on_reauth_gated_error(monkeypatch):
 
     monkeypatch.setattr(consumer_mod, "connect_prompt_blocks", _blocks)
 
-    consumer = SlackRunConsumer(_record(_slack_delivery()))
+    record = _record(_slack_delivery())
+    consumer = SlackRunConsumer(record)
     fake = _FakeClient()
     consumer.client = fake
     await consumer.run()
 
     assert len(fake.posts) == 1
     assert "Connect Notion" in str(fake.posts[0]["blocks"])
-    # For the thread's agent and owner, reporting back to this thread.
-    assert asked == [("agent-1", "user-1", "C1", "t1")]
+    # For the thread's agent and the user whose run was refused — who need not
+    # be the thread's creator ("user-1") — reporting back to this thread.
+    assert asked == [("agent-1", record.user_id, "C1", "t1")]
 
 
 async def test_consumer_posts_failure_notice_when_stream_crashes(monkeypatch):

@@ -290,10 +290,11 @@ def _users_repo(users):
 async def test_list_connections_classifies_token_status(
     service, mock_repo, monkeypatch
 ):
-    mock_repo.get.return_value = make_mcp_server()
+    server = make_mcp_server()
+    mock_repo.get.return_value = server
     expired_id, changed_id, fresh_id, legacy_id = uuid4(), uuid4(), uuid4(), uuid4()
 
-    _connections_store(
+    store = _connections_store(
         monkeypatch,
         current=[str(expired_id), str(changed_id), str(fresh_id)],
         # Also listed in the old format: counted once, by its current status.
@@ -323,8 +324,14 @@ async def test_list_connections_classifies_token_status(
     ]
     monkeypatch.setattr(service_module, "UserRepository", lambda db: _users_repo(users))
 
-    connections = await service.list_connections(uuid4())
+    server_id = uuid4()
+    connections = await service.list_connections(server_id)
 
+    # Current tokens are listed for the server's URL as it is now: the store
+    # leaves out tokens stored for an address the server no longer has.
+    store.list_connected_user_ids.assert_any_await(
+        str(server_id), server_url=server.url
+    )
     by_user = {c.user_id: c for c in connections}
     assert by_user[expired_id].status == "expired"
     assert by_user[changed_id].status == "expired"
