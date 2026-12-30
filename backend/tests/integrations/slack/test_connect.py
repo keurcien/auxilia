@@ -121,8 +121,9 @@ def test_slack_caps_a_row_of_buttons():
     rows = [block["elements"] for block in blocks if block["type"] == "actions"]
     assert [len(row) for row in rows] == [25, 15]
     assert [url for _, url in _buttons(blocks)] == [url for _, url in servers]
-    # One primary button in the whole prompt.
-    assert sum("style" in el for row in rows for el in row) == 1
+    # One primary button in the whole prompt: the first.
+    styles = [el.get("style") for row in rows for el in row]
+    assert styles == ["primary", *[None] * 39]
 
 
 def test_server_names_render_as_typed_and_fit_a_section():
