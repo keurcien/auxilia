@@ -1,10 +1,23 @@
-import logging
-from datetime import UTC, datetime, timedelta
+"""Where MCP OAuth tokens and pending authorizations live: Redis, encrypted.
 
-from mcp.client.auth import TokenStorage
-from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, OAuthToken
-from pydantic import BaseModel
+``RedisOAuthStore`` is the ``OAuthStore`` the SDK's ``OAuthApp`` reads and
+writes. Everything auxilia needs beyond that — purging a server's or a user's
+connections, listing who is connected — works on the key layout below, which
+is why the layout is ours rather than the SDK's hashed default.
+
+    mcp:{user_id}:{server_id}:oauth_tokens      one user's tokens for a server
+    mcp:{user_id}:{server_id}:oauth:{…}         the SDK's other per-user records
+    mcp:oauth:{…}                               pending authorizations (by state)
+
+``server_id`` is the ``account`` of the SDK's context (see ``oauth.user_auth``).
+The first two shapes match ``mcp:*:{server_id}:*``, the pattern the purges scan.
+"""
+
+import logging
+
+from mcp.client.oauth import StoreKey
 from redis.asyncio import Redis
+from redis.exceptions import WatchError
 
 from app.redis_client import get_redis
 from app.utils.encryption import decrypt_value, encrypt_value
@@ -12,243 +25,101 @@ from app.utils.encryption import decrypt_value, encrypt_value
 
 logger = logging.getLogger(__name__)
 
-
-class StoredToken(BaseModel):
-    token_payload: OAuthToken
-    expires_at: datetime | None = None
-
-
-class OAuthStateData(BaseModel):
-    """Data stored against an OAuth state parameter."""
-
-    user_id: str
-    mcp_server_id: str
-    verifier: str
+_TOKENS = "oauth_tokens"
+# Tokens written before the move to `mcp.client.oauth`; see `legacy_tokens.py`.
+_LEGACY_TOKENS = "tokens"
 
 
-class RedisTokenStorage(TokenStorage):
-    """Redis-backed token storage keyed by user_id:mcp_server_id."""
-
-    def __init__(
-        self,
-        user_id: str,
-        mcp_server_id: str,
-        *,
-        redis: Redis,
-        prefix: str = "mcp",
-    ):
-        self.user_id = str(user_id)
-        self.mcp_server_id = str(mcp_server_id)
-        self.redis = redis
-        self._prefix = prefix
-
-    def _base(self) -> str:
-        return f"{self._prefix}:{self.user_id}:{self.mcp_server_id}"
-
-    def _tokens_key(self) -> str:
-        return f"{self._base()}:tokens"
-
-    def _client_info_key(self) -> str:
-        return f"{self._base()}:client_info"
-
-    def _oauth_metadata_key(self) -> str:
-        return f"{self._base()}:oauth_metadata"
-
-    @staticmethod
-    def _state_key(state: str, prefix: str = "mcp") -> str:
-        """Global state key (not scoped to user/server since we need to look up by state)."""
-        return f"{prefix}:oauth_states:{state}"
-
-    async def get_stored_token(self) -> StoredToken | None:
-        """Get the raw stored token including the absolute expires_at timestamp."""
-        raw = await self.redis.get(self._tokens_key())
-        if not raw:
-            return None
-        return StoredToken.model_validate_json(decrypt_value(raw))
-
-    async def get_tokens(self) -> OAuthToken | None:
-        stored = await self.get_stored_token()
-        if not stored:
-            logger.debug(
-                "No stored token for user %s and MCP server %s",
-                self.user_id,
-                self.mcp_server_id,
-            )
-            return None
-
-        if stored.expires_at is not None:
-            logger.debug(
-                "Stored token for user %s and MCP server %s expires at %s",
-                self.user_id,
-                self.mcp_server_id,
-                stored.expires_at,
-            )
-            if stored.token_payload.expires_in is not None:
-                remaining = stored.expires_at - datetime.now(UTC)
-                stored.token_payload.expires_in = max(0, int(remaining.total_seconds()))
-
-        return stored.token_payload
-
-    async def set_tokens(self, tokens: OAuthToken) -> None:
-        # Google only issues a refresh_token on the first authorization; refresh
-        # responses omit it. Carry the stored refresh_token forward so a silent
-        # refresh never wipes it (otherwise the next expiry forces a full re-auth).
-        if not tokens.refresh_token:
-            existing = await self.get_stored_token()
-            if existing and existing.token_payload.refresh_token:
-                tokens = tokens.model_copy(
-                    update={"refresh_token": existing.token_payload.refresh_token}
-                )
-
-        expires_at: datetime | None = None
-
-        if tokens.expires_in is not None:
-            expires_at = datetime.now(UTC) + timedelta(seconds=tokens.expires_in)
-
-        stored_token = StoredToken(token_payload=tokens, expires_at=expires_at)
-
-        await self.redis.set(
-            self._tokens_key(),
-            encrypt_value(stored_token.model_dump_json()),
-        )
-
-    async def delete_tokens(self) -> None:
-        """Forget the stored token pair, keeping client info and AS metadata so
-        the next authorization skips dynamic registration."""
-        await self.redis.delete(self._tokens_key())
-
-    async def get_client_info(self) -> OAuthClientInformationFull | None:
-        raw = await self.redis.get(self._client_info_key())
-        if not raw:
-            return None
-        return OAuthClientInformationFull.model_validate_json(raw)
-
-    async def set_client_info(self, client_info: OAuthClientInformationFull) -> None:
-        await self.redis.set(
-            self._client_info_key(),
-            client_info.model_dump_json(),
-        )
-
-    async def set_oauth_metadata(self, oauth_metadata: OAuthMetadata) -> None:
-        await self.redis.set(
-            self._oauth_metadata_key(),
-            oauth_metadata.model_dump_json(),
-        )
-
-    async def get_oauth_metadata(self) -> OAuthMetadata | None:
-        raw = await self.redis.get(self._oauth_metadata_key())
-        if not raw:
-            return None
-        return OAuthMetadata.model_validate_json(raw)
-
-    async def set_verifier(self, state: str, verifier: str) -> None:
-        """Store OAuth state data including user_id, mcp_server_id, and verifier."""
-        state_data = OAuthStateData(
-            user_id=self.user_id,
-            mcp_server_id=self.mcp_server_id,
-            verifier=verifier,
-        )
-
-        await self.redis.set(
-            self._state_key(state, self._prefix),
-            state_data.model_dump_json(),
-            ex=600,
-        )
-
-    async def get_verifier(self, state: str) -> str | None:
-        """Get verifier from state data."""
-        raw = await self.redis.get(self._state_key(state, self._prefix))
-        if not raw:
-            return None
-        state_data = OAuthStateData.model_validate_json(raw)
-        return state_data.verifier
-
-    async def delete_verifier(self, state: str) -> None:
-        await self.redis.delete(self._state_key(state, self._prefix))
+def _redis_key(key: StoreKey) -> str:
+    context = key.context
+    if context is None:
+        return f"mcp:oauth:{key}"
+    base = f"mcp:{context.user_id}:{context.account}"
+    return f"{base}:{_TOKENS}" if key.kind == "tokens" else f"{base}:oauth:{key}"
 
 
-class TokenStorageFactory:
-    """Factory for creating token storage instances.
+class RedisOAuthStore:
+    """The SDK's ``OAuthStore`` protocol over the app-wide Redis client.
+
+    Values hold tokens and client secrets, so they are encrypted at rest. The
+    client is looked up per call: it is created by the app's lifespan, after
+    this store is built.
+    """
+
+    def __init__(self, redis: Redis | None = None):
+        self._redis = redis
+
+    @property
+    def redis(self) -> Redis:
+        return self._redis if self._redis is not None else get_redis()
+
+    async def get(self, key: StoreKey, /) -> str | None:
+        raw = await self.redis.get(_redis_key(key))
+        return decrypt_value(raw) if raw else None
+
+    async def compare_and_set(
+        self, key: StoreKey, expected: str | None, value: str | None, ttl: int | None, /
+    ) -> bool:
+        """Store ``value`` only if the key still holds ``expected``.
+
+        Optimistic: the key is watched while it is read, so a write by another
+        worker in between aborts the transaction and this returns False — the
+        SDK then reads again and retries. Encryption is not deterministic, so
+        the comparison is on the decrypted value, not the stored bytes.
+        """
+        name = _redis_key(key)
+        async with self.redis.pipeline(transaction=True) as pipe:
+            await pipe.watch(name)
+            raw = await pipe.get(name)
+            if (decrypt_value(raw) if raw else None) != expected:
+                return False
+            pipe.multi()
+            if value is None:
+                pipe.delete(name)
+            else:
+                pipe.set(name, encrypt_value(value), ex=ttl)
+            try:
+                await pipe.execute()
+            except WatchError:
+                return False
+        return True
+
+
+class OAuthConnections:
+    """Admin operations on stored connections, across users.
 
     Holds no connection of its own: it borrows the app-wide client from
-    `app.redis_client`, which the FastAPI lifespan closes on shutdown. This class
-    used to build a fresh `ConnectionPool` in its constructor and was constructed
-    per call at eight sites — every readiness probe, is-connected poll, agent
-    build and OAuth callback leaked a pool that nothing ever closed (design
-    review §3.3, P1-3). Constructing it is now cheap, so the call sites are left
-    as they are.
-
-    `redis` is injectable for tests; production always takes the default.
+    ``app.redis_client``. ``redis`` is injectable for tests.
     """
 
     def __init__(self, redis: Redis | None = None):
         self.redis = redis if redis is not None else get_redis()
 
-    def get_storage(self, user_id: str, mcp_server_id: str) -> RedisTokenStorage:
-        return RedisTokenStorage(user_id, mcp_server_id, redis=self.redis)
-
-    async def get_state_data(self, state: str) -> OAuthStateData | None:
-        """Retrieve OAuth state data by state parameter."""
-        raw = await self.redis.get(RedisTokenStorage._state_key(state))
-        if not raw:
-            return None
-        return OAuthStateData.model_validate_json(raw)
-
-    async def get_storage_from_state(
-        self, state: str
-    ) -> tuple[RedisTokenStorage, OAuthStateData] | None:
-        """
-        Recover storage instance from OAuth state parameter.
-
-        Returns:
-            Tuple of (storage, state_data) or None if state is invalid/expired.
-        """
-        state_data = await self.get_state_data(state)
-        if not state_data:
-            return None
-
-        storage = self.get_storage(state_data.user_id, state_data.mcp_server_id)
-        return storage, state_data
-
-    async def clear_server_data(self, mcp_server_id: str) -> int:
-        """Delete all Redis keys for a given MCP server (all users).
-
-        Scans for keys matching mcp:*:{mcp_server_id}:* and deletes them.
-
-        Returns:
-            Number of keys deleted.
-        """
-        pattern = f"mcp:*:{mcp_server_id}:*"
+    async def _delete_matching(self, pattern: str) -> int:
         deleted = 0
         async for key in self.redis.scan_iter(match=pattern):
             await self.redis.delete(key)
             deleted += 1
         return deleted
 
-    async def clear_user_server_data(self, user_id: str, mcp_server_id: str) -> int:
-        """Delete all Redis keys for one user's connection to an MCP server.
+    async def clear_server(self, mcp_server_id: str) -> int:
+        """Delete every user's stored state for an MCP server. Returns the
+        number of keys deleted."""
+        return await self._delete_matching(f"mcp:*:{mcp_server_id}:*")
 
-        Scans for keys matching mcp:{user_id}:{mcp_server_id}:* and deletes
-        them (tokens, client info, OAuth metadata).
+    async def clear_user_server(self, user_id: str, mcp_server_id: str) -> int:
+        """Delete one user's stored state for an MCP server. Returns the number
+        of keys deleted."""
+        return await self._delete_matching(f"mcp:{user_id}:{mcp_server_id}:*")
 
-        Returns:
-            Number of keys deleted.
-        """
-        pattern = f"mcp:{user_id}:{mcp_server_id}:*"
-        deleted = 0
-        async for key in self.redis.scan_iter(match=pattern):
-            await self.redis.delete(key)
-            deleted += 1
-        return deleted
-
-    async def list_connected_user_ids(self, mcp_server_id: str) -> list[str]:
-        """User ids holding stored tokens for an MCP server.
-
-        Token keys have the shape mcp:{user_id}:{mcp_server_id}:tokens.
-        """
-        pattern = f"mcp:*:{mcp_server_id}:tokens"
+    async def list_connected_user_ids(
+        self, mcp_server_id: str, *, legacy: bool = False
+    ) -> list[str]:
+        """User ids holding stored tokens for an MCP server. ``legacy`` lists
+        the holders of tokens not yet moved to the current format instead."""
+        suffix = _LEGACY_TOKENS if legacy else _TOKENS
         user_ids: list[str] = []
-        async for key in self.redis.scan_iter(match=pattern):
+        async for key in self.redis.scan_iter(match=f"mcp:*:{mcp_server_id}:{suffix}"):
             parts = key.split(":")
             if len(parts) == 4:
                 user_ids.append(parts[1])

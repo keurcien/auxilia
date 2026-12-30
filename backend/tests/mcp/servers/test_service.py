@@ -1,8 +1,5 @@
-"""Tests for the shared OAuth-provider construction in app/mcp/client/connectivity.py.
-
-`build_oauth_provider` is the single place that turns an OAuth2 MCP server into
-a WebOAuthClientProvider (loading + decrypting static credentials); every other
-path (handshake / callback / authorization / refresh) routes through it.
+"""Tests for MCPServerService: CRUD rules, the admin view of stored
+connections, the state an edit invalidates, and starting an OAuth connection.
 """
 
 from __future__ import annotations
@@ -12,99 +9,17 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
-from mcp.shared.auth import OAuthClientInformationFull
 
-from app.exceptions import AlreadyExistsError, DomainValidationError
-from app.mcp.client import connectivity as connectivity_module
-from app.mcp.client.connectivity import build_oauth_provider
+from app.exceptions import (
+    AlreadyExistsError,
+    DomainValidationError,
+    PermissionDeniedError,
+)
 from app.mcp.servers import service as service_module
+from app.mcp.servers.connect import ConnectContext
 from app.mcp.servers.models import MCPAuthType
 from app.mcp.servers.schemas import MCPServerCreate, MCPServerPatch
 from app.mcp.servers.service import MCPServerService
-
-
-def _repo_with_credentials(**overrides):
-    fields = {
-        "client_id": "cid",
-        "client_secret_encrypted": "enc",
-        "token_endpoint_auth_method": None,
-    }
-    fields.update(overrides)
-    repo = MagicMock()
-    repo.get_oauth_credentials = AsyncMock(return_value=SimpleNamespace(**fields))
-    return repo
-
-
-def _repo_without_credentials():
-    repo = MagicMock()
-    repo.get_oauth_credentials = AsyncMock(return_value=None)
-    return repo
-
-
-async def test_build_oauth_provider_loads_static_credentials(monkeypatch):
-    monkeypatch.setattr(
-        connectivity_module, "decrypt_value", lambda _: "decrypted-secret"
-    )
-    server = SimpleNamespace(id="s1", url="https://mcp.example.com/mcp")
-
-    provider = await build_oauth_provider(
-        server,
-        MagicMock(),
-        _repo_with_credentials(token_endpoint_auth_method="client_secret_basic"),
-    )
-
-    assert provider._client_id == "cid"
-    assert provider._client_secret == "decrypted-secret"
-    assert (
-        provider.context.client_metadata.token_endpoint_auth_method
-        == "client_secret_basic"
-    )
-
-
-async def test_build_oauth_provider_without_credentials_defers_to_dcr():
-    server = SimpleNamespace(id="s1", url="https://mcp.notion.com/mcp")
-
-    provider = await build_oauth_provider(
-        server, MagicMock(), _repo_without_credentials()
-    )
-
-    assert provider._client_id is None
-    assert provider._client_secret is None
-    # Requested explicitly at registration: omitting it lets servers default
-    # to client_secret_basic, whose SDK token request Notion rejects.
-    assert (
-        provider.context.client_metadata.token_endpoint_auth_method
-        == "client_secret_post"
-    )
-
-
-async def test_persist_client_info_writes_when_credentials_present(monkeypatch):
-    monkeypatch.setattr(
-        connectivity_module, "decrypt_value", lambda _: "decrypted-secret"
-    )
-    storage = MagicMock()
-    storage.set_client_info = AsyncMock()
-    server = SimpleNamespace(id="s1", url="https://mcp.example.com/mcp")
-
-    provider = await build_oauth_provider(server, storage, _repo_with_credentials())
-    await provider.persist_client_info()
-
-    storage.set_client_info.assert_awaited_once()
-    persisted = storage.set_client_info.call_args.args[0]
-    assert isinstance(persisted, OAuthClientInformationFull)
-    assert persisted.client_id == "cid"
-    assert persisted.client_secret == "decrypted-secret"
-
-
-async def test_persist_client_info_noop_without_credentials():
-    storage = MagicMock()
-    storage.set_client_info = AsyncMock()
-    server = SimpleNamespace(id="s1", url="https://mcp.notion.com/mcp")
-
-    provider = await build_oauth_provider(server, storage, _repo_without_credentials())
-    await provider.persist_client_info()
-
-    storage.set_client_info.assert_not_awaited()
 
 
 # ---------------------------------------------------------------------------
@@ -134,6 +49,7 @@ def mock_repo():
     repo.update_oauth_credentials = AsyncMock()
     repo.get_oauth_credentials = AsyncMock()
     repo.delete_credentials = AsyncMock()
+    repo.set_oauth_issuer = AsyncMock()
     return repo
 
 
@@ -340,27 +256,29 @@ async def test_secret_hint_404_for_missing_server(service, mock_repo):
 # ---------------------------------------------------------------------------
 
 
-def _stored_token(expires_at=None, refresh_token=None):
-    return SimpleNamespace(
-        expires_at=expires_at,
-        token_payload=SimpleNamespace(refresh_token=refresh_token),
-    )
+def _connections_store(monkeypatch, *, current=(), legacy=()):
+    """Fake OAuthConnections: who holds tokens in the current and old formats."""
+    store = MagicMock()
+
+    async def _list(_server_id, *, legacy_only=False, **kwargs):
+        return list(legacy if kwargs.get("legacy", legacy_only) else current)
+
+    store.list_connected_user_ids = AsyncMock(side_effect=_list)
+    store.clear_user_server = AsyncMock(return_value=3)
+    monkeypatch.setattr(service_module, "OAuthConnections", lambda: store)
+    return store
 
 
-def _factory_with_tokens(tokens_by_user):
-    """Fake TokenStorageFactory: one stored token per user id."""
-    factory = MagicMock()
-    factory.list_connected_user_ids = AsyncMock(
-        return_value=list(tokens_by_user.keys())
-    )
+def _statuses(monkeypatch, state_by_user):
+    """Fake `user_auth`: the SDK's stored status per user id."""
 
-    def get_storage(user_id, _server_id):
-        storage = MagicMock()
-        storage.get_stored_token = AsyncMock(return_value=tokens_by_user[user_id])
-        return storage
+    def _auth(_server, user_id):
+        state = state_by_user[str(user_id)]
+        return SimpleNamespace(
+            status=AsyncMock(return_value=SimpleNamespace(state=state))
+        )
 
-    factory.get_storage = MagicMock(side_effect=get_storage)
-    return factory
+    monkeypatch.setattr(service_module, "user_auth", _auth)
 
 
 def _users_repo(users):
@@ -372,35 +290,36 @@ def _users_repo(users):
 async def test_list_connections_classifies_token_status(
     service, mock_repo, monkeypatch
 ):
-    from datetime import UTC, datetime, timedelta
-
     mock_repo.get.return_value = make_mcp_server()
-    expired_id, refreshable_id, fresh_id = uuid4(), uuid4(), uuid4()
-    past = datetime.now(UTC) - timedelta(minutes=5)
+    expired_id, changed_id, fresh_id, legacy_id = uuid4(), uuid4(), uuid4(), uuid4()
 
-    tokens = {
-        # Past expiry, no refresh token — dead until the user re-auths.
-        str(expired_id): _stored_token(expires_at=past),
-        # Past expiry but refreshable — effectively still active.
-        str(refreshable_id): _stored_token(expires_at=past, refresh_token="rt"),
-        # No expiry recorded — active.
-        str(fresh_id): _stored_token(),
-    }
-    monkeypatch.setattr(
-        service_module, "TokenStorageFactory", lambda: _factory_with_tokens(tokens)
+    _connections_store(
+        monkeypatch,
+        current=[str(expired_id), str(changed_id), str(fresh_id)],
+        # Also listed in the old format: counted once, by its current status.
+        legacy=[str(legacy_id), str(fresh_id)],
+    )
+    _statuses(
+        monkeypatch,
+        {
+            # Cannot be used or renewed — dead until the user re-auths.
+            str(expired_id): "expired",
+            # Stored for settings the server no longer has — same outcome.
+            str(changed_id): "not_authorized",
+            str(fresh_id): "authorized",
+        },
     )
 
     users = [
         SimpleNamespace(id=expired_id, name="Ada", email="ada@x.io", picture_url=None),
-        SimpleNamespace(
-            id=refreshable_id, name="Bob", email="bob@x.io", picture_url=None
-        ),
+        SimpleNamespace(id=changed_id, name="Bob", email="bob@x.io", picture_url=None),
         SimpleNamespace(
             id=fresh_id,
             name="Cleo",
             email="cleo@x.io",
             picture_url="https://x.io/c.png",
         ),
+        SimpleNamespace(id=legacy_id, name="Dee", email="dee@x.io", picture_url=None),
     ]
     monkeypatch.setattr(service_module, "UserRepository", lambda db: _users_repo(users))
 
@@ -408,11 +327,13 @@ async def test_list_connections_classifies_token_status(
 
     by_user = {c.user_id: c for c in connections}
     assert by_user[expired_id].status == "expired"
-    assert by_user[refreshable_id].status == "active"
+    assert by_user[changed_id].status == "expired"
     assert by_user[fresh_id].status == "active"
+    # Not imported yet: no status to read, so it counts as connected.
+    assert by_user[legacy_id].status == "active"
     assert by_user[expired_id].name == "Ada"
-    # Sorted by display name.
-    assert [c.name for c in connections] == ["Ada", "Bob", "Cleo"]
+    # Sorted by display name, each user once.
+    assert [c.name for c in connections] == ["Ada", "Bob", "Cleo", "Dee"]
 
 
 async def test_list_connections_keeps_orphaned_tokens_of_deleted_users(
@@ -420,10 +341,8 @@ async def test_list_connections_keeps_orphaned_tokens_of_deleted_users(
 ):
     mock_repo.get.return_value = make_mcp_server()
     ghost_id = uuid4()
-    tokens = {str(ghost_id): _stored_token()}
-    monkeypatch.setattr(
-        service_module, "TokenStorageFactory", lambda: _factory_with_tokens(tokens)
-    )
+    _connections_store(monkeypatch, current=[str(ghost_id)])
+    _statuses(monkeypatch, {str(ghost_id): "authorized"})
     monkeypatch.setattr(service_module, "UserRepository", lambda db: _users_repo([]))
 
     connections = await service.list_connections(uuid4())
@@ -438,17 +357,85 @@ async def test_delete_connection_clears_only_that_users_keys(
     service, mock_repo, monkeypatch
 ):
     mock_repo.get.return_value = make_mcp_server()
-    factory = MagicMock()
-    factory.clear_user_server_data = AsyncMock(return_value=3)
-    monkeypatch.setattr(service_module, "TokenStorageFactory", lambda: factory)
+    store = _connections_store(monkeypatch)
 
     server_id, user_id = uuid4(), uuid4()
     result = await service.delete_connection(server_id, user_id)
 
     assert result == {"deleted_keys": 3}
-    factory.clear_user_server_data.assert_awaited_once_with(
-        str(user_id), str(server_id)
+    store.clear_user_server.assert_awaited_once_with(str(user_id), str(server_id))
+
+
+# ---------------------------------------------------------------------------
+# start_connect — the one place an OAuth flow starts
+# ---------------------------------------------------------------------------
+
+
+def _starting_auth(monkeypatch):
+    start = AsyncMock(return_value=SimpleNamespace(url="https://idp.example/authorize"))
+    monkeypatch.setattr(
+        service_module,
+        "user_auth",
+        MagicMock(return_value=SimpleNamespace(start_authorization=start)),
     )
+    return start
+
+
+async def test_start_connect_binds_the_flow_to_the_user_and_browser_session(
+    service, monkeypatch
+):
+    start = _starting_auth(monkeypatch)
+    server = make_mcp_server()
+    server.auth_type = MCPAuthType.oauth2
+    user = SimpleNamespace(id=uuid4())
+
+    url = await service.start_connect(server, user, "session-1")
+
+    assert url == "https://idp.example/authorize"
+    service_module.user_auth.assert_called_once_with(server, user.id)
+    start.assert_awaited_once_with(session_id="session-1", data=None)
+
+
+async def test_start_connect_carries_the_links_context_to_the_callback(
+    service, monkeypatch
+):
+    start = _starting_auth(monkeypatch)
+    server = make_mcp_server()
+    server.auth_type = MCPAuthType.oauth2
+    user = SimpleNamespace(id=uuid4())
+    context = ConnectContext(user_id=str(user.id), data={"slack": {"channel": "C1"}})
+
+    await service.start_connect(server, user, "session-1", context)
+
+    assert start.await_args.kwargs["data"] == {"slack": {"channel": "C1"}}
+
+
+async def test_start_connect_refuses_a_link_issued_to_someone_else(
+    service, monkeypatch
+):
+    """A Slack link names the auxilia user it is for. Opened in a browser
+    signed in as another user, it would store the tokens on the wrong account
+    and leave the thread it came from still disconnected."""
+    start = _starting_auth(monkeypatch)
+    server = make_mcp_server()
+    server.auth_type = MCPAuthType.oauth2
+    context = ConnectContext(user_id=str(uuid4()))
+
+    with pytest.raises(PermissionDeniedError):
+        await service.start_connect(
+            server, SimpleNamespace(id=uuid4()), "session-1", context
+        )
+    start.assert_not_awaited()
+
+
+async def test_start_connect_refuses_a_server_that_is_not_oauth(service, monkeypatch):
+    start = _starting_auth(monkeypatch)
+    server = make_mcp_server()
+    server.auth_type = MCPAuthType.api_key
+
+    with pytest.raises(DomainValidationError):
+        await service.start_connect(server, SimpleNamespace(id=uuid4()), "session-1")
+    start.assert_not_awaited()
 
 
 async def test_update_persists_auth_method_only(service, mock_repo):
@@ -566,10 +553,10 @@ def _server_at(url: str, auth_type: MCPAuthType, server_id=None):
 
 @pytest.fixture
 def token_storage(monkeypatch):
-    """A stand-in TokenStorageFactory reporting 3 purged keys."""
-    factory = MagicMock(clear_server_data=AsyncMock(return_value=3))
+    """A stand-in OAuthConnections reporting 3 purged keys."""
+    factory = MagicMock(clear_server=AsyncMock(return_value=3))
     monkeypatch.setattr(
-        service_module, "TokenStorageFactory", MagicMock(return_value=factory)
+        service_module, "OAuthConnections", MagicMock(return_value=factory)
     )
     return factory
 
@@ -588,10 +575,12 @@ async def test_changing_the_url_purges_tokens_minted_for_the_old_resource(
 
     await service.update(before.id, MCPServerPatch(url="https://new.example.com/mcp"))
 
-    token_storage.clear_server_data.assert_awaited_once_with(str(before.id))
+    token_storage.clear_server.assert_awaited_once_with(str(before.id))
     # Admin-entered config survives: re-pointing a server must not silently
     # discard a client id/secret the admin typed.
     mock_repo.delete_credentials.assert_not_awaited()
+    # Its issuer does not: it was discovered for the old URL.
+    mock_repo.set_oauth_issuer.assert_awaited_once_with(before.id, None)
 
 
 async def test_leaving_oauth_deletes_the_now_dead_oauth_credentials(
@@ -606,7 +595,7 @@ async def test_leaving_oauth_deletes_the_now_dead_oauth_credentials(
     await service.update(before.id, MCPServerPatch(auth_type=MCPAuthType.api_key))
 
     mock_repo.delete_credentials.assert_awaited_once_with(before.id, api_key=False)
-    token_storage.clear_server_data.assert_awaited_once()
+    token_storage.clear_server.assert_awaited_once()
 
 
 async def test_leaving_api_key_deletes_the_now_dead_api_key_and_purges_redis(
@@ -623,7 +612,7 @@ async def test_leaving_api_key_deletes_the_now_dead_api_key_and_purges_redis(
     mock_repo.delete_credentials.assert_awaited_once_with(before.id, api_key=True)
     # Both directions must purge: stale per-user OAuth state left behind here
     # would report users as connected to a server they have never authorized.
-    token_storage.clear_server_data.assert_awaited_once_with(str(before.id))
+    token_storage.clear_server.assert_awaited_once_with(str(before.id))
 
 
 async def test_an_unrelated_edit_purges_nothing(service, mock_repo, token_storage):
@@ -634,7 +623,7 @@ async def test_an_unrelated_edit_purges_nothing(service, mock_repo, token_storag
 
     await service.update(before.id, MCPServerPatch(name="Renamed"))
 
-    token_storage.clear_server_data.assert_not_awaited()
+    token_storage.clear_server.assert_not_awaited()
     mock_repo.delete_credentials.assert_not_awaited()
 
 
@@ -649,10 +638,10 @@ async def test_a_redis_outage_does_not_fail_the_edit(service, mock_repo, monkeyp
     mock_repo.update.return_value = after
     monkeypatch.setattr(
         service_module,
-        "TokenStorageFactory",
+        "OAuthConnections",
         MagicMock(
             return_value=MagicMock(
-                clear_server_data=AsyncMock(side_effect=RuntimeError("redis down"))
+                clear_server=AsyncMock(side_effect=RuntimeError("redis down"))
             )
         ),
     )

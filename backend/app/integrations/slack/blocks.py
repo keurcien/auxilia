@@ -1,7 +1,7 @@
 """Block Kit builders for Slack tool messages."""
 
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from app.integrations.slack.tool_names import (
@@ -71,28 +71,60 @@ def _format_tool_input(obj: Any, indent: int = 0) -> str:
     return "  " * indent + str(obj)
 
 
-def build_connect_prompt_blocks(connect_url: str) -> list[dict]:
-    """Blocks telling the user to (re)connect the agent's MCP servers on
-    auxilia. Used by the pre-enqueue gates (handlers) and by the delivery
-    consumer when the worker's OAuth pre-flight refused an already-enqueued
-    run."""
+def build_connect_prompt_blocks(
+    connect_url: str, servers: Sequence[tuple[str, str]] = ()
+) -> list[dict]:
+    """Blocks telling the user to (re)connect the agent's MCP servers. Used by
+    the pre-enqueue gates (handlers) and by the delivery consumer when the
+    worker's OAuth pre-flight refused an already-enqueued run.
+
+    ``servers`` is ``(name, connect link)`` for each server the user has to
+    connect: one button each, opening the provider's sign-in directly. Without
+    it the prompt links to the agent on auxilia (``connect_url``) instead.
+    """
+    if not servers:
+        return [
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": "Agent is not configured or agent requires authentication on your behalf. Please sign in to auxilia to continue.",
+                },
+            },
+            {
+                "type": "actions",
+                "elements": [
+                    {
+                        "type": "button",
+                        "text": {"type": "plain_text", "text": "Connect on auxilia"},
+                        "url": connect_url,
+                        "style": "primary",
+                    }
+                ],
+            },
+        ]
+
+    names = ", ".join(name for name, _ in servers)
     return [
         {
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "Agent is not configured or agent requires authentication on your behalf. Please sign in to auxilia to continue.",
+                "text": f"This agent needs access to {names} on your behalf. Connect, then send your message again.",
             },
         },
         {
             "type": "actions",
+            # Slack allows 25 elements in an actions block and 75 characters
+            # in a button label.
             "elements": [
                 {
                     "type": "button",
-                    "text": {"type": "plain_text", "text": "Connect on auxilia"},
-                    "style": "primary",
-                    "url": connect_url,
+                    "text": {"type": "plain_text", "text": f"Connect {name}"[:75]},
+                    "url": url,
+                    **({"style": "primary"} if index == 0 else {}),
                 }
+                for index, (name, url) in enumerate(servers[:25])
             ],
         },
     ]

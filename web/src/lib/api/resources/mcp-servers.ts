@@ -84,6 +84,16 @@ export async function isMcpServerConnected(serverId: string): Promise<boolean> {
 	return Boolean(response.data.connected);
 }
 
+/** The redirect URI to register at the provider of the MCP server at `url`
+ * (admin only). It differs per sign-in service, hence the lookup. */
+export async function getMcpOAuthRedirectUri(url: string): Promise<string> {
+	const response = await api.get<{ redirectUri: string }>(
+		"/mcp-servers/oauth/redirect-uri",
+		{ params: { url } },
+	);
+	return response.data.redirectUri;
+}
+
 /** The stored OAuth client secret, masked (admin only). */
 export async function getMcpServerOAuthSecretHint(
 	serverId: string,

@@ -1,159 +1,146 @@
-from datetime import UTC, datetime
-from fnmatch import fnmatch
+"""`RedisOAuthStore` — the store the SDK's OAuth app reads and writes — and the
+admin operations that depend on its key layout."""
 
-import pytest
-from mcp.shared.auth import OAuthToken
+from mcp.client.oauth import AuthContext, StoreKey
 
-from app.mcp.client import storage as storage_module
-from app.mcp.client.storage import RedisTokenStorage, TokenStorageFactory
+from app.mcp.client.storage import OAuthConnections, RedisOAuthStore
 
 
-class _FakeRedis:
-    """Minimal async Redis stand-in backed by a dict."""
-
-    def __init__(self) -> None:
-        self.store: dict[str, str] = {}
-
-    async def get(self, key: str) -> str | None:
-        return self.store.get(key)
-
-    async def set(self, key: str, value: str, ex: int | None = None) -> None:
-        self.store[key] = value
-
-    async def delete(self, key: str) -> None:
-        self.store.pop(key, None)
-
-    async def scan_iter(self, match: str):
-        for key in list(self.store):
-            if fnmatch(key, match):
-                yield key
-
-
-def _storage() -> RedisTokenStorage:
-    return RedisTokenStorage("u1", "s1", redis=_FakeRedis())
-
-
-@pytest.mark.asyncio
-async def test_refresh_without_refresh_token_preserves_stored_one():
-    """Google omits refresh_token on refresh; the stored one must survive."""
-    storage = _storage()
-
-    await storage.set_tokens(
-        OAuthToken(access_token="AT1", expires_in=3600, refresh_token="RT1")
+def _tokens_key(user_id="u1", server_id="s1") -> StoreKey:
+    context = AuthContext(
+        server_url="https://mcp.example.com", user_id=user_id, account=server_id
     )
-    # Simulate a Google refresh response: new access token, no refresh token.
-    await storage.set_tokens(OAuthToken(access_token="AT2", expires_in=3600))
-
-    tokens = await storage.get_tokens()
-    assert tokens is not None
-    assert tokens.access_token == "AT2"
-    assert tokens.refresh_token == "RT1"
+    return StoreKey(kind="tokens", context=context)
 
 
-@pytest.mark.asyncio
-async def test_set_tokens_keeps_a_newly_issued_refresh_token():
-    """A genuinely new refresh_token must not be shadowed by the old one."""
-    storage = _storage()
+# ---------------------------------------------------------------------------
+# compare-and-set — what makes a refresh safe across workers
+# ---------------------------------------------------------------------------
 
-    await storage.set_tokens(
-        OAuthToken(access_token="AT1", expires_in=3600, refresh_token="RT1")
+
+async def test_a_value_round_trips():
+    store = RedisOAuthStore()
+    key = _tokens_key()
+
+    assert await store.get(key) is None
+    assert await store.compare_and_set(key, None, '{"v": 1}', None) is True
+    assert await store.get(key) == '{"v": 1}'
+
+
+async def test_a_write_is_refused_when_the_value_has_moved_on():
+    """Two workers refresh the same token: the second must lose, read again and
+    see the first one's tokens — not overwrite them with a stale pair."""
+    store = RedisOAuthStore()
+    key = _tokens_key()
+    await store.compare_and_set(key, None, "first", None)
+
+    assert await store.compare_and_set(key, None, "second", None) is False
+    assert await store.compare_and_set(key, "stale", "second", None) is False
+    assert await store.get(key) == "first"
+
+    assert await store.compare_and_set(key, "first", "second", None) is True
+    assert await store.get(key) == "second"
+
+
+async def test_setting_none_deletes(fake_shared_redis):
+    store = RedisOAuthStore()
+    key = _tokens_key()
+    await store.compare_and_set(key, None, "value", None)
+
+    assert await store.compare_and_set(key, "value", None, None) is True
+    assert await store.get(key) is None
+    assert await fake_shared_redis.keys("*") == []
+
+
+async def test_a_ttl_expires_the_value(fake_shared_redis):
+    """Pending authorizations are stored with one; tokens are not."""
+    store = RedisOAuthStore()
+    pending = StoreKey(kind="pending_authorization", id="abc")
+
+    await store.compare_and_set(pending, None, "flow", 600)
+    await store.compare_and_set(_tokens_key(), None, "tokens", None)
+
+    [pending_key] = await fake_shared_redis.keys("mcp:oauth:*")
+    assert 0 < await fake_shared_redis.ttl(pending_key) <= 600
+    assert await fake_shared_redis.ttl("mcp:u1:s1:oauth_tokens") == -1
+
+
+async def test_values_are_encrypted_at_rest(fake_shared_redis):
+    store = RedisOAuthStore()
+    await store.compare_and_set(_tokens_key(), None, '{"access_token": "secret"}', None)
+
+    raw = await fake_shared_redis.get("mcp:u1:s1:oauth_tokens")
+    assert raw is not None
+    assert "secret" not in raw
+
+
+# ---------------------------------------------------------------------------
+# Key layout — what the purges and the connections list scan
+# ---------------------------------------------------------------------------
+
+
+async def test_every_per_user_record_sits_under_the_user_and_server(fake_shared_redis):
+    """Tokens and the SDK's other per-user records (a reusable registration)
+    share the `mcp:{user}:{server}:` prefix; a pending authorization has no
+    owner in its key and sits apart."""
+    store = RedisOAuthStore()
+    tokens = _tokens_key()
+    registration = StoreKey(kind="registration", context=tokens.context)
+    pending = StoreKey(kind="pending_authorization", id="abc")
+    for key in (tokens, registration, pending):
+        await store.compare_and_set(key, None, "value", None)
+
+    keys = sorted(await fake_shared_redis.keys("*"))
+    assert len(keys) == 3
+    assert keys[0].startswith("mcp:oauth:pending_authorization/")
+    assert keys[1].startswith("mcp:u1:s1:oauth:")
+    assert keys[2] == "mcp:u1:s1:oauth_tokens"
+
+
+async def _seed(redis) -> None:
+    store = RedisOAuthStore()
+    for user_id, server_id in (("u1", "s1"), ("u2", "s1"), ("u1", "s2")):
+        key = _tokens_key(user_id, server_id)
+        await store.compare_and_set(key, None, "tokens", None)
+        registration = StoreKey(kind="registration", context=key.context)
+        await store.compare_and_set(registration, None, "client", None)
+    await store.compare_and_set(
+        StoreKey(kind="pending_authorization", id="abc"), None, "flow", 600
     )
-    await storage.set_tokens(
-        OAuthToken(access_token="AT2", expires_in=3600, refresh_token="RT2")
-    )
-
-    tokens = await storage.get_tokens()
-    assert tokens is not None
-    assert tokens.refresh_token == "RT2"
+    # A connection that has not been imported from the old format yet.
+    await redis.set("mcp:u3:s1:tokens", "legacy")
+    await redis.set("mcp:u3:s1:client_info", "legacy")
 
 
-@pytest.mark.asyncio
-async def test_set_tokens_without_existing_token_stores_as_is():
-    """No prior token + no incoming refresh_token: store as-is, no crash."""
-    storage = _storage()
+async def test_clear_server_drops_every_users_state_for_that_server(fake_shared_redis):
+    await _seed(fake_shared_redis)
 
-    await storage.set_tokens(OAuthToken(access_token="AT1", expires_in=3600))
+    deleted = await OAuthConnections().clear_server("s1")
 
-    tokens = await storage.get_tokens()
-    assert tokens is not None
-    assert tokens.refresh_token is None
-
-
-def _factory() -> TokenStorageFactory:
-    return TokenStorageFactory(redis=_FakeRedis())
+    assert deleted == 6  # two users x (tokens + registration), plus u3's old keys
+    remaining = await fake_shared_redis.keys("*")
+    assert not [key for key in remaining if ":s1:" in key]
+    # Another server's connections and flows in progress are untouched.
+    assert "mcp:u1:s2:oauth_tokens" in remaining
+    assert any(key.startswith("mcp:oauth:") for key in remaining)
 
 
-def test_factory_borrows_the_app_wide_client_instead_of_opening_a_pool(monkeypatch):
-    """P1-3: the factory used to build its own never-closed `ConnectionPool` in
-    `__init__`, once per call at eight call sites. It must now hand back the
-    lifespan-managed client so nothing leaks."""
-    shared = _FakeRedis()
-    monkeypatch.setattr(storage_module, "get_redis", lambda: shared)
+async def test_clear_user_server_drops_only_that_users_connection(fake_shared_redis):
+    await _seed(fake_shared_redis)
 
-    factory = TokenStorageFactory()
-
-    assert factory.redis is shared
-    assert factory.get_storage("u1", "s1").redis is shared
-
-
-@pytest.mark.asyncio
-async def test_list_connected_user_ids_matches_token_keys_only():
-    factory = _factory()
-    factory.redis.store = {
-        "mcp:u1:s1:tokens": "t",
-        "mcp:u1:s1:client_info": "c",
-        "mcp:u2:s1:tokens": "t",
-        "mcp:u3:s2:tokens": "t",  # other server
-        "mcp:oauth_states:abc": "s",  # state key, not a connection
-    }
-
-    user_ids = await factory.list_connected_user_ids("s1")
-
-    assert sorted(user_ids) == ["u1", "u2"]
-
-
-@pytest.mark.asyncio
-async def test_clear_user_server_data_scopes_to_one_user():
-    factory = _factory()
-    factory.redis.store = {
-        "mcp:u1:s1:tokens": "t",
-        "mcp:u1:s1:client_info": "c",
-        "mcp:u2:s1:tokens": "t",
-        "mcp:u1:s2:tokens": "t",
-    }
-
-    deleted = await factory.clear_user_server_data("u1", "s1")
+    deleted = await OAuthConnections().clear_user_server("u1", "s1")
 
     assert deleted == 2
-    assert set(factory.redis.store) == {"mcp:u2:s1:tokens", "mcp:u1:s2:tokens"}
+    remaining = await fake_shared_redis.keys("*")
+    assert "mcp:u1:s1:oauth_tokens" not in remaining
+    assert "mcp:u2:s1:oauth_tokens" in remaining
+    assert "mcp:u1:s2:oauth_tokens" in remaining
 
 
-@pytest.mark.asyncio
-async def test_set_tokens_updates_expiry_on_refresh():
-    """expires_at must track the refresh response's expires_in, not the old value."""
-    storage = _storage()
+async def test_connected_users_are_listed_per_format(fake_shared_redis):
+    await _seed(fake_shared_redis)
+    connections = OAuthConnections()
 
-    await storage.set_tokens(
-        OAuthToken(access_token="AT1", expires_in=10, refresh_token="RT1")
-    )
-    await storage.set_tokens(OAuthToken(access_token="AT2", expires_in=3600))
-
-    stored = await storage.get_stored_token()
-    assert stored is not None
-    assert stored.expires_at is not None
-    remaining = (stored.expires_at - datetime.now(UTC)).total_seconds()
-    assert remaining > 60
-
-
-@pytest.mark.asyncio
-async def test_delete_tokens_keeps_client_info_and_metadata():
-    storage = _storage()
-    await storage.set_tokens(OAuthToken(access_token="AT1", refresh_token="RT1"))
-    storage.redis.store[storage._client_info_key()] = "{}"
-    storage.redis.store[storage._oauth_metadata_key()] = "{}"
-
-    await storage.delete_tokens()
-
-    assert await storage.get_stored_token() is None
-    assert storage._client_info_key() in storage.redis.store
-    assert storage._oauth_metadata_key() in storage.redis.store
+    assert sorted(await connections.list_connected_user_ids("s1")) == ["u1", "u2"]
+    assert await connections.list_connected_user_ids("s1", legacy=True) == ["u3"]
+    assert await connections.list_connected_user_ids("unknown") == []

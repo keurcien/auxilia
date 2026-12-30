@@ -47,6 +47,10 @@ class MCPServerOAuthCredentialsDB(BaseDBModel, table=True):
     client_id: str = Field(nullable=False)
     client_secret_encrypted: str = Field(sa_column=Column(sa.Text, nullable=False))
     token_endpoint_auth_method: str | None = Field(default=None)
+    # The authorization server this client is registered with. Discovered the
+    # first time the client is used (see `app/mcp/client/oauth.py`), and cleared
+    # when the server's URL or the client id changes.
+    issuer: str | None = Field(default=None)
     created_by: UUID | None = Field(default=None, foreign_key="users.id")
 
 

@@ -157,8 +157,8 @@ auxilia/
 │   │   ├── invites/                   # Admin invites (email → pending role)
 │   │   ├── mcp/                       # MCP server management & client
 │   │   │   ├── apps/                  # MCP-app UI endpoints (read resource / call tool)
-│   │   │   ├── client/                # connection.py — FastMCP Client construction (UI extension, lenient validation); auth.py — serverless OAuth provider; storage.py — Redis tokens; connectivity.py — auth dispatch + probes
-│   │   │   ├── servers/               # MCP server CRUD, API-key/OAuth credentials encryption
+│   │   │   ├── client/                # connection.py — FastMCP Client construction (UI extension, lenient validation); oauth.py — the SDK's OAuthApp, per-server settings, quirks; storage.py — its Redis store; urls.py — connect link + redirect URI; connectivity.py — auth dispatch + probes
+│   │   │   ├── servers/               # MCP server CRUD, API-key/OAuth credentials encryption; connect.py — connect-link context + result pages
 │   │   │   │                          # catalog.py — official servers from a CDN YAML (see app/utils/remote_catalog.py)
 │   │   │   └── router.py              # auxilia_mcp (MCPServer) endpoint — advertises no tools yet
 │   │   ├── model_providers/           # LLM provider configuration & catalog
@@ -374,11 +374,13 @@ The service does **not** filter unauthorized agents out of `list`. Callers (e.g.
 ### MCP Server Security
 
 - API keys are encrypted at rest with AES-GCM (`app/utils/encryption.py`)
-- OAuth tokens are stored per-user via `TokenStorageFactory`
+- OAuth is the SDK's `mcp.client.oauth`: one `OAuthApp` (`get_oauth_app()` in `app/mcp/client/oauth.py`), one `UserAuth` per user and server (`user_auth(server, user_id)`, tokens keyed by user id + server id). Its store is `RedisOAuthStore` (`storage.py`, encrypted, compare-and-set); `OAuthConnections` there is the admin side (purges, who is connected). Don't hand-write flow steps — override one on `AuxiliaOAuthSteps`.
+- **An OAuth flow starts in one place**: `GET /mcp-servers/{id}/connect`, a browser navigation that redirects to the provider. The callback (`GET /mcp-servers/oauth/{issuer_hash}/callback`) accepts only the user and browser session that started the flow, read from cookies. Both URLs go through the frontend proxy (`app/mcp/client/urls.py`). Every "authorization required" answer — `list-tools`, the run endpoints' 401, Slack's buttons — carries `connect_url(server.id)`, never a provider URL, and starts nothing.
+- `app/mcp/client/legacy_tokens.py` is temporary: it imports tokens stored before the move to `mcp.client.oauth` on first use. Delete it with its one call in `connectivity.oauth_auth`.
 - Only remote (streamable HTTP) MCP servers are supported
 - **One auth dispatch**: `resolve_connection(server, user_id, repository)` in `app/mcp/client/connectivity.py` turns an `MCPAuthType` into a `ConnectionSpec` (URL + Bearer header or `httpx2.Auth`), for both the runtime's toolset and the per-request handshake paths. Adding a scheme is one `match` arm; an unknown one raises rather than connecting unauthenticated. **One client construction**: `connection.build_client(spec)` is the only place a FastMCP `Client` is built — it advertises the MCP Apps UI extension and installs lenient output validation; don't construct `Client(...)` elsewhere.
-- **Per-provider OAuth deviations go in `OAUTH_QUIRKS`** (`app/mcp/client/auth.py`), matched on the issuer, the server URL, or either — never as a new inline `if url == …`.
-- **"Needs authorization" is caught at the MCP seam, never globally.** `OAuthAuthorizationRequired` arrives as the `__cause__` of FastMCP's "Client failed to connect" `RuntimeError` (or inside an `ExceptionGroup`), so `connection.open_client` and `Toolset.open` unwrap it with `as_oauth_required()` and re-raise the leaf; callers then use a plain `except`. Only endpoints whose job is connecting turn it into a response — `list-tools` returns an `auth_required` variant (a 200), the run and MCP-app endpoints answer 401 explicitly. `main.py` has no handler for it and none for `ExceptionGroup`; don't add one.
+- **Per-provider OAuth deviations go in `OAUTH_QUIRKS`** (`app/mcp/client/oauth.py`), matched on the issuer, the server URL, or either — never as a new inline `if url == …`.
+- **"Needs authorization" is caught at the MCP seam, never globally.** The SDK's `AuthorizationRequiredError` arrives as the `__cause__` of FastMCP's "Client failed to connect" `RuntimeError` at connect time, plain from a later request, or inside an `ExceptionGroup`; `as_oauth_required()` turns any of them into our `OAuthAuthorizationRequired` carrying the connect link, so `connection.open_client` and `Toolset.open` unwrap it with `as_oauth_required()` and re-raise the leaf; callers then use a plain `except`. Only endpoints whose job is connecting turn it into a response — `list-tools` returns an `auth_required` variant (a 200), the run and MCP-app endpoints answer 401 explicitly. `main.py` has no handler for it and none for `ExceptionGroup`; don't add one.
 
 ### Slack Integration
 

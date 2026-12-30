@@ -286,8 +286,8 @@ def _resume_fixture(monkeypatch, *, ready: bool, created: bool = True):
     async def _ready(*_):
         return ready
 
-    async def _prompt(client, channel, thread_ts, agent_id):
-        prompts.append(agent_id)
+    async def _prompt(client, channel, thread_ts, agent_id, user_id, db):
+        prompts.append((agent_id, user_id))
 
     async def _enqueue(**kwargs):
         enqueued.append(kwargs)
@@ -315,7 +315,9 @@ async def test_resume_agent_prompts_reconnect_when_mcp_unauthorized(monkeypatch)
         client, payload, "C1", "111.1", {"resume": {"decisions": [{"type": "approve"}]}}
     )
 
-    assert prompts == ["a1"]
+    # For this agent, and as the resolved auxilia user: the buttons are links
+    # that only work for that account.
+    assert prompts == [("a1", "u1")]
     assert enqueued == []
 
 

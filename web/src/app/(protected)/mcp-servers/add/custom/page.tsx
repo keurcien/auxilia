@@ -12,6 +12,7 @@ import { getApiErrorMessage } from "@/lib/api/errors";
 import { useMcpServersStore } from "@/stores/mcp-servers-store";
 import { MCPAuthType, OfficialMCPServer } from "@/types/mcp-servers";
 import { ConnectionTestBanner } from "../../components/connection-test-banner";
+import { RedirectUriRow } from "../../components/redirect-uri-row";
 import {
 	HeaderButton,
 	HeaderPrimaryButton,
@@ -508,6 +509,7 @@ export default function CustomMCPServerPage() {
 										</span>
 									)}
 								</div>
+								<RedirectUriRow url={form.url} />
 							</div>
 						)}
 

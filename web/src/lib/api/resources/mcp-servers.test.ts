@@ -54,6 +54,14 @@ describe("mcp-servers resource", () => {
 		vi.mocked(api.get).mockResolvedValueOnce({ data: {} });
 		expect(await mcpServersApi.isMcpServerConnected("s1")).toBe(false);
 
+		vi.mocked(api.get).mockResolvedValueOnce({ data: { redirectUri: "https://a/cb" } });
+		expect(await mcpServersApi.getMcpOAuthRedirectUri("https://mcp.example")).toBe(
+			"https://a/cb",
+		);
+		expect(api.get).toHaveBeenCalledWith("/mcp-servers/oauth/redirect-uri", {
+			params: { url: "https://mcp.example" },
+		});
+
 		await mcpServersApi.testMcpServerConnection("s1");
 		expect(api.post).toHaveBeenCalledWith("/mcp-servers/s1/test-connection");
 		await mcpServersApi.testMcpConnection({ url: "u", authType: "api_key", apiKey: "k" });

@@ -2,6 +2,8 @@
 
 This guide walks through connecting the BigQuery MCP server to **auxilia**. BigQuery uses **Google OAuth 2.0** with static credentials.
 
+The redirect URI contains a value, `<issuer_hash>`, that auxilia computes for you: open **MCP servers → Add** in **auxilia**, pick this server, and click **Show** next to **Redirect URI**. Copy that exact value into the provider below.
+
 ## 1. Create a Google Cloud OAuth client
 
 1. Go to the [Google Cloud Console](https://console.cloud.google.com/)
@@ -17,11 +19,11 @@ This guide walks through connecting the BigQuery MCP server to **auxilia**. BigQ
    - **Name**: auxilia MCP
    - **Authorized redirect URIs**:
      ```
-     <FRONTEND_URL>/api/backend/mcp-servers/oauth/callback
+     <FRONTEND_URL>/api/backend/mcp-servers/oauth/<issuer_hash>/callback
      ```
      For local development:
      ```
-     http://localhost:3000/api/backend/mcp-servers/oauth/callback
+     http://localhost:3000/api/backend/mcp-servers/oauth/<issuer_hash>/callback
      ```
 7. Click **Create**
 8. Copy the **Client ID** and **Client Secret**
@@ -73,4 +75,4 @@ The BigQuery MCP server provides tools for:
 
 ### "Redirect URI mismatch"
 
-The redirect URI in your Google Cloud OAuth client must match `<FRONTEND_URL>/api/backend/mcp-servers/oauth/callback` exactly — no trailing slashes, no protocol mismatches.
+The redirect URI in your Google Cloud OAuth client must match `<FRONTEND_URL>/api/backend/mcp-servers/oauth/<issuer_hash>/callback` exactly — no trailing slashes, no protocol mismatches.

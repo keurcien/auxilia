@@ -84,6 +84,13 @@ function AuthPageContent() {
 
 		try {
 			await authApi.signIn(email, password);
+			if (next?.startsWith("/api/")) {
+				// A backend route (an MCP connect link), not a page: the router
+				// cannot render it, so leave the app. `next` is validated above.
+				// nosemgrep
+				window.location.assign(next);
+				return;
+			}
 			router.push(next ?? "/agents");
 		} catch (err: unknown) {
 			setError(getApiErrorMessage(err, "An error occurred"));

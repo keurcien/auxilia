@@ -1,4 +1,4 @@
-"""MCP server connectivity: provider construction, the session handshake,
+"""MCP server connectivity: credentials, the session handshake,
 authorization status, and connection testing.
 
 Everything involved in *talking to* a remote MCP server lives here, kept out of
@@ -25,133 +25,51 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from fastmcp.client import Client
+from mcp.client.oauth import OAuthError, UserAuth
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.exceptions import DomainValidationError
-from app.mcp.client.auth import (
-    AUTH_METHOD_POST,
-    WebOAuthClientProvider,
-    build_oauth_client_metadata,
-)
 from app.mcp.client.connection import ConnectionSpec, open_client
 from app.mcp.client.exceptions import OAuthAuthorizationRequired
-from app.mcp.client.storage import RedisTokenStorage, TokenStorageFactory
-from app.mcp.servers.models import (
-    MCPAuthType,
-    MCPServerDB,
-    MCPServerOAuthCredentialsDB,
-)
+from app.mcp.client.legacy_tokens import import_legacy_tokens
+from app.mcp.client.oauth import user_auth
+from app.mcp.client.urls import connect_url
+from app.mcp.servers.models import MCPAuthType, MCPServerDB
 from app.mcp.servers.repository import MCPServerRepository
 from app.mcp.servers.schemas import ConnectionTestResult
 from app.redis_client import get_redis
-from app.utils.encryption import decrypt_value
 
 
 logger = logging.getLogger(__name__)
 
 
-# --- Provider construction --------------------------------------------------
+# --- Credentials ------------------------------------------------------------
 
 
-async def build_oauth_provider(
-    mcp_server: MCPServerDB,
-    storage: RedisTokenStorage,
-    repository: MCPServerRepository | None = None,
-) -> WebOAuthClientProvider:
-    """Build a ``WebOAuthClientProvider`` for an OAuth2 MCP server.
+async def oauth_auth(server: MCPServerDB, user_id: str) -> UserAuth:
+    """This user's ``httpx2.Auth`` for an OAuth2 server, with any tokens stored
+    before the move to ``mcp.client.oauth`` imported first.
 
-    When ``repository`` is provided, static client credentials are loaded and
-    decrypted (servers without them register dynamically via DCR during
-    authorization). The refresh-only paths (:func:`is_authorized`) pass
-    ``repository=None`` and rely on the ``client_info`` persisted to storage
-    during the first authorization.
-
-    This is the single place that turns a server into a provider; every other
-    path (handshake, callback, authorization, refresh) routes through it.
+    The single place a ``UserAuth`` is obtained outside the connect and
+    callback endpoints, so the import below has one call site to remove.
     """
-    row = (
-        await repository.get_oauth_credentials(mcp_server.id)
-        if repository is not None
-        else None
-    )
-    return provider_with_credentials(mcp_server, storage, static_credentials(row))
-
-
-@dataclass(frozen=True)
-class StaticClientCredentials:
-    """An admin-entered OAuth client registration, decrypted and ready to use.
-
-    Servers without one register dynamically (DCR) during authorization.
-    """
-
-    client_id: str
-    client_secret: str
-    token_endpoint_auth_method: str
-
-
-def static_credentials(
-    row: MCPServerOAuthCredentialsDB | None,
-) -> StaticClientCredentials | None:
-    """Decrypt a credential row, once. `None` in, `None` out."""
-    if row is None:
-        return None
-    return StaticClientCredentials(
-        client_id=row.client_id,
-        client_secret=decrypt_value(row.client_secret_encrypted),
-        token_endpoint_auth_method=row.token_endpoint_auth_method or AUTH_METHOD_POST,
-    )
-
-
-def provider_with_credentials(
-    mcp_server: MCPServerDB,
-    storage: RedisTokenStorage,
-    credentials: StaticClientCredentials | None,
-) -> WebOAuthClientProvider:
-    """The provider construction itself, once the credentials are in hand.
-
-    Takes them already decrypted so a caller resolving the same server for
-    several agents pays neither the query nor the decrypt per agent — the
-    provider is what has to be fresh per call, not its inputs. Everyone else
-    goes through :func:`build_oauth_provider`.
-    """
-    client_metadata = build_oauth_client_metadata()
-    client_id = client_secret = None
-    if credentials is not None:
-        client_id = credentials.client_id
-        client_secret = credentials.client_secret
-        client_metadata.token_endpoint_auth_method = (
-            credentials.token_endpoint_auth_method
-        )
-    return WebOAuthClientProvider(
-        server_url=mcp_server.url,
-        client_metadata=client_metadata,
-        storage=storage,
-        client_id=client_id,
-        client_secret=client_secret,
-    )
+    auth = user_auth(server, user_id)
+    await import_legacy_tokens(auth)
+    return auth
 
 
 @dataclass
 class CredentialCache:
-    """A caller-owned memo of server credentials, keyed by server id.
+    """A caller-owned memo of server API keys, keyed by server id.
 
     A run graph is a parent plus its direct subagents, which routinely bind the
-    same MCP server; the credential behind it is the same for all of them and
-    resolving it costs a query, a decrypt and (for a static OAuth registration)
-    a Redis write each time. All three are done once per server here.
-
-    One cache belongs to **one user and one graph** — `persisted` records writes
-    to that user's token storage, so sharing a cache across users would skip a
-    write that user still needs.
-
-    Only the inputs are shared: :func:`resolve_connection` still builds a
-    fresh ``WebOAuthClientProvider`` per call, because it is stateful and the
-    graph's sessions are opened concurrently.
+    same MCP server; the key behind it is the same for all of them and
+    resolving it costs a query and a decrypt each time. Both are done once per
+    server here. OAuth needs no entry: a ``UserAuth`` holds no state, and the
+    SDK caches nothing per connection.
     """
 
     api_keys: dict[UUID, str | None] = field(default_factory=dict)
-    oauth: dict[UUID, StaticClientCredentials | None] = field(default_factory=dict)
-    persisted: set[UUID] = field(default_factory=set)
 
 
 async def resolve_connection(
@@ -163,7 +81,7 @@ async def resolve_connection(
 ) -> ConnectionSpec:
     """Auth type → how the transport authenticates. The single dispatch site.
 
-    An API key becomes a Bearer header, OAuth2 the user's provider (an
+    An API key becomes a Bearer header, OAuth2 the user's ``UserAuth`` (an
     ``httpx2.Auth``), a ``none`` server neither. There used to be two copies of
     this and they had drifted (design review §4.1): one raised on an unknown
     auth type while the other fell through to connecting **unauthenticated**,
@@ -194,28 +112,9 @@ async def resolve_connection(
             )
 
         case MCPAuthType.oauth2:
-            storage = TokenStorageFactory().get_storage(user_id, str(server.id))
-            memo = credentials.oauth if credentials is not None else None
-            if memo is not None and server.id in memo:
-                static = memo[server.id]
-            else:
-                static = static_credentials(
-                    await repository.get_oauth_credentials(server.id)
-                )
-                if memo is not None:
-                    memo[server.id] = static
-            provider = provider_with_credentials(server, storage, static)
-            # Static registrations must reach storage before anything uses the
-            # provider: the callback and the refresh path run in later requests
-            # with fresh providers and can only recover them from there. No-op
-            # for a dynamically registered (DCR) server — and idempotent, so
-            # one write per server per graph is enough (every agent would
-            # otherwise write the same bytes again).
-            if credentials is None or server.id not in credentials.persisted:
-                await provider.persist_client_info()
-                if credentials is not None:
-                    credentials.persisted.add(server.id)
-            return ConnectionSpec(url=server.url, auth=provider)
+            return ConnectionSpec(
+                url=server.url, auth=await oauth_auth(server, user_id)
+            )
 
         case _:
             # Unreachable while the arms above cover `MCPAuthType`. Kept as a
@@ -241,7 +140,7 @@ async def connect_to_server(
     """Connect to an MCP server for a specific user.
 
     Resolves the auth type through :func:`resolve_connection` — the user's
-    OAuth provider, a Bearer ``Authorization`` header from the stored API key,
+    ``UserAuth``, a Bearer ``Authorization`` header from the stored API key,
     or nothing at all — then opens the connection via ``open_client``. Callers
     list tools themselves (``await client.list_tools()``) when they need them;
     the MCP-app paths, which only read a resource or call one tool, no longer
@@ -276,19 +175,33 @@ async def is_authorized(
     """Return whether the user holds a usable credential for the server.
 
     ``none``/``api_key`` servers need no per-user credential and are always
-    authorized. For ``oauth2``, a stored token counts; with ``refresh=True``
-    (the default) an expired-but-refreshable token is refreshed and still counts.
+    authorized. For ``oauth2``, a stored token the SDK can still use or renew
+    counts; with ``refresh=True`` (the default) one that is about to expire is
+    renewed first, so a refresh the provider refuses reads as not authorized.
     No handshake is performed — use :func:`test_connection` for a real probe.
     """
     if server.auth_type in (MCPAuthType.none, MCPAuthType.api_key):
         return True
 
-    storage = TokenStorageFactory().get_storage(user_id, str(server.id))
+    auth = await oauth_auth(server, user_id)
     if not refresh:
-        return await storage.get_tokens() is not None
-
-    provider = await build_oauth_provider(server, storage)
-    return await provider.ensure_valid_token()
+        return (await auth.status()).state == "authorized"
+    try:
+        # Refreshes a token that is about to expire, and returns without any
+        # network work when the stored one is still good.
+        await auth.get_access_token()
+    except OAuthError as exc:
+        # `AuthorizationRequiredError` is the plain "not connected". Anything
+        # else — the provider is down, the refresh is backing off — keeps the
+        # stored tokens and reads as not connected for now.
+        logger.debug(
+            "MCP server %s is not authorized for user %s: %s",
+            server.id,
+            user_id,
+            exc.reason,
+        )
+        return False
+    return True
 
 
 # A probe of an *authorized* OAuth server is the expensive one: it decrypts the
@@ -311,10 +224,10 @@ _CACHE_TIMEOUT_SECONDS = 2.0
 
 
 def _probe_cache_key(user_id: str, server_id: UUID) -> str:
-    """Deliberately shaped `mcp:{user}:{server}:...`, matching `RedisTokenStorage`.
+    """Deliberately shaped `mcp:{user}:{server}:...`, matching `RedisOAuthStore`.
 
-    That layout is what `TokenStorageFactory.clear_server_data` /
-    `clear_user_server_data` scan (`mcp:*:{server_id}:*`). A key outside it
+    That layout is what `OAuthConnections.clear_server` / `clear_user_server`
+    scan (`mcp:*:{server_id}:*`). A key outside it
     survives every purge, so a user who revoked their connection — or a server
     whose URL or auth type just changed — would keep reading as authorized until
     this TTL lapsed, from a cache nothing knows how to invalidate.
@@ -398,16 +311,14 @@ async def probe_authorization(
     return results
 
 
-async def initiate_oauth(server: MCPServerDB, user_id: str, db: AsyncSession) -> None:
-    """Build the OAuth provider and start authorization via metadata discovery.
+def authorization_required(server: MCPServerDB) -> OAuthAuthorizationRequired:
+    """The "connect this server first" answer for an unauthorized OAuth server.
 
-    Raises ``OAuthAuthorizationRequired`` with the authorize URL. The run-start
-    gate (``RunService``) and :func:`test_connection` / ``list_tools`` call this
-    to surface an unauthorized server as a 401 before doing any work.
+    It carries auxilia's connect link, not a provider URL: nothing is
+    discovered or registered until a signed-in browser opens the link, so
+    reporting the requirement costs no network work and starts no flow.
     """
-    storage = TokenStorageFactory().get_storage(user_id, str(server.id))
-    provider = await build_oauth_provider(server, storage, MCPServerRepository(db))
-    await provider.initiate_authorization()
+    return OAuthAuthorizationRequired(connect_url(server.id))
 
 
 # --- Connection testing -----------------------------------------------------
@@ -419,20 +330,15 @@ async def test_connection(
     """End-to-end connectivity test for a *saved* server.
 
     Never raises for an expected auth condition: an unauthorized OAuth server is
-    reported as ``oauth_required`` with the authorize URL so the caller can drive
+    reported as ``oauth_required`` with the connect link so the caller can drive
     the popup flow, rather than a 401. Any other failure is captured in ``error``.
     """
     if server.auth_type == MCPAuthType.oauth2 and not await is_authorized(
         server, user_id
     ):
-        try:
-            await initiate_oauth(server, user_id, db)
-        except OAuthAuthorizationRequired as e:
-            return ConnectionTestResult(
-                reachable=False, oauth_required=True, auth_url=e.url
-            )
-        except Exception as e:  # noqa: BLE001 — any failure is reported as unreachable
-            return ConnectionTestResult(reachable=False, error=str(e))
+        return ConnectionTestResult(
+            reachable=False, oauth_required=True, auth_url=connect_url(server.id)
+        )
 
     try:
         async with connect_to_server(server, user_id, db) as client:

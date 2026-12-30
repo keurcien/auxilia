@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -127,6 +127,8 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
         encrypted_secret = encrypt_value(client_secret)
         oauth_credentials = await self.get_oauth_credentials(server_id)
         if oauth_credentials:
+            if oauth_credentials.client_id != client_id:
+                oauth_credentials.issuer = None
             oauth_credentials.client_id = client_id
             oauth_credentials.client_secret_encrypted = encrypted_secret
             oauth_credentials.token_endpoint_auth_method = auth_method
@@ -165,11 +167,24 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
                 )
             return
         if client_id is not None:
+            if creds.client_id != client_id:
+                creds.issuer = None
             creds.client_id = client_id
         if client_secret is not None:
             creds.client_secret_encrypted = encrypt_value(client_secret)
         if auth_method is not None:
             creds.token_endpoint_auth_method = auth_method
+        await self.db.flush()
+
+    async def set_oauth_issuer(self, server_id: UUID, issuer: str | None) -> None:
+        """Record (or, with `None`, forget) the authorization server a static
+        client registration belongs to."""
+        stmt = (
+            update(MCPServerOAuthCredentialsDB)
+            .where(MCPServerOAuthCredentialsDB.mcp_server_id == server_id)
+            .values(issuer=issuer)
+        )
+        await self.db.execute(stmt)
         await self.db.flush()
 
     async def list_urls(self) -> set[str]:

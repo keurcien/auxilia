@@ -113,6 +113,12 @@ class ConnectionProbeRequest(SQLModel):
     api_key: str | None = Field(default=None, exclude=True)
 
 
+class OAuthRedirectURIResponse(SQLModel):
+    """The redirect URI to register at an OAuth MCP server's provider."""
+
+    redirect_uri: str
+
+
 class MCPToolInfo(SQLModel):
     name: str
     description: str | None = None

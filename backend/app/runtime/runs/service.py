@@ -217,7 +217,7 @@ class RunService:
     async def required_oauth_url(
         db: AsyncSession, agent_id: UUID, user_id: str
     ) -> str | None:
-        """Pre-flight gate: the authorize URL a launch needs first, or None.
+        """Pre-flight gate: the connect link a launch needs first, or None.
 
         None means every OAuth server the agent **or a subagent** binds is
         connected for this user; a URL means the first one that is not, and the
@@ -233,16 +233,16 @@ class RunService:
         into `RunService.create` on purpose: that path is also internal
         (worker, reaper, seeding) and the worker gates itself.
 
-        Fail-open: if probing or OAuth discovery breaks for infra reasons
-        (provider down, no metadata), the run launches and the failure surfaces
-        in-thread as before — only a confirmed-unauthorized server blocks.
+        Fail-open: if probing breaks for infra reasons (Redis down), the run
+        launches and the failure surfaces in-thread as before — only a
+        confirmed-unauthorized server blocks.
         """
         # Local imports avoid an import cycle (runs.service is imported early by
         # the worker/reaper; AgentService and the MCP connectivity layer pull in
         # far more).
         from app.agents.core.service import AgentService
-        from app.mcp.client.connectivity import initiate_oauth, probe_authorization
-        from app.mcp.client.exceptions import OAuthAuthorizationRequired
+        from app.mcp.client.connectivity import probe_authorization
+        from app.mcp.client.urls import connect_url
         from app.mcp.servers.models import MCPAuthType
         from app.mcp.servers.repository import MCPServerRepository
 
@@ -256,28 +256,18 @@ class RunService:
         rows = await MCPServerRepository(db).list_by_ids(server_ids)
         servers = [s for s in rows if s.auth_type == MCPAuthType.oauth2]
         # DB reads done — release the pooled connection before the probes'
-        # network IO (token refresh, OAuth metadata discovery can take
-        # seconds). expire_on_commit=False keeps the loaded rows usable.
+        # network IO (a token refresh can take seconds). expire_on_commit=False keeps the loaded rows usable.
         await db.commit()
 
         # Concurrent, fail-open and memoized — shared with the readiness
         # endpoint, which used to carry a sequential fail-loud copy (§4.1).
         authorized = await probe_authorization(servers, user_id)
         for server in servers:
-            if authorized.get(server.id, True):
-                continue
-            try:
-                # Ends in OAuthAuthorizationRequired(auth_url) for the first
-                # unauthorized server; the caller connects it and retries.
-                await initiate_oauth(server, user_id, db)
-            except OAuthAuthorizationRequired as exc:
-                return exc.url
-            except Exception:  # noqa: BLE001 — fail-open: a probe error must not block the run
-                logger.warning(
-                    "OAuth pre-flight for MCP server %s failed; letting the run launch",
-                    server.id,
-                    exc_info=True,
-                )
+            if not authorized.get(server.id, True):
+                # The first unauthorized server; the caller connects it and
+                # retries. Nothing is discovered or registered here — the flow
+                # starts when a signed-in browser opens the link.
+                return connect_url(server.id)
         return None
 
     async def get(self, run_id: str) -> RunDB:

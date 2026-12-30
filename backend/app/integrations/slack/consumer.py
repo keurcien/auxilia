@@ -26,10 +26,10 @@ from app.auth.settings import auth_settings
 from app.database import AsyncSessionLocal, get_checkpointer
 from app.integrations.slack.blocks import (
     approval_card,
-    build_connect_prompt_blocks,
     build_tool_approval_blocks,
     build_tool_approval_card,
 )
+from app.integrations.slack.connect import connect_prompt_blocks
 from app.integrations.slack.emoji import workspace_emoji
 from app.integrations.slack.settings import slack_settings
 from app.integrations.slack.tool_names import (
@@ -631,13 +631,15 @@ class SlackRunConsumer(DeliveryConsumer):
                 return False
             async with AsyncSessionLocal() as db:
                 thread = await ThreadRepository(db).get(self.record.thread_id)
-            if thread is None:
-                return False
-            connect_url = f"{auth_settings.FRONTEND_URL}/agents/{thread.agent_id}/chat"
+                if thread is None:
+                    return False
+                blocks = await connect_prompt_blocks(
+                    db, thread.agent_id, thread.user_id, channel_id, thread_ts
+                )
             await self.client.chat_postMessage(
                 channel=channel_id,
                 thread_ts=thread_ts,
-                blocks=build_connect_prompt_blocks(connect_url),
+                blocks=blocks,
                 text="Please reconnect this agent's MCP servers on auxilia.",
             )
             return True

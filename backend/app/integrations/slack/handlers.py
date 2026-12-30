@@ -6,6 +6,7 @@
 # never executes the agent itself (see `app/runtime/runs/` and `consumer.py`).
 
 import logging
+from uuid import UUID
 
 from aiohttp import ClientError
 from slack_sdk.errors import SlackClientError
@@ -13,7 +14,6 @@ from slack_sdk.web.async_client import AsyncWebClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.core.service import AgentService
-from app.auth.settings import auth_settings
 from app.database import AsyncSessionLocal, get_checkpointer
 from app.exceptions import (
     DomainValidationError,
@@ -24,7 +24,6 @@ from app.exceptions import (
 from app.integrations.slack.blocks import (
     NATIVE_CARD_KEY,
     approval_card,
-    build_connect_prompt_blocks,
     card_blocks,
     settle_native_card,
 )
@@ -33,6 +32,7 @@ from app.integrations.slack.commands.chat import (
     list_pickable_agents,
     post_agent_picker,
 )
+from app.integrations.slack.connect import connect_prompt_blocks
 from app.integrations.slack.consumer import build_slack_delivery
 from app.integrations.slack.history import thread_history_messages
 from app.integrations.slack.models import SlackEvent, SlackInteractionPayload
@@ -440,8 +440,6 @@ async def _is_agent_ready(agent_id: str, user_id: str, db: AsyncSession) -> bool
     Fail-open: these handlers run as fire-and-forget tasks (Slack is already
     acked), so an infra error here (Redis blip, DB hiccup) must not kill the
     task silently — let the run launch and fail visibly instead."""
-    from uuid import UUID
-
     try:
         readiness = await AgentService(db).describe_readiness(UUID(agent_id), user_id)
     except Exception:  # noqa: BLE001 — fail-open, per the docstring above
@@ -455,14 +453,21 @@ async def _is_agent_ready(agent_id: str, user_id: str, db: AsyncSession) -> bool
 
 
 async def _post_connect_prompt(
-    client: AsyncWebClient, channel: str, thread_ts: str, agent_id
+    client: AsyncWebClient,
+    channel: str,
+    thread_ts: str,
+    agent_id: UUID,
+    user_id: UUID,
+    db: AsyncSession,
 ) -> None:
-    """Tell the Slack user to (re)connect the agent's MCP servers on auxilia."""
-    connect_url = f"{auth_settings.FRONTEND_URL}/agents/{agent_id}/chat"
+    """Ask the Slack user to (re)connect the agent's MCP servers: one button
+    per server they still have to connect, each starting that provider's
+    sign-in and reporting back in this thread."""
     await client.chat_postMessage(
         channel=channel,
         thread_ts=thread_ts,
-        blocks=build_connect_prompt_blocks(connect_url),
+        blocks=await connect_prompt_blocks(db, agent_id, user_id, channel, thread_ts),
+        text="Please connect this agent's MCP servers to continue.",
     )
 
 
@@ -519,7 +524,7 @@ async def handle_message(event: SlackEvent, *, team_id: str | None = None) -> No
 
         if not await _is_agent_ready(str(thread.agent_id), str(user.id), db):
             await _post_connect_prompt(
-                client, event.channel, thread_ts, thread.agent_id
+                client, event.channel, thread_ts, thread.agent_id, user.id, db
             )
             return
 
@@ -751,7 +756,9 @@ async def _resume_agent(
         # Same gate as handle_message: an approval clicked after the user's
         # OAuth expired must prompt a reconnect, not enqueue a doomed run.
         if not await _is_agent_ready(str(thread.agent_id), str(user.id), db):
-            await _post_connect_prompt(client, channel_id, thread_ts, thread.agent_id)
+            await _post_connect_prompt(
+                client, channel_id, thread_ts, thread.agent_id, user.id, db
+            )
             return False
 
     await client.assistant_threads_setStatus(

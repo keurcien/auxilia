@@ -70,63 +70,32 @@ async def test_an_unknown_auth_type_raises_instead_of_connecting_open():
         await resolve_connection(server, "u1", _repository())
 
 
-async def test_oauth_builds_a_provider_from_decrypted_static_credentials():
+async def test_oauth_hands_the_transport_the_users_auth():
     server = _server(MCPAuthType.oauth2)
-    row = MagicMock(client_id="abc", token_endpoint_auth_method=None)
-    provider = MagicMock()
-    provider.persist_client_info = AsyncMock()
+    auth = MagicMock()
 
-    with (
-        patch("app.mcp.client.connectivity.TokenStorageFactory"),
-        patch("app.mcp.client.connectivity.decrypt_value", return_value="shhh"),
-        patch(
-            "app.mcp.client.connectivity.provider_with_credentials",
-            return_value=provider,
-        ) as build,
-    ):
-        spec = await resolve_connection(server, "u1", _repository(oauth=row))
+    with patch(
+        "app.mcp.client.connectivity.oauth_auth", AsyncMock(return_value=auth)
+    ) as build:
+        spec = await resolve_connection(server, "u1", _repository())
 
-    assert spec.auth is provider
+    assert spec.auth is auth
     assert spec.headers is None
-    # The admin-entered registration reaches provider construction, decrypted —
-    # the run path used to build a provider with no client id/secret at all.
-    static = build.call_args.args[2]
-    assert (static.client_id, static.client_secret) == ("abc", "shhh")
-    assert static.token_endpoint_auth_method == "client_secret_post"  # the default
-    provider.persist_client_info.assert_awaited_once()
+    # Keyed by this user and this server: the wrong pair is someone else's token.
+    build.assert_awaited_once_with(server, "u1")
 
 
-async def test_the_memo_resolves_each_credential_once_per_run_graph():
-    """A parent and its subagents bind the same server; the credential behind
-    it is the same for all of them, so the query, the decrypt and the storage
-    write each happen once — not once per agent."""
-    key_server = _server(MCPAuthType.api_key)
-    oauth_server = _server(MCPAuthType.oauth2)
-    row = MagicMock(client_id="abc", token_endpoint_auth_method=None)
-    repository = _repository(api_key="secret", oauth=row)
+async def test_the_memo_resolves_each_api_key_once_per_run_graph():
+    """A parent and its subagents bind the same server; the key behind it is
+    the same for all of them, so the query happens once — not once per agent."""
+    server = _server(MCPAuthType.api_key)
+    repository = _repository(api_key="secret")
     memo = CredentialCache()
-    provider = MagicMock(persist_client_info=AsyncMock())
 
-    with (
-        patch("app.mcp.client.connectivity.TokenStorageFactory"),
-        patch(
-            "app.mcp.client.connectivity.decrypt_value", return_value="shhh"
-        ) as decrypt,
-        patch(
-            "app.mcp.client.connectivity.provider_with_credentials",
-            return_value=provider,
-        ) as build,
-    ):
-        for _ in range(3):
-            await resolve_connection(key_server, "u1", repository, credentials=memo)
-            await resolve_connection(oauth_server, "u1", repository, credentials=memo)
+    for _ in range(3):
+        await resolve_connection(server, "u1", repository, credentials=memo)
 
     repository.get_api_key.assert_awaited_once()
-    repository.get_oauth_credentials.assert_awaited_once()
-    decrypt.assert_called_once()
-    provider.persist_client_info.assert_awaited_once()
-    # The provider itself is still built every time: it is stateful.
-    assert build.call_count == 3
 
 
 async def test_without_a_memo_every_call_reads():
@@ -137,28 +106,6 @@ async def test_without_a_memo_every_call_reads():
         await resolve_connection(server, "u1", repository)
 
     assert repository.get_api_key.await_count == 2
-
-
-async def test_oauth_providers_are_never_shared_between_calls():
-    """Only reads are memoized: the provider is stateful and a run graph's
-    sessions are opened concurrently."""
-    server = _server(MCPAuthType.oauth2)
-    repository = _repository(oauth=None)
-    memo = CredentialCache()
-
-    with (
-        patch("app.mcp.client.connectivity.TokenStorageFactory"),
-        patch(
-            "app.mcp.client.connectivity.provider_with_credentials",
-            side_effect=lambda *args, **kwargs: MagicMock(
-                persist_client_info=AsyncMock()
-            ),
-        ),
-    ):
-        first = await resolve_connection(server, "u1", repository, credentials=memo)
-        second = await resolve_connection(server, "u1", repository, credentials=memo)
-
-    assert first.auth is not second.auth
 
 
 # ---------------------------------------------------------------------------

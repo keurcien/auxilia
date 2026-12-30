@@ -54,18 +54,24 @@ Flow:
 
 Static credentials are currently used by **GitHub**, **HubSpot**, and **BigQuery** from the official catalog.
 
-The redirect URI you need to configure in the provider is always:
+The redirect URI to configure in the provider is specific to each provider's sign-in service:
 
 ```
-<FRONTEND_URL>/api/backend/mcp-servers/oauth/callback
+<FRONTEND_URL>/api/backend/mcp-servers/oauth/<issuer_hash>/callback
 ```
+
+You don't work out `<issuer_hash>` yourself. In the server's form, fill in the server address, then click **Show** next to **Redirect URI** and copy the value. Two servers that share a sign-in service (two Google servers, say) share a redirect URI.
+
+**Upgrading:** earlier versions used `<FRONTEND_URL>/api/backend/mcp-servers/oauth/callback` for every provider. After upgrading, add the new URI to each OAuth app you created by hand — existing connections keep working, but new sign-ins fail with a redirect URI mismatch until you do. Servers using Dynamic Client Registration need no change.
+
+Signing in happens in the browser that started it: the callback is accepted only from the same auxilia account and browser session that clicked **Connect**. A connect link opened where you aren't signed in to auxilia sends you to sign in first.
 
 ## Token storage
 
 OAuth tokens live in Redis under keys of the form:
 
 ```
-mcp:{user_id}:{mcp_server_id}:tokens
+mcp:{user_id}:{mcp_server_id}:oauth_tokens
 ```
 
 Each user has their own token set for every MCP server they've connected. Tokens are refreshed automatically when they expire. OAuth client secrets (for static-credential servers) are encrypted with AES-GCM in Postgres.

@@ -1,7 +1,6 @@
 """Behavioural tests for app/mcp/client/connectivity.py that don't need a live
 MCP server: the authorized-vs-reachable split and the stateless probe's OAuth
-guard. The provider-construction tests live in tests/mcp/servers/test_service.py;
-pagination guards in tests/mcp/servers/test_connect_to_server.py.
+guard.
 """
 
 from __future__ import annotations
@@ -12,6 +11,7 @@ from uuid import uuid4
 
 import pytest
 from fakeredis import FakeServer, aioredis
+from mcp.client.oauth import AuthorizationRequiredError, OAuthUnavailableError
 
 from app.mcp.client import connectivity
 from app.mcp.servers.models import MCPAuthType
@@ -25,8 +25,8 @@ def _server(auth_type, server_id="s1"):
 
 async def test_is_authorized_true_for_non_oauth_without_touching_network():
     # none/api_key hold no per-user credential, so authorization is a no-op:
-    # no provider is built and no token lookup happens.
-    with patch.object(connectivity, "build_oauth_provider") as build:
+    # no auth object is built and no token lookup happens.
+    with patch.object(connectivity, "oauth_auth") as build:
         assert await connectivity.is_authorized(_server(MCPAuthType.none), "u1") is True
         assert (
             await connectivity.is_authorized(_server(MCPAuthType.api_key), "u1") is True
@@ -34,31 +34,45 @@ async def test_is_authorized_true_for_non_oauth_without_touching_network():
     build.assert_not_called()
 
 
-async def test_is_authorized_oauth_refresh_uses_ensure_valid_token():
-    provider = SimpleNamespace(ensure_valid_token=AsyncMock(return_value=True))
-    with patch.object(
-        connectivity, "build_oauth_provider", AsyncMock(return_value=provider)
-    ):
+def _auth(**methods):
+    return patch.object(
+        connectivity, "oauth_auth", AsyncMock(return_value=SimpleNamespace(**methods))
+    )
+
+
+async def test_is_authorized_oauth_refresh_asks_for_a_usable_access_token():
+    get_access_token = AsyncMock(return_value="token")
+    with _auth(get_access_token=get_access_token):
         assert (
             await connectivity.is_authorized(_server(MCPAuthType.oauth2), "u1") is True
         )
-    provider.ensure_valid_token.assert_awaited_once()
+    get_access_token.assert_awaited_once()
 
 
-async def test_is_authorized_oauth_no_refresh_checks_stored_token_only():
-    """`refresh=False` is a storage read — no provider, no network."""
-    storage = SimpleNamespace(get_tokens=AsyncMock(return_value=None))
-    factory = SimpleNamespace(get_storage=lambda *_args: storage)
-    with (
-        patch.object(connectivity, "TokenStorageFactory", lambda: factory),
-        patch.object(connectivity, "build_oauth_provider", AsyncMock()) as build,
-    ):
+@pytest.mark.parametrize("error", [AuthorizationRequiredError, OAuthUnavailableError])
+async def test_is_authorized_oauth_is_false_when_no_token_can_be_had(error):
+    """Not connected, a refresh the provider refused, a provider that is down:
+    all read as not authorized, and none of them raises."""
+    with _auth(get_access_token=AsyncMock(side_effect=error())):
+        assert (
+            await connectivity.is_authorized(_server(MCPAuthType.oauth2), "u1") is False
+        )
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [("authorized", True), ("expired", False), ("not_authorized", False)],
+)
+async def test_is_authorized_oauth_no_refresh_reads_the_stored_status(state, expected):
+    """`refresh=False` is a storage read — no token request."""
+    get_access_token = AsyncMock()
+    status = AsyncMock(return_value=SimpleNamespace(state=state))
+    with _auth(status=status, get_access_token=get_access_token):
         result = await connectivity.is_authorized(
             _server(MCPAuthType.oauth2), "u1", refresh=False
         )
-    assert result is False
-    storage.get_tokens.assert_awaited_once()
-    build.assert_not_awaited()
+    assert result is expected
+    get_access_token.assert_not_awaited()
 
 
 async def test_probe_candidate_rejects_oauth_before_saving():
@@ -200,20 +214,18 @@ async def test_probe_dedupes_a_server_bound_by_both_parent_and_subagent(probe_re
 
 async def test_the_probe_cache_lives_where_the_purges_can_reach_it(probe_redis):
     """The cache key must sit inside `mcp:{user}:{server}:...`, the layout
-    `TokenStorageFactory.clear_server_data` / `clear_user_server_data` scan
+    `OAuthConnections.clear_server` / `clear_user_server` scan
     (`mcp:*:{server_id}:*`). Outside it, the key survives every purge — so a
     user who revoked their connection, or a server whose URL just changed, would
     keep reading as authorized from a cache nothing knows how to invalidate."""
-    from app.mcp.client.storage import TokenStorageFactory
+    from app.mcp.client.storage import OAuthConnections
 
     server = _server(MCPAuthType.oauth2, uuid4())
     with patch.object(connectivity, "is_authorized", AsyncMock(return_value=True)):
         await connectivity.probe_authorization([server], "u1")
     assert await probe_redis.exists(f"mcp:u1:{server.id}:authprobe")
 
-    deleted = await TokenStorageFactory(redis=probe_redis).clear_server_data(
-        str(server.id)
-    )
+    deleted = await OAuthConnections(redis=probe_redis).clear_server(str(server.id))
 
     assert deleted >= 1
     assert not await probe_redis.exists(f"mcp:u1:{server.id}:authprobe")
