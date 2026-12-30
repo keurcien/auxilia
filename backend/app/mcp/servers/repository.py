@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from uuid import UUID
 
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -21,11 +21,6 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
     def __init__(self, db: AsyncSession):
         super().__init__(MCPServerDB, db)
 
-    async def list(self) -> list[MCPServerDB]:
-        stmt = select(MCPServerDB).order_by(MCPServerDB.created_at.asc())
-        result = await self.db.execute(stmt)
-        return list(result.scalars().all())
-
     async def list_by_ids(self, server_ids: Collection[UUID]) -> list[MCPServerDB]:
         """The servers behind a set of agent bindings, in one `IN` query.
 
@@ -36,6 +31,11 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
         if not server_ids:
             return []
         stmt = select(MCPServerDB).where(MCPServerDB.id.in_(server_ids))
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def list(self) -> list[MCPServerDB]:
+        stmt = select(MCPServerDB).order_by(MCPServerDB.created_at.asc())
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 
@@ -127,6 +127,8 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
         encrypted_secret = encrypt_value(client_secret)
         oauth_credentials = await self.get_oauth_credentials(server_id)
         if oauth_credentials:
+            if oauth_credentials.client_id != client_id:
+                oauth_credentials.issuer = None
             oauth_credentials.client_id = client_id
             oauth_credentials.client_secret_encrypted = encrypted_secret
             oauth_credentials.token_endpoint_auth_method = auth_method
@@ -165,11 +167,24 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
                 )
             return
         if client_id is not None:
+            if creds.client_id != client_id:
+                creds.issuer = None
             creds.client_id = client_id
         if client_secret is not None:
             creds.client_secret_encrypted = encrypt_value(client_secret)
         if auth_method is not None:
             creds.token_endpoint_auth_method = auth_method
+        await self.db.flush()
+
+    async def set_oauth_issuer(self, server_id: UUID, issuer: str | None) -> None:
+        """Record (or, with `None`, forget) the authorization server a static
+        client registration belongs to."""
+        stmt = (
+            update(MCPServerOAuthCredentialsDB)
+            .where(MCPServerOAuthCredentialsDB.mcp_server_id == server_id)
+            .values(issuer=issuer)
+        )
+        await self.db.execute(stmt)
         await self.db.flush()
 
     async def list_urls(self) -> set[str]:

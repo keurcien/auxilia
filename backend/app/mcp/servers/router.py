@@ -1,16 +1,35 @@
+import logging
+import secrets
+from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from mcp.client.oauth import (
+    AuthorizationFailedError,
+    OAuthError,
+    PreRegistrationRequiredError,
+)
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.mcp_servers.service import (
     AgentMCPServerService,
     get_agent_mcp_server_service,
 )
-from app.auth.dependencies import get_current_user, require_admin
+from app.auth.dependencies import (
+    get_current_user,
+    get_current_user_optional,
+    require_admin,
+)
+from app.auth.settings import auth_settings
 from app.database import get_db
+from app.exceptions import DomainError, DomainValidationError, status_for
+from app.integrations.slack.connect import notify_connected
 from app.mcp.client.connectivity import is_authorized, probe_candidate, test_connection
+from app.mcp.client.oauth import registered_redirect_uri
+from app.mcp.client.urls import callback_url
+from app.mcp.servers.connect import SESSION_KEY, read_connect_context, result_page
 from app.mcp.servers.models import MCPServerDB
 from app.mcp.servers.schemas import (
     AuthorizationRequired,
@@ -23,6 +42,7 @@ from app.mcp.servers.schemas import (
     MCPServerCreate,
     MCPServerPatch,
     MCPServerResponse,
+    OAuthRedirectURIResponse,
     OAuthSecretHint,
     OfficialMCPServerResponse,
     ToolsListed,
@@ -30,6 +50,8 @@ from app.mcp.servers.schemas import (
 from app.mcp.servers.service import MCPServerService, get_mcp_server_service
 from app.users.models import UserDB
 
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/mcp-servers", tags=["mcp-servers"])
 
@@ -182,14 +204,138 @@ async def revoke_mcp_server_connection(
     return await service.delete_connection(server_id, user_id)
 
 
-@router.get("/oauth/callback")
-async def oauth_callback(
-    code: str = Query(..., description="Authorization code from OAuth provider"),
-    state: str = Query(..., description="State parameter from OAuth provider"),
+def _oauth_error_page(exc: OAuthError | RedisError) -> HTMLResponse:
+    """The page for a flow the SDK refused. Its messages are written for
+    developers, so only the cases a user can act on are spelled out."""
+    if isinstance(exc, PreRegistrationRequiredError):
+        return result_page(
+            "This server needs a registered client",
+            "Its provider does not let auxilia register itself. Ask a workspace "
+            "admin to register an OAuth client with the redirect URI "
+            f"{exc.redirect_uri} and enter its client ID and secret on the server.",
+            status_code=400,
+        )
+    if isinstance(exc, AuthorizationFailedError):
+        message = {
+            "access_denied": "Access was not granted. You can close this window "
+            "and connect again when you are ready.",
+            "wrong_user": "This sign-in was started from a different auxilia "
+            "account. Start again from the account you want to connect.",
+            "wrong_session": "This sign-in was started in a different browser. "
+            "Start again in the browser where you are signed in to auxilia.",
+        }.get(
+            exc.reason,
+            "The sign-in could not be completed or has expired. Close this "
+            "window and connect again.",
+        )
+        return result_page("Not connected", message, status_code=400)
+    return result_page(
+        "Could not reach the provider",
+        "The server's sign-in service did not answer as expected. Try again in "
+        "a moment.",
+        status_code=502,
+    )
+
+
+@router.get("/oauth/redirect-uri")
+async def oauth_redirect_uri(
+    url: str = Query(description="The MCP server's URL"),
+    _: UserDB = Depends(require_admin),  # side-effect auth check
+) -> OAuthRedirectURIResponse:
+    """The redirect URI to register at the provider of the MCP server at `url`,
+    for an admin creating an OAuth client by hand.
+
+    It differs per authorization server, so it takes a discovery round trip to
+    the server — which is why this is a lookup and not a constant in the docs.
+    """
+    try:
+        return OAuthRedirectURIResponse(redirect_uri=await registered_redirect_uri(url))
+    except (OAuthError, ValueError) as exc:
+        raise DomainValidationError(
+            "Could not find this server's sign-in service. Check the URL."
+        ) from exc
+
+
+@router.get("/{server_id}/connect", response_model=None)
+async def connect_mcp_server(
+    request: Request,
+    server_id: UUID,
+    ctx: str | None = Query(None, description="Signed context of the connect link"),
+    current_user: UserDB | None = Depends(get_current_user_optional),
     service: MCPServerService = Depends(get_mcp_server_service),
-):
-    result = await service.handle_oauth_callback(code, state)
-    return JSONResponse(status_code=200, content=result)
+) -> RedirectResponse | HTMLResponse:
+    """Where connecting an OAuth server starts: a browser navigation that
+    redirects to the provider's sign-in page.
+
+    Every "authorization required" answer in the API links here. The flow is
+    bound to the browser that opens the link, so a link handed to an API
+    client or posted in Slack works the same as the web app's popup — and a
+    visitor who is not signed in is sent to sign in first, then back.
+    """
+    if current_user is None:
+        here = f"/api/backend/mcp-servers/{server_id}/connect"
+        if ctx:
+            here += f"?ctx={quote(ctx, safe='')}"
+        return RedirectResponse(
+            f"{auth_settings.FRONTEND_URL}/auth?next={quote(here, safe='')}",
+            status_code=302,
+        )
+
+    session_id = request.session.setdefault(SESSION_KEY, secrets.token_urlsafe(16))
+    # HTML rather than the JSON error envelope: a person is looking at this.
+    try:
+        server = await service.get(server_id)
+        provider_url = await service.start_connect(
+            server, current_user, session_id, read_connect_context(ctx)
+        )
+    except (OAuthError, RedisError) as exc:
+        logger.warning(
+            "Could not start OAuth for MCP server %s (%s)",
+            server_id,
+            type(exc).__name__,
+        )
+        return _oauth_error_page(exc)
+    except DomainError as exc:
+        return result_page("Cannot connect", str(exc), status_code=status_for(exc))
+    return RedirectResponse(provider_url, status_code=302)
+
+
+@router.get("/oauth/{issuer_hash}/callback", response_model=None)
+async def oauth_callback(
+    request: Request,
+    issuer_hash: str,
+    current_user: UserDB | None = Depends(get_current_user_optional),
+    service: MCPServerService = Depends(get_mcp_server_service),
+) -> HTMLResponse:
+    """Where the provider sends the browser back. The SDK accepts the response
+    only from the user and browser session that started the flow, which is why
+    both come from this request's cookies and nothing from its URL."""
+    session_id = request.session.get(SESSION_KEY)
+    if current_user is None or not session_id:
+        return result_page(
+            "Not connected",
+            "Sign in to auxilia in this browser, then connect again.",
+            status_code=401,
+        )
+    try:
+        result, server = await service.finish_connect(
+            callback_url(issuer_hash, request.url.query), current_user.id, session_id
+        )
+    except (OAuthError, RedisError) as exc:
+        logger.warning(
+            "OAuth callback failed (%s)",
+            exc.reason if isinstance(exc, OAuthError) else type(exc).__name__,
+        )
+        return _oauth_error_page(exc)
+
+    server_name = server.name
+    if not result.repeated and (slack := result.data.get("slack")):
+        await notify_connected(slack, server_name)
+    return result_page(
+        "Connected",
+        f"auxilia can now use {server_name} on your behalf. You can close this window.",
+        close=True,
+    )
 
 
 @router.get("/{server_id}/list-tools", response_model=ListToolsResult)
@@ -201,10 +347,9 @@ async def list_tools(
     """List available tools from an MCP server.
 
     Returns a discriminated union on `status`: `ok` with the tools, or
-    `auth_required` with the URL the user must open first — a 200 either way.
-    An unconnected OAuth server is an expected answer here, not an error, and
-    this is one of the few endpoints allowed to start an OAuth flow at all
-    (design review §2.4).
+    `auth_required` with the connect link the user must open first — a 200 either way.
+    An unconnected OAuth server is an expected answer here, not an error. The
+    answer starts nothing: the flow begins when a browser opens the link.
 
     Goes through the MCP SDK transport (`ClientSession`). The raw-HTTP bypass
     this docstring used to describe was removed; the upstream GET-SSE deadlock it

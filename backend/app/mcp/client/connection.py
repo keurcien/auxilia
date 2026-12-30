@@ -78,7 +78,7 @@ class ConnectionSpec:
     """Everything needed to reach one MCP server for one user.
 
     ``headers`` carries an API key as a Bearer header; ``auth`` carries the
-    user's OAuth provider (an ``httpx2.Auth``). At most one is set — see
+    user's OAuth ``UserAuth`` (an ``httpx2.Auth``). At most one is set — see
     ``connectivity.resolve_transport_auth``, the single auth dispatch.
     """
 
@@ -123,10 +123,9 @@ class SessionKeepingTransport(StreamableHttpTransport):
         **session_kwargs: Unpack[SessionKwargs],
     ) -> AsyncIterator[ClientSession]:
         options = transport_options or TransportOptions()
-        timeout: httpx2.Timeout | None = None
-        read_timeout_seconds = session_kwargs.get("read_timeout_seconds")
-        if read_timeout_seconds is not None:
-            timeout = httpx2.Timeout(30.0, read=read_timeout_seconds)
+        # As the parent does: no HTTP read timeout. The session enforces the
+        # request timeouts itself, and an httpx ReadTimeout closes the session.
+        timeout = httpx2.Timeout(30.0, read=None)
         http_client = create_mcp_http_client(
             headers=dict(self.headers), timeout=timeout, auth=self.auth
         )
@@ -178,9 +177,10 @@ async def open_client(
     """Connect to ``spec`` for the duration of the block.
 
     This is the MCP seam for the per-request paths: a server that needs
-    authorization fails with our ``OAuthAuthorizationRequired``, which FastMCP
-    reports as the cause of its own "failed to connect" / dead-session error.
-    It is unwrapped here so every caller can catch it plainly.
+    authorization fails with the SDK's ``AuthorizationRequiredError`` — plain
+    on an open session, or as the cause of FastMCP's own "failed to connect"
+    error when the session never came up. Either way it leaves here as our
+    ``OAuthAuthorizationRequired``, so every caller can catch it plainly.
 
     The ``try`` deliberately covers the caller's body too: servers such as
     Google's answer ``initialize`` unauthenticated and challenge only later

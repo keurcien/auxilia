@@ -203,8 +203,7 @@ class MCPResolutionScope:
     server: O(N) round-trips before the first token, for rows a single `IN`
     query covers (design review §2.2).
 
-    Only reads are shared. Each agent still gets its own connection spec,
-    because an OAuth spec carries a stateful `WebOAuthClientProvider` and the
+    Only reads are shared. Each agent still gets its own connection spec: the
     parent's and subagents' sessions are opened concurrently.
     """
 

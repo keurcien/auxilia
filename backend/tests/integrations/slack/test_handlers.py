@@ -234,7 +234,7 @@ async def test_enqueue_passes_resume_command(monkeypatch):
     assert captured["input"] is None
 
 
-async def test_is_agent_ready_delegates_to_describe_readiness(monkeypatch):
+async def test_readiness_gap_delegates_to_describe_readiness(monkeypatch):
     """The gate's contract: project readiness['ready'] for the given user.
     Its hand-rolled predecessor was always-ready because of an untested bug."""
     from uuid import uuid4
@@ -248,12 +248,13 @@ async def test_is_agent_ready_delegates_to_describe_readiness(monkeypatch):
 
     monkeypatch.setattr(handlers_mod.AgentService, "__init__", lambda self, db: None)
     monkeypatch.setattr(handlers_mod.AgentService, "describe_readiness", _readiness)
-    assert await handlers_mod._is_agent_ready(str(agent_id), "u1", None) is False
+    # Not ready: the servers to connect, handed on to the prompt unprobed.
+    assert await handlers_mod._readiness_gap(str(agent_id), "u1", None) == ["s"]
     # str agent_id converted to UUID; probed for the given user.
     assert seen == [(agent_id, "u1")]
 
 
-async def test_is_agent_ready_fails_open_on_infra_errors(monkeypatch):
+async def test_readiness_gap_fails_open_on_infra_errors(monkeypatch):
     async def _boom(self, aid, user_id):
         raise ConnectionError("redis down")
 
@@ -261,7 +262,7 @@ async def test_is_agent_ready_fails_open_on_infra_errors(monkeypatch):
     monkeypatch.setattr(handlers_mod.AgentService, "__init__", lambda self, db: None)
     from uuid import uuid4
 
-    assert await handlers_mod._is_agent_ready(str(uuid4()), "u1", None) is True
+    assert await handlers_mod._readiness_gap(str(uuid4()), "u1", None) is None
 
 
 def _resume_fixture(monkeypatch, *, ready: bool, created: bool = True):
@@ -283,11 +284,12 @@ def _resume_fixture(monkeypatch, *, ready: bool, created: bool = True):
     async def _user(_):
         return SimpleNamespace(id="u1")
 
-    async def _ready(*_):
-        return ready
+    async def _gap(*_):
+        return None if ready else ["s1"]
 
-    async def _prompt(client, channel, thread_ts, agent_id):
-        prompts.append(agent_id)
+    async def _prompt(client, channel, thread_ts, agent_id, user_id, db, disconnected):
+        assert disconnected == ["s1"]
+        prompts.append((agent_id, user_id))
 
     async def _enqueue(**kwargs):
         enqueued.append(kwargs)
@@ -298,7 +300,7 @@ def _resume_fixture(monkeypatch, *, ready: bool, created: bool = True):
 
     monkeypatch.setattr(handlers_mod, "resolve_user", _user)
     monkeypatch.setattr(handlers_mod, "AsyncSessionLocal", lambda: _Session())
-    monkeypatch.setattr(handlers_mod, "_is_agent_ready", _ready)
+    monkeypatch.setattr(handlers_mod, "_readiness_gap", _gap)
     monkeypatch.setattr(handlers_mod, "_post_connect_prompt", _prompt)
     monkeypatch.setattr(handlers_mod, "_enqueue_slack_run", _enqueue)
     client = SimpleNamespace(assistant_threads_setStatus=_noop_status)
@@ -315,7 +317,9 @@ async def test_resume_agent_prompts_reconnect_when_mcp_unauthorized(monkeypatch)
         client, payload, "C1", "111.1", {"resume": {"decisions": [{"type": "approve"}]}}
     )
 
-    assert prompts == ["a1"]
+    # For this agent, and as the resolved auxilia user: the buttons are links
+    # that only work for that account.
+    assert prompts == [("a1", "u1")]
     assert enqueued == []
 
 
@@ -842,7 +846,7 @@ async def test_first_turn_imports_history_once_and_retries_failures(
     monkeypatch.setattr(
         handlers_mod, "resolve_user", AsyncMock(return_value=SimpleNamespace(id="u1"))
     )
-    monkeypatch.setattr(handlers_mod, "_is_agent_ready", AsyncMock(return_value=True))
+    monkeypatch.setattr(handlers_mod, "_readiness_gap", AsyncMock(return_value=None))
     client = AsyncMock()
     monkeypatch.setattr(handlers_mod, "AsyncWebClient", lambda **kw: client)
     history = AsyncMock(side_effect=failure)
@@ -921,7 +925,7 @@ async def test_channel_activation_requires_mention_and_selected_thread(
     enqueue = AsyncMock(return_value=True)
     monkeypatch.setattr(handlers_mod, "post_agent_picker", pick)
     monkeypatch.setattr(handlers_mod, "_enqueue_slack_run", enqueue)
-    monkeypatch.setattr(handlers_mod, "_is_agent_ready", AsyncMock(return_value=True))
+    monkeypatch.setattr(handlers_mod, "_readiness_gap", AsyncMock(return_value=None))
     await handlers_mod.handle_message(
         SlackEvent(
             type=event_type,
@@ -993,7 +997,7 @@ async def test_identity_resolution_releases_lookup_session_and_rechecks_thread(
     picker = AsyncMock()
     monkeypatch.setattr(handlers_mod, "_enqueue_slack_run", enqueue)
     monkeypatch.setattr(handlers_mod, "post_agent_picker", picker)
-    monkeypatch.setattr(handlers_mod, "_is_agent_ready", AsyncMock(return_value=True))
+    monkeypatch.setattr(handlers_mod, "_readiness_gap", AsyncMock(return_value=None))
     await handlers_mod.handle_message(
         SlackEvent(
             type=event_type,

@@ -52,6 +52,8 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/auth/google/callback}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      # Exact MCP server URLs allowed to use HTTP for OAuth.
+      MCP_OAUTH_ALLOW_HTTP_URLS: ${MCP_OAUTH_ALLOW_HTTP_URLS:-[]}
       # Optional private object storage for published files
       ARTIFACT_BUCKET: ${ARTIFACT_BUCKET:-}
       ARTIFACT_S3_ENDPOINT_URL: ${ARTIFACT_S3_ENDPOINT_URL:-}

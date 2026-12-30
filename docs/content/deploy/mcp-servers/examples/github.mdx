@@ -2,6 +2,8 @@
 
 This guide walks through connecting the GitHub MCP server to **auxilia**. GitHub uses **static OAuth credentials**, so you need to create a GitHub OAuth App first.
 
+The redirect URI contains a value, `<issuer_hash>`, that auxilia computes for you: open **MCP servers → Add** in **auxilia**, pick this server, and click **Show** next to **Redirect URI**. Copy that exact value into the provider below.
+
 ## 1. Create a GitHub OAuth app
 
 1. Go to [GitHub Developer Settings](https://github.com/settings/developers)
@@ -11,11 +13,11 @@ This guide walks through connecting the GitHub MCP server to **auxilia**. GitHub
    - **Homepage URL**: your deployment URL, e.g. `https://auxilia.example.com`
    - **Authorization callback URL**:
      ```
-     <FRONTEND_URL>/api/backend/mcp-servers/oauth/callback
+     <FRONTEND_URL>/api/backend/mcp-servers/oauth/<issuer_hash>/callback
      ```
      For local development:
      ```
-     http://localhost:3000/api/backend/mcp-servers/oauth/callback
+     http://localhost:3000/api/backend/mcp-servers/oauth/<issuer_hash>/callback
      ```
 4. Click **Register application**
 5. Copy the **Client ID**

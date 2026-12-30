@@ -14,11 +14,17 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from mcp.client.oauth import (
+    AuthContext,
+    AuthorizationRequiredError,
+    OAuthUnavailableError,
+)
 
 from app.exceptions import DomainError, NotFoundError
 from app.mcp.client import connection
 from app.mcp.client.connection import ConnectionSpec
 from app.mcp.client.exceptions import OAuthAuthorizationRequired, as_oauth_required
+from app.mcp.client.urls import connect_url
 from app.mcp.servers.models import MCPAuthType, MCPServerDB
 from app.mcp.servers.schemas import AuthorizationRequired, ToolsListed
 from app.mcp.servers.service import MCPServerService
@@ -60,6 +66,29 @@ def test_the_first_failed_server_wins_when_several_need_authorization():
     wrapped = RuntimeError("Client failed to connect")
     wrapped.__cause__ = first
     assert as_oauth_required(ExceptionGroup("tg", [wrapped, second])) is first
+
+
+def test_the_sdks_own_error_becomes_the_servers_connect_link():
+    """The SDK raises `AuthorizationRequiredError` naming the user and the
+    server (its `account`), plain or as the cause of FastMCP's connect
+    failure. Either way callers get our exception, carrying the connect link."""
+    server_id = str(uuid4())
+    error = AuthorizationRequiredError()
+    error.context = AuthContext(
+        server_url="https://mcp.example.com", user_id="u1", account=server_id
+    )
+    wrapped = RuntimeError("Client failed to connect: requires authorization")
+    wrapped.__cause__ = error
+
+    for raised in (error, wrapped, ExceptionGroup("tg", [wrapped])):
+        found = as_oauth_required(raised)
+        assert isinstance(found, OAuthAuthorizationRequired)
+        assert found.url == connect_url(server_id)
+
+
+def test_other_sdk_oauth_errors_are_not_an_authorization_requirement():
+    """A provider outage must not show up as a prompt to connect."""
+    assert as_oauth_required(OAuthUnavailableError()) is None
 
 
 def test_leaves_unrelated_failures_alone():
@@ -167,7 +196,7 @@ def _async_cm(value):
 # ---------------------------------------------------------------------------
 
 
-async def _list_tools(*, authorized: bool, connect=None, initiate=None):
+async def _list_tools(*, authorized: bool, connect=None, server=None):
     service = MCPServerService(AsyncMock())
     with (
         patch(
@@ -175,23 +204,23 @@ async def _list_tools(*, authorized: bool, connect=None, initiate=None):
             new=AsyncMock(return_value=authorized),
         ),
         patch(
-            "app.mcp.servers.service.initiate_oauth",
-            new=initiate or AsyncMock(side_effect=OAuthAuthorizationRequired(AUTH_URL)),
-        ),
-        patch(
             "app.mcp.servers.service.connect_to_server",
             connect or (lambda *a, **k: _async_cm(_ConnectedClient())),
         ),
     ):
-        return await service.list_tools(_server(), "user-1")
+        return await service.list_tools(server or _server(), "user-1")
 
 
-async def test_list_tools_returns_the_auth_url_for_an_unconnected_server():
-    result = await _list_tools(authorized=False)
+async def test_list_tools_returns_the_connect_link_for_an_unconnected_server():
+    """auxilia's own link, never a provider URL: the OAuth flow starts when a
+    signed-in browser opens it, so answering here starts nothing."""
+    server = _server()
+
+    result = await _list_tools(authorized=False, server=server)
 
     assert isinstance(result, AuthorizationRequired)
     assert result.status == "auth_required"
-    assert result.auth_url == AUTH_URL
+    assert result.auth_url == connect_url(server.id)
 
 
 async def test_list_tools_returns_the_auth_url_when_the_handshake_401s(monkeypatch):

@@ -137,7 +137,9 @@ def _patch_thread_lookup(monkeypatch):
     @asynccontextmanager
     async def _session():
         yield SimpleNamespace(
-            get=lambda model, pk: _async(SimpleNamespace(id="t1", agent_id="agent-1"))
+            get=lambda model, pk: _async(
+                SimpleNamespace(id="t1", agent_id="agent-1", user_id="user-1")
+            )
         )
 
     monkeypatch.setattr(consumer_mod, "AsyncSessionLocal", _session)
@@ -638,15 +640,25 @@ async def test_consumer_posts_connect_prompt_on_reauth_gated_error(monkeypatch):
     )
     _patch_status(monkeypatch, RunStatus.error, MCP_REAUTH_ERROR)
     _patch_thread_lookup(monkeypatch)
+    asked: list = []
 
-    consumer = SlackRunConsumer(_record(_slack_delivery()))
+    async def _blocks(db, agent_id, user_id, channel, thread_ts):
+        asked.append((agent_id, user_id, channel, thread_ts))
+        return [{"type": "section", "text": "Connect Notion"}]
+
+    monkeypatch.setattr(consumer_mod, "connect_prompt_blocks", _blocks)
+
+    record = _record(_slack_delivery())
+    consumer = SlackRunConsumer(record)
     fake = _FakeClient()
     consumer.client = fake
     await consumer.run()
 
     assert len(fake.posts) == 1
-    assert "Connect on auxilia" in str(fake.posts[0]["blocks"])
-    assert "agent-1" in str(fake.posts[0]["blocks"])
+    assert "Connect Notion" in str(fake.posts[0]["blocks"])
+    # For the thread's agent and the user whose run was refused — who need not
+    # be the thread's creator ("user-1") — reporting back to this thread.
+    assert asked == [("agent-1", record.user_id, "C1", "t1")]
 
 
 async def test_consumer_posts_failure_notice_when_stream_crashes(monkeypatch):

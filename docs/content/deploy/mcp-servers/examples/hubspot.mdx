@@ -2,6 +2,8 @@
 
 This guide walks through connecting the HubSpot MCP server to **auxilia**. HubSpot uses **static OAuth credentials**, so you need to register an OAuth app in HubSpot first.
 
+The redirect URI contains a value, `<issuer_hash>`, that auxilia computes for you: open **MCP servers → Add** in **auxilia**, pick this server, and click **Show** next to **Redirect URI**. Copy that exact value into the provider below.
+
 ## 1. Create a HubSpot OAuth app
 
 1. Go to the [HubSpot Developer Portal](https://developers.hubspot.com/)
@@ -12,15 +14,15 @@ This guide walks through connecting the HubSpot MCP server to **auxilia**. HubSp
 4. Open the **Auth** tab
 5. Set the **Redirect URL** to:
    ```
-   <FRONTEND_URL>/api/backend/mcp-servers/oauth/callback
+   <FRONTEND_URL>/api/backend/mcp-servers/oauth/<issuer_hash>/callback
    ```
    For example:
    ```
-   https://auxilia.example.com/api/backend/mcp-servers/oauth/callback
+   https://auxilia.example.com/api/backend/mcp-servers/oauth/<issuer_hash>/callback
    ```
    For local development:
    ```
-   http://localhost:3000/api/backend/mcp-servers/oauth/callback
+   http://localhost:3000/api/backend/mcp-servers/oauth/<issuer_hash>/callback
    ```
 6. Under **Scopes**, add the scopes required by the HubSpot MCP server (CRM scopes — typically `crm.objects.contacts.read`, `crm.objects.deals.read`, `crm.objects.companies.read`, and the matching write scopes if the agent needs to mutate data)
 7. Click **Create app**
@@ -56,7 +58,7 @@ The server card now shows as connected.
 
 ### "Invalid redirect URI"
 
-Make sure the redirect URL in your HubSpot app matches `<FRONTEND_URL>/api/backend/mcp-servers/oauth/callback` exactly — no trailing slash, protocol, or subdomain mismatches.
+Make sure the redirect URL in your HubSpot app matches `<FRONTEND_URL>/api/backend/mcp-servers/oauth/<issuer_hash>/callback` exactly — no trailing slash, protocol, or subdomain mismatches.
 
 ### "Token exchange failed"
 

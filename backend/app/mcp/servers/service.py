@@ -1,10 +1,10 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import Depends
+from mcp.client.oauth import AuthorizationFailedError, AuthorizationResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,17 +12,16 @@ from app.database import get_db
 from app.exceptions import (
     AlreadyExistsError,
     DomainValidationError,
-    NotFoundError,
+    PermissionDeniedError,
 )
-from app.mcp.client.connectivity import (
-    build_oauth_provider,
-    connect_to_server,
-    initiate_oauth,
-    is_authorized,
-)
+from app.mcp.client import flows
+from app.mcp.client.connectivity import connect_to_server, is_authorized
 from app.mcp.client.exceptions import OAuthAuthorizationRequired
-from app.mcp.client.storage import TokenStorageFactory
+from app.mcp.client.oauth import forget_server_settings, user_auth
+from app.mcp.client.storage import OAuthConnections
+from app.mcp.client.urls import connect_url
 from app.mcp.servers import catalog as mcp_catalog
+from app.mcp.servers.connect import ConnectContext
 from app.mcp.servers.models import MCPAuthType, MCPServerDB
 from app.mcp.servers.repository import MCPServerRepository
 from app.mcp.servers.schemas import (
@@ -38,6 +37,7 @@ from app.mcp.servers.schemas import (
     ToolsListed,
 )
 from app.service import BaseService
+from app.users.models import UserDB
 from app.users.repository import UserRepository
 from app.utils.encryption import decrypt_value
 
@@ -151,6 +151,9 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
                 auth_method=data.oauth_token_endpoint_auth_method or None,
             )
 
+        # The OAuth app keeps a server's settings for a few seconds; an edit
+        # must not wait that out (other workers do, at most that long).
+        forget_server_settings(server_id)
         return updated
 
     async def _purge_invalidated_state(
@@ -179,13 +182,16 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
           already has to gate `oauth_client_id` on the current auth type
           precisely because it could linger.
 
-        Redis purging is best-effort: a cache that is down must not fail the
-        edit. The cost of a miss is a stale token, which the next authorization
-        overwrites anyway.
+        Redis purging is best-effort. The SDK token key also includes the
+        URL, so a failed purge cannot shadow a new connection to another URL.
         """
         auth_type_changed = updated.auth_type != previous_auth_type
         if not auth_type_changed and updated.url == previous_url:
             return
+
+        if updated.url != previous_url:
+            # A static client's issuer was discovered for the old URL.
+            await self.repository.set_oauth_issuer(server_id, None)
 
         if auth_type_changed:
             if previous_auth_type == MCPAuthType.api_key:
@@ -194,7 +200,7 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
                 await self.repository.delete_credentials(server_id, api_key=False)
 
         try:
-            deleted = await TokenStorageFactory().clear_server_data(str(server_id))
+            deleted = await OAuthConnections().clear_server(str(server_id))
         except Exception:  # noqa: BLE001 — a cache outage must not fail the edit
             logger.warning(
                 "Could not purge stored authorization state for MCP server %s after "
@@ -244,41 +250,48 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
 
     async def reset(self, server_id: UUID) -> dict:
         await self.get(server_id)
-        factory = TokenStorageFactory()
-        deleted = await factory.clear_server_data(str(server_id))
+        deleted = await OAuthConnections().clear_server(str(server_id))
         return {"deleted_keys": deleted}
 
     async def list_connections(
         self, server_id: UUID
     ) -> list[MCPServerConnectionResponse]:
         """Users holding a stored OAuth token for the server, with a coarse
-        token status: ``expired`` when the access token is past its expiry and
-        no refresh token can renew it, ``active`` otherwise."""
-        await self.get(server_id)
-        factory = TokenStorageFactory()
+        token status: ``expired`` when the token can no longer be used or
+        renewed (the user has to connect again), ``active`` otherwise."""
+        server = await self.get(server_id)
+        connections_store = OAuthConnections()
 
-        user_ids: list[UUID] = []
-        for raw_id in await factory.list_connected_user_ids(str(server_id)):
+        current = await connections_store.list_connected_user_ids(
+            str(server_id), server_url=server.url
+        )
+        # Tokens from before the move to `mcp.client.oauth` are imported on
+        # first use; until then they have no status to read and count as active.
+        legacy = [
+            raw_id
+            for raw_id in await connections_store.list_connected_user_ids(
+                str(server_id), legacy=True
+            )
+            if raw_id not in current
+        ]
+
+        statuses: dict[UUID, str] = {}
+        for raw_id in [*current, *legacy]:
             try:
-                user_ids.append(UUID(raw_id))
+                user_id = UUID(raw_id)
             except ValueError:
                 continue
+            if raw_id in legacy:
+                statuses[user_id] = "active"
+                continue
+            state = (await user_auth(server, user_id).status()).state
+            statuses[user_id] = "active" if state == "authorized" else "expired"
 
-        users = await UserRepository(self.db).list_by_ids(user_ids)
+        users = await UserRepository(self.db).list_by_ids(list(statuses))
         users_by_id = {user.id: user for user in users}
 
         connections: list[MCPServerConnectionResponse] = []
-        for user_id in user_ids:
-            stored = await factory.get_storage(
-                str(user_id), str(server_id)
-            ).get_stored_token()
-            if not stored:
-                continue
-            expired = (
-                stored.expires_at is not None
-                and stored.expires_at <= datetime.now(UTC)
-                and not stored.token_payload.refresh_token
-            )
+        for user_id, status in statuses.items():
             # Deleted users may still hold tokens — keep them listed (name and
             # email None) so an admin can revoke the orphaned connection.
             user = users_by_id.get(user_id)
@@ -288,7 +301,7 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
                     name=user.name if user else None,
                     email=user.email if user else None,
                     picture_url=user.picture_url if user else None,
-                    status="expired" if expired else "active",
+                    status=status,
                 )
             )
 
@@ -296,42 +309,72 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
         return connections
 
     async def delete_connection(self, server_id: UUID, user_id: UUID) -> dict:
-        """Revoke one user's connection: clear their stored tokens, client
-        info and OAuth metadata for the server. The user re-authenticates on
-        their next use."""
+        """Revoke one user's connection: clear their stored tokens and client
+        registration for the server. The user re-authenticates on their next
+        use."""
         await self.get(server_id)
-        factory = TokenStorageFactory()
-        deleted = await factory.clear_user_server_data(str(user_id), str(server_id))
+        deleted = await OAuthConnections().clear_user_server(
+            str(user_id), str(server_id)
+        )
         return {"deleted_keys": deleted}
 
-    async def handle_oauth_callback(self, code: str, state: str) -> dict:
-        storage_factory = TokenStorageFactory()
-        result = await storage_factory.get_storage_from_state(state)
+    async def start_connect(
+        self,
+        server: MCPServerDB,
+        user: UserDB,
+        session_id: str,
+        context: ConnectContext | None = None,
+    ) -> str:
+        """Start the authorization-code flow for `user`, and return the
+        provider URL to send their browser to.
 
-        if not result:
-            raise DomainValidationError("Invalid or expired OAuth state")
+        Only the browser session that starts a flow can finish it, which is
+        why this is the one place a flow starts and why it is reached by a
+        browser navigation (``GET /mcp-servers/{id}/connect``), never by an
+        API call that would hand the provider URL to someone else. Discovery
+        and client registration happen here; the SDK's ``OAuthError``s
+        propagate for the router to render.
+        """
+        if server.auth_type != MCPAuthType.oauth2:
+            raise DomainValidationError("This MCP server does not use OAuth")
+        if context is not None and context.user_id != str(user.id):
+            raise PermissionDeniedError(
+                "This link was issued to a different auxilia account"
+            )
+        # A registration could have been added on another worker.
+        forget_server_settings(server.id)
+        uid, sid = str(user.id), str(server.id)
+        challenge, marker = await flows.read_challenge(uid, sid, server.url)
+        request = await user_auth(server, user.id).start_authorization(
+            challenge=challenge,
+            session_id=session_id,
+            data=context.data if context else None,
+        )
+        await flows.remember_flow(uid, sid, request.state, marker)
+        return request.url
 
-        storage, state_data = result
-
-        mcp_server = await self.repository.get(state_data.mcp_server_id)
-        if not mcp_server:
-            raise NotFoundError("MCP server not found")
-
-        provider = await build_oauth_provider(mcp_server, storage, self.repository)
-        # The provider loads its stored state and applies the per-provider
-        # OAuth quirks (`OAUTH_QUIRKS` in `client/auth.py`) itself, including
-        # the token-endpoint auth method this exchange needs.
-        await provider.manual_exchange(code, state)
-
-        return {
-            "status": "success",
-            "message": "Authorization code received and published",
-        }
+    async def finish_connect(
+        self, callback_url: str, user_id: UUID, session_id: str
+    ) -> tuple[AuthorizationResult, MCPServerDB]:
+        """Resolve the current server before exchanging the code. UserAuth
+        verifies its exact URL, account, user and session against SDK state."""
+        uid = str(user_id)
+        server_id, marker = await flows.lookup_flow(callback_url, uid)
+        server = await self.repository.get(server_id)
+        if server is None or server.auth_type != MCPAuthType.oauth2:
+            raise AuthorizationFailedError("Server changed", reason="settings_changed")
+        # A different worker may have changed a static registration.
+        forget_server_settings(server_id)
+        result = await user_auth(server, uid).finish_authorization(
+            callback_url, session_id=session_id
+        )
+        await flows.clear_challenge(uid, str(server_id), server.url, marker)
+        return result, server
 
     async def list_tools(
         self, server: MCPServerDB, user_id: str
     ) -> ToolsListed | AuthorizationRequired:
-        """This user's tools for `server`, or the authorize URL they need first.
+        """This user's tools for `server`, or the connect link they need first.
 
         Both are ordinary answers, so both are ordinary return values: needing
         OAuth is the expected state of a server nobody has connected yet. It
@@ -339,15 +382,12 @@ class MCPServerService(BaseService[MCPServerDB, MCPServerRepository]):
         response — which meant *any* endpoint touching MCP could answer 401
         with an auth URL, whether or not connecting was its job (§2.4).
         """
-        try:
-            if server.auth_type == MCPAuthType.oauth2 and not await is_authorized(
-                server, user_id
-            ):
-                # Not connected: discover OAuth metadata, which ends in
-                # OAuthAuthorizationRequired carrying the authorize URL. No
-                # business tool is called.
-                await initiate_oauth(server, user_id, self.db)
+        if server.auth_type == MCPAuthType.oauth2 and not await is_authorized(
+            server, user_id
+        ):
+            return AuthorizationRequired(auth_url=connect_url(server.id))
 
+        try:
             async with connect_to_server(server, user_id, self.db) as client:
                 tools = await client.list_tools()
                 return ToolsListed(

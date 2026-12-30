@@ -9,6 +9,8 @@ class MCPServerSettings(BaseSettings):
     salt: SecretStr | None = None
     # Deprecated: use SALT instead
     mcp_api_key_encryption_salt: SecretStr | None = None
+    # Allow HTTP for OAuth only on these exact MCP server URLs.
+    mcp_oauth_allow_http_urls: frozenset[str] = frozenset()
     # The official MCP server catalog (see catalog.py). Defaults to auxilia's
     # hosted file so every installation picks up new servers without upgrading.
     # Opt out by setting MCP_CATALOG_URL= (empty) to use only the bundled

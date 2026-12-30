@@ -68,6 +68,10 @@ class StaleApprovalError(DomainError):
         return {"error": "stale_interrupt", "detail": self.detail}
 
 
+class MCPAuthorizationUnavailableError(DomainError):
+    """The provider or store could not answer an OAuth status check."""
+
+
 class ModelUnavailableError(DomainError):
     """The thread/trigger model can't be used right now: not in the whitelist,
     provider key missing, or disabled by a workspace admin. Mapped to a 409
@@ -127,6 +131,7 @@ STATUS: dict[type[DomainError], int] = {
     DomainValidationError: 400,
     PermissionDeniedError: 403,
     InvalidCredentialsError: 401,
+    MCPAuthorizationUnavailableError: 503,
     ModelUnavailableError: 409,
     SandboxUnavailableError: 409,
     StaleApprovalError: 409,

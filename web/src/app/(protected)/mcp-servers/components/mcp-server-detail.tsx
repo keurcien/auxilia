@@ -20,6 +20,7 @@ import {
 import { AuthTypeBadge } from "./auth-type-badge";
 import { ConnectedUsersPanel } from "./connected-users-panel";
 import { ConnectionTestBanner } from "./connection-test-banner";
+import { RedirectUriRow } from "./redirect-uri-row";
 import { ServerIconTile } from "./server-icon-tile";
 import {
 	HeaderButton,
@@ -687,6 +688,7 @@ export default function MCPServerDetail({
 											</span>
 										)}
 									</div>
+									<RedirectUriRow url={form.url} />
 								</>
 							)}
 

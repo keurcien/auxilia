@@ -1,7 +1,7 @@
 """Block Kit builders for Slack tool messages."""
 
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any
 
 from app.integrations.slack.tool_names import (
@@ -21,7 +21,10 @@ def _quote_lines(lines: list[str]) -> str:
     return "\n".join(f"> {physical}" for line in lines for physical in line.split("\n"))
 
 
-def _escape_mrkdwn(text: str) -> str:
+_MAX_CONNECT_NAMES_CHARS = 1500
+
+
+def escape_mrkdwn(text: str) -> str:
     """Slack mrkdwn control characters, so a name renders as typed."""
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -71,30 +74,67 @@ def _format_tool_input(obj: Any, indent: int = 0) -> str:
     return "  " * indent + str(obj)
 
 
-def build_connect_prompt_blocks(connect_url: str) -> list[dict]:
-    """Blocks telling the user to (re)connect the agent's MCP servers on
-    auxilia. Used by the pre-enqueue gates (handlers) and by the delivery
-    consumer when the worker's OAuth pre-flight refused an already-enqueued
-    run."""
+def build_connect_prompt_blocks(
+    connect_url: str, servers: Sequence[tuple[str, str]] = ()
+) -> list[dict]:
+    """Blocks telling the user to (re)connect the agent's MCP servers. Used by
+    the pre-enqueue gates (handlers) and by the delivery consumer when the
+    worker's OAuth pre-flight refused an already-enqueued run.
+
+    ``servers`` is ``(name, connect link)`` for each server the user has to
+    connect: one button each, opening the provider's sign-in directly. Without
+    it the prompt links to the agent on auxilia (``connect_url``) instead.
+    """
+    if not servers:
+        return [
+            {
+                "type": "section",
+                "text": {
+                    "type": "mrkdwn",
+                    "text": "Agent is not configured or agent requires authentication on your behalf. Please sign in to auxilia to continue.",
+                },
+            },
+            {
+                "type": "actions",
+                "elements": [
+                    {
+                        "type": "button",
+                        "text": {"type": "plain_text", "text": "Connect on auxilia"},
+                        "url": connect_url,
+                        "style": "primary",
+                    }
+                ],
+            },
+        ]
+
+    # Names are admin-entered: escaped so one cannot render as a mention or a
+    # link, and cut well under the 3,000 characters a section's text may hold.
+    names = ", ".join(name for name, _ in servers)
+    if len(names) > _MAX_CONNECT_NAMES_CHARS:
+        names = names[:_MAX_CONNECT_NAMES_CHARS].rstrip(", ") + "…"
+    buttons = [
+        {
+            "type": "button",
+            "text": {"type": "plain_text", "text": f"Connect {name}"[:75]},
+            "url": url,
+            **({"style": "primary"} if index == 0 else {}),
+        }
+        for index, (name, url) in enumerate(servers)
+    ]
     return [
         {
             "type": "section",
             "text": {
                 "type": "mrkdwn",
-                "text": "Agent is not configured or agent requires authentication on your behalf. Please sign in to auxilia to continue.",
+                "text": f"This agent needs access to {escape_mrkdwn(names)} on your behalf. Connect, then send your message again.",
             },
         },
-        {
-            "type": "actions",
-            "elements": [
-                {
-                    "type": "button",
-                    "text": {"type": "plain_text", "text": "Connect on auxilia"},
-                    "style": "primary",
-                    "url": connect_url,
-                }
-            ],
-        },
+        # Slack allows 25 elements in an actions block and 75 characters in a
+        # button label, so the buttons go in rows of 25.
+        *(
+            {"type": "actions", "elements": buttons[start : start + 25]}
+            for start in range(0, len(buttons), 25)
+        ),
     ]
 
 
@@ -158,9 +198,9 @@ def build_tool_approval_blocks(
     label = None
     if tool_name:
         server, tool = split_tool_name(tool_name, server_names)
-        label = _escape_mrkdwn(f"{server} › {tool}" if server else tool)
+        label = escape_mrkdwn(f"{server} › {tool}" if server else tool)
     if summary:
-        asked = _escape_mrkdwn(summary[:_MAX_CARD_TITLE_CHARS])
+        asked = escape_mrkdwn(summary[:_MAX_CARD_TITLE_CHARS])
         if label:
             # The summary is the model's word for it; the tool is the fact.
             asked += f"\n`{label}`"
@@ -169,7 +209,7 @@ def build_tool_approval_blocks(
     else:
         asked = "Approve this call?"
     if subagent:
-        asked += f"\n_Requested by subagent {_escape_mrkdwn(subagent)}_"
+        asked += f"\n_Requested by subagent {escape_mrkdwn(subagent)}_"
     blocks: list[dict] = [
         {
             "type": "section",
@@ -236,12 +276,12 @@ def build_tool_approval_card(
         "block_id": f"hitl:{interrupt_id}:{tool_call_id}",
         "title": {
             "type": "mrkdwn",
-            "text": _escape_mrkdwn(title[:_MAX_CARD_TITLE_CHARS_NATIVE]),
+            "text": escape_mrkdwn(title[:_MAX_CARD_TITLE_CHARS_NATIVE]),
             "verbatim": False,
         },
         "subtitle": {
             "type": "mrkdwn",
-            "text": _escape_mrkdwn(summary),
+            "text": escape_mrkdwn(summary),
             "verbatim": False,
         },
         # Slack right-aligns them, the primary one furthest right.
