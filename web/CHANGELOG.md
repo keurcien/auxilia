@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.11.0](https://github.com/keurcien/auxilia/compare/web-v0.10.21...web-v0.11.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **mcp:** the OAuth redirect URI is now <FRONTEND_URL>/api/backend/mcp-servers/oauth/<issuer_hash>/callback. OAuth apps created by hand (static client id/secret) need the new URI registered at the provider; dynamically registered clients need nothing.
+
+### Features
+
+* **mcp:** move MCP OAuth to the SDK's OAuthApp ([#490](https://github.com/keurcien/auxilia/issues/490)) ([8fd8e07](https://github.com/keurcien/auxilia/commit/8fd8e07ebca45810708f08ac82fa19c3c41bbfc7))
+
 ## [0.10.21](https://github.com/keurcien/auxilia/compare/web-v0.10.20...web-v0.10.21) (2026-12-07)
 
 
