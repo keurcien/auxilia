@@ -21,11 +21,6 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
     def __init__(self, db: AsyncSession):
         super().__init__(MCPServerDB, db)
 
-    async def list(self) -> list[MCPServerDB]:
-        stmt = select(MCPServerDB).order_by(MCPServerDB.created_at.asc())
-        result = await self.db.execute(stmt)
-        return list(result.scalars().all())
-
     async def list_by_ids(self, server_ids: Collection[UUID]) -> list[MCPServerDB]:
         """The servers behind a set of agent bindings, in one `IN` query.
 
@@ -36,6 +31,11 @@ class MCPServerRepository(BaseRepository[MCPServerDB]):
         if not server_ids:
             return []
         stmt = select(MCPServerDB).where(MCPServerDB.id.in_(server_ids))
+        result = await self.db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def list(self) -> list[MCPServerDB]:
+        stmt = select(MCPServerDB).order_by(MCPServerDB.created_at.asc())
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
 

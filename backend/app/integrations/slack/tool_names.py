@@ -70,7 +70,7 @@ async def load_approval_tool_names(thread_id: str) -> set[str]:
         logger.warning("Could not load the approval-gated tools", exc_info=True)
         return set()
     name_by_id: dict[UUID, str] = {}
-    for server in servers:  # type: ignore[attr-defined]  # `list` is shadowed in the repository
+    for server in servers:
         name_by_id[server.id] = server.name
     return {
         sanitize_tool_name(f"{name_by_id[binding.mcp_server_id]}_{tool}")
